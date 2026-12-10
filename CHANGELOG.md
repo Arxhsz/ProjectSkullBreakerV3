@@ -243,3 +243,19 @@ any single AI's context window.
   then only the bars cycle (3x); last cycle leaves the bars lit.
 - Boot composition (bars, skull, title, init lines, progress bar)
   centred vertically and horizontally.
+
+## 2026-12-10 (UI pass 2, from user feedback) - Claude (Opus 5.5)
+- Fonts: Russo One / Chakra Petch / Share Tech Mono (OFL, downloaded with
+  the user's OK from github.com/google/fonts). V3 wordmark traced from the
+  user's image.
+- Classic V2 rebuilt from the real V2 repo (pixel font, greys, rows,
+  cards, footer); 3x2 home grid with Files.
+- Ghost White theme, light mode, Settings regrouped: Display / LED /
+  Storage / Battery / System. Generic Option/Slider/Toggle/Action items.
+- Storage: card info (cached used/free), file browser, remount, live
+  unplug detection.
+- Boot: slower splash, real init steps with spinners and OK/FAIL/NC,
+  scrolling log, failures don't block. Fixed: long red values lingered
+  outside the log column when it scrolled.
+- New SD and tools icons, hover animations, battery placeholder.
+- Display toggles: invert colors, rotate 180. Screen timeout. LED effects.

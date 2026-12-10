@@ -1,10 +1,11 @@
 // Project Skull Breaker v3 — menu UI.
 //
 // Controls: turn = move, encoder press = select, BOOT button = back.
-// Two layouts (Settings > Appearance > Layout): Modern List and Classic V2.
-// Five color themes (Settings > Appearance > Theme). Both are saved.
+// Two layouts (Modern List, Classic V2), six themes, dark/light mode.
 //
-// Menu CONTENT lives in src/menus.cpp — edit that file to add/rename items.
+// Menu CONTENT lives in src/menus.cpp — edit that file to add/rename items
+// or settings. Item kinds below cover everything a setting needs, so a new
+// setting is usually just a new spec + one MenuItem line in menus.cpp.
 // Rendering goes through include/render.h (anti-aliased, PSRAM framebuffer).
 
 #pragma once
@@ -13,21 +14,53 @@
 
 struct Menu;
 
+// Pick one value from a list (theme, layout, timeout...). Saved on press.
+struct OptionSpec {
+  uint8_t count;
+  const char *(*name)(int i);
+  int (*get)();
+  void (*set)(int i);       // called on press; should apply the change
+  uint32_t (*swatch)(int i); // optional: color dot per option (0xRRGGBB), or nullptr
+};
+
+// A 0..255 value shown as a percentage (brightness...). Turn = live change.
+struct SliderSpec {
+  const char *hint;  // line under the title
+  int min, step;     // max is 255
+  int (*get)();
+  void (*set)(int v); // live while turning; saved when leaving the screen
+};
+
+// On/off, flipped by pressing the row itself.
+struct ToggleSpec {
+  int (*get)();
+  void (*set)(int on);
+};
+
+// A command. With `confirm` set, a "press again to confirm" screen is shown.
+struct ActionSpec {
+  const char *confirm;     // e.g. "Restore all settings?" or nullptr
+  const char *(*run)();    // returns a short result message (toast), or nullptr
+};
+
 enum class ItemKind : uint8_t {
-  Submenu,      // opens another Menu (set `submenu`)
-  Placeholder,  // feature slot: "Not built yet" screen
-  Brightness,   // backlight + LED level
-  ThemePicker,  // choose color theme
-  LayoutPicker, // choose Modern List / Classic V2
-  About,        // device info
+  Submenu,     // ref = const Menu*
+  Placeholder, // feature slot: "Not built yet" screen (ref unused)
+  Option,      // ref = const OptionSpec*
+  Slider,      // ref = const SliderSpec*
+  Toggle,      // ref = const ToggleSpec*
+  Action,      // ref = const ActionSpec*
+  About,       // device information
+  StorageInfo, // SD card details
+  Files,       // SD card file browser
 };
 
 struct MenuItem {
   const char *label;
-  const char *subtitle;   // shown under the label in Modern List (may be nullptr)
+  const char *subtitle;  // second line in Modern List (may be nullptr)
   ItemKind kind;
-  const Menu *submenu;    // only for ItemKind::Submenu
-  const AlphaMask *icon;  // ICON_xxx array from gen/assets.h, or nullptr
+  const void *ref;       // see ItemKind
+  const AlphaMask *icon; // ICON_xxx array from gen/assets.h, or nullptr
 };
 
 struct Menu {
@@ -43,11 +76,13 @@ void uiBegin();
 void uiMove(int steps); // + = down / right
 void uiSelect();
 void uiBack();
-void uiTick();          // redraws if something changed
-void uiInvalidate();    // force a redraw (e.g. after a debug capture)
-void uiSetSdInfo(bool mounted, const char *desc);
+void uiTick();          // redraws if something changed (and runs icon animations)
+void uiInvalidate();    // force a full redraw
+void uiToast(const char *msg); // short message at the bottom for ~2 s
+void uiStorageChanged();       // SD card pulled out: refresh + tell the user
 
 // Provided by main.cpp
 int getBrightness();
 void setBrightness(int value);
-void ledRefresh(); // re-apply theme color to the onboard NeoPixel
+void ledRefresh();   // re-apply LED settings to the onboard NeoPixel
+void displayApply(); // re-apply invert / rotation to the panel

@@ -3,7 +3,7 @@
   "schema_version": 1,
   "last_updated": "2026-12-10",
   "last_updated_by": "Claude (Opus 5.5)",
-  "phase": "ui_shell_complete",
+  "phase": "ui_shell_v2_pass",
   "build_status": "builds_and_runs_on_hardware",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
@@ -14,7 +14,7 @@
     "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h",
     "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)",
     "psram": "enabled (qio_opi, BOARD_HAS_PSRAM); UI framebuffer lives there",
-    "fonts": "Inter + JetBrains Mono (SIL OFL 1.1), licenses in assets/fonts/"
+    "fonts": "Russo One/Chakra Petch/Share Tech Mono, user approved download 2026-12-10"
   },
   "confirmed_hardware": {
     "mcu": "ESP32-S3-N16R8",
@@ -28,10 +28,11 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "UI redesign verified via device screenshots; user has not yet hand-tested knob step size/direction or BOOT=back"
+    "UI pass 2 verified by device screenshots; user to hand-test knob, BOOT, SD unplug, display invert/rotate"
   ],
-  "next_step": "User hand-tests knob/BOOT; then decide next (radios wiring or real module screens).",
+  "next_step": "User hand-tests; then start real features (user said: 'then we can start with the real features').",
   "open_questions": [
+    "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Permanent local folder location?",
     "Exact rotary encoder model?"
   ],
@@ -63,14 +64,15 @@
   "ui": {
     "layouts": [
       "Modern List",
-      "Classic V2"
+      "Classic V2 (matches V2 repo)"
     ],
     "themes": {
       "Toxic Yellow": "#F5FF00",
       "Toxic Green": "#39FF14",
       "Cosmic Purple": "#B66CFF",
       "Arctic Blue": "#00D9FF",
-      "Crimson Red": "#FF304F"
+      "Crimson Red": "#FF304F",
+      "Ghost White": "#EEEEEE"
     },
     "controls": "turn=move, knob press=select, BOOT(GPIO0)=back",
     "menu_content_file": "src/menus.cpp",
@@ -81,6 +83,18 @@
     "debug_tool": "tools/devscreen.py COM11 shot|keys|anim",
     "scope": "UI to enter features only; module features are placeholders",
     "settings_persistence": "verified across hard reset 2026-12-10",
-    "splash_fps_live": 23
+    "splash_fps_live": 23,
+    "modes": [
+      "Dark",
+      "Light"
+    ],
+    "settings_groups": [
+      "Display",
+      "LED",
+      "Storage",
+      "Battery (placeholder)",
+      "System"
+    ],
+    "fonts": "Russo One, Chakra Petch, Share Tech Mono (OFL); V2 5x7 pixel font for Classic"
   }
 }

@@ -1,41 +1,176 @@
 // Project Skull Breaker v3 — MENU LAYOUT. Edit this file to change menus.
 //
-// Each entry: { label, subtitle, kind, submenu, icon }
+// Each entry: { label, subtitle, kind, ref, icon }   (see include/ui.h)
 //   - Feature slot:  { "Name", "Short line", ItemKind::Placeholder, nullptr, ICON_xxx }
-//     (shows "Not built yet" until the feature exists)
 //   - Submenu:       define its items + Menu ABOVE the menu that links to it,
 //                    then { "Name", "Short line", ItemKind::Submenu, &YOUR_MENU, ICON_xxx }
-//   - icon may be nullptr. Available icons: see ICON_* in include/gen/assets.h
+//   - Setting:       write an OptionSpec / SliderSpec / ToggleSpec / ActionSpec
+//                    and point `ref` at it. Store the value in `settings`
+//                    (include/settings.h) so it is saved across reboots.
+//   - icon may be nullptr. Icons: ICON_* in include/gen/assets.h
 //     (add new ones in tools/gen_assets.py).
 // Keep labels under ~18 characters, subtitles under ~30.
 
+#include <Arduino.h>
+#include "settings.h"
+#include "storage.h"
 #include "ui.h"
 
 #define COUNT(a) (uint8_t)(sizeof(a) / sizeof((a)[0]))
 
-// ---- Settings > Appearance ----
-static const MenuItem APPEARANCE_ITEMS[] = {
-    {"Theme", "Accent color", ItemKind::ThemePicker, nullptr, ICON_THEME},
-    {"Layout", "Menu style", ItemKind::LayoutPicker, nullptr, ICON_LAYOUT},
+// ================================================================ Display
+static const SliderSpec BRIGHTNESS = {
+    "Screen backlight", 8, 8,
+    [] { return getBrightness(); },
+    [](int v) { setBrightness(v); },
 };
-static const Menu APPEARANCE_MENU = {"Appearance", "Theme and menu layout",
-                                     APPEARANCE_ITEMS, COUNT(APPEARANCE_ITEMS)};
+static const OptionSpec THEME = {
+    THEME_COUNT,
+    [](int i) { return THEMES[i].name; },
+    [] { return (int)settings.theme; },
+    [](int i) { settings.theme = i; ledRefresh(); },
+    [](int i) { return THEMES[i].rgb; },
+};
+static const OptionSpec MODE = {
+    MODE_COUNT,
+    [](int i) { return MODE_NAMES[i]; },
+    [] { return (int)settings.mode; },
+    [](int i) { settings.mode = i; },
+    nullptr,
+};
+static const OptionSpec LAYOUT = {
+    LAYOUT_COUNT,
+    [](int i) { return LAYOUT_NAMES[i]; },
+    [] { return (int)settings.layout; },
+    [](int i) { settings.layout = i; },
+    nullptr,
+};
+static const OptionSpec TIMEOUT = {
+    TIMEOUT_COUNT,
+    [](int i) { return TIMEOUT_NAMES[i]; },
+    [] { return (int)settings.timeout; },
+    [](int i) { settings.timeout = i; },
+    nullptr,
+};
+static const ToggleSpec SPLASH = {
+    [] { return (int)settings.splash; },
+    [](int on) { settings.splash = on; },
+};
+static const ToggleSpec INVERT = {
+    [] { return (int)settings.invert; },
+    [](int on) { settings.invert = on; displayApply(); },
+};
+static const ToggleSpec ROTATE = {
+    [] { return (int)settings.rotate; },
+    [](int on) { settings.rotate = on; displayApply(); },
+};
+static const MenuItem DISPLAY_ITEMS[] = {
+    {"Brightness", "Screen backlight", ItemKind::Slider, &BRIGHTNESS, ICON_BRIGHTNESS},
+    {"Theme", "Accent color", ItemKind::Option, &THEME, ICON_THEME},
+    {"Mode", "Dark or light", ItemKind::Option, &MODE, ICON_MODE},
+    {"Layout", "Menu style", ItemKind::Option, &LAYOUT, ICON_LAYOUT},
+    {"Screen timeout", "Turn the screen off when idle", ItemKind::Option, &TIMEOUT, ICON_CLOCK},
+    {"Boot animation", "Skull splash at power on", ItemKind::Toggle, &SPLASH, ICON_PLAY},
+    {"Invert colors", "If colors look inverted", ItemKind::Toggle, &INVERT, ICON_APPEARANCE},
+    {"Rotate 180", "If the screen is upside down", ItemKind::Toggle, &ROTATE, ICON_ROTATE},
+};
+static const Menu DISPLAY_MENU = {"Display", "Screen, theme and layout", DISPLAY_ITEMS,
+                                  COUNT(DISPLAY_ITEMS)};
 
-// ---- Settings ----
+// ==================================================================== LED
+static const ToggleSpec LED_ON = {
+    [] { return (int)settings.ledOn; },
+    [](int on) { settings.ledOn = on; ledRefresh(); },
+};
+static const OptionSpec LED_COLOR = {
+    LED_COLOR_COUNT,
+    [](int i) { return i == 0 ? "Match theme" : THEMES[i - 1].name; },
+    [] { return (int)settings.ledColor; },
+    [](int i) { settings.ledColor = i; ledRefresh(); },
+    [](int i) { return THEMES[i == 0 ? settings.theme : i - 1].rgb; },
+};
+static const SliderSpec LED_BRIGHT = {
+    "Onboard NeoPixel", 0, 8,
+    [] { return (int)settings.ledBright; },
+    [](int v) { settings.ledBright = v; ledRefresh(); },
+};
+static const OptionSpec LED_EFFECT = {
+    LED_EFFECT_COUNT,
+    [](int i) { return LED_EFFECT_NAMES[i]; },
+    [] { return (int)settings.ledEffect; },
+    [](int i) { settings.ledEffect = i; ledRefresh(); },
+    nullptr,
+};
+static const MenuItem LED_ITEMS[] = {
+    {"LED", "Onboard NeoPixel on/off", ItemKind::Toggle, &LED_ON, ICON_POWER},
+    {"Color", "Follow theme or pick one", ItemKind::Option, &LED_COLOR, ICON_THEME},
+    {"Brightness", "LED level", ItemKind::Slider, &LED_BRIGHT, ICON_BRIGHTNESS},
+    {"Effect", "Solid, breathe or flash", ItemKind::Option, &LED_EFFECT, ICON_LED},
+};
+static const Menu LED_MENU = {"LED", "Onboard status light", LED_ITEMS, COUNT(LED_ITEMS)};
+
+// ================================================================ Storage
+static const ActionSpec REMOUNT = {
+    nullptr,
+    [] {
+      static char msg[40];
+      if (storageMount()) snprintf(msg, sizeof msg, "Mounted %s", storageInfo().desc);
+      else snprintf(msg, sizeof msg, "Failed: %s", storageInfo().desc);
+      return (const char *)msg;
+    },
+};
+static const MenuItem STORAGE_ITEMS[] = {
+    {"Card info", "Type, size and free space", ItemKind::StorageInfo, nullptr, ICON_SD},
+    {"Browse files", "Folders and files on the card", ItemKind::Files, nullptr, ICON_FOLDER},
+    {"Remount card", "After swapping cards", ItemKind::Action, &REMOUNT, ICON_RESTORE},
+};
+static const Menu STORAGE_MENU = {"Storage", "microSD card", STORAGE_ITEMS, COUNT(STORAGE_ITEMS)};
+
+// ================================================================= System
+static const ActionSpec RESTART = {
+    "Restart the device now?",
+    [] {
+      settingsSave();
+      delay(100);
+      ESP.restart();
+      return (const char *)nullptr;
+    },
+};
+static const ActionSpec RESTORE = {
+    "Restore all settings?",
+    [] {
+      settingsRestoreDefaults();
+      setBrightness(settings.brightness);
+      ledRefresh();
+      displayApply();
+      return "Settings restored";
+    },
+};
+static const MenuItem SYSTEM_ITEMS[] = {
+    {"About", "Firmware and hardware", ItemKind::About, nullptr, ICON_ABOUT},
+    {"Restart", "Reboot the device", ItemKind::Action, &RESTART, ICON_POWER},
+    {"Restore defaults", "Reset every setting", ItemKind::Action, &RESTORE, ICON_RESTORE},
+};
+static const Menu SYSTEM_MENU = {"System", "Device and firmware", SYSTEM_ITEMS, COUNT(SYSTEM_ITEMS)};
+
+// =============================================================== Settings
 static const MenuItem SETTINGS_ITEMS[] = {
-    {"Appearance", "Theme and layout", ItemKind::Submenu, &APPEARANCE_MENU, ICON_APPEARANCE},
-    {"Brightness", "Screen and LED", ItemKind::Brightness, nullptr, ICON_BRIGHTNESS},
-    {"About", "Device information", ItemKind::About, nullptr, ICON_ABOUT},
+    {"Display", "Brightness, theme, layout", ItemKind::Submenu, &DISPLAY_MENU, ICON_DISPLAY},
+    {"LED", "Onboard status light", ItemKind::Submenu, &LED_MENU, ICON_LED},
+    {"Storage", "microSD card", ItemKind::Submenu, &STORAGE_MENU, ICON_SD},
+    {"Battery", "Fuel gauge", ItemKind::Placeholder, nullptr, ICON_BATTERY},
+    {"System", "About, restart, reset", ItemKind::Submenu, &SYSTEM_MENU, ICON_SYSTEM},
 };
-static const Menu SETTINGS_MENU = {"Settings", "Adjust system options",
-                                   SETTINGS_ITEMS, COUNT(SETTINGS_ITEMS)};
+static const Menu SETTINGS_MENU = {"Settings", "Configure the device", SETTINGS_ITEMS,
+                                   COUNT(SETTINGS_ITEMS)};
 
-// ---- Main menu (first screen after boot) ----
+// ====================================== Main menu (first screen after boot)
 static const MenuItem MAIN_ITEMS[] = {
     {"WiFi", "Wireless networks", ItemKind::Placeholder, nullptr, ICON_WIFI},
     {"Bluetooth", "BLE devices", ItemKind::Placeholder, nullptr, ICON_BLUETOOTH},
     {"2.4 GHz", "NRF24 radios", ItemKind::Placeholder, nullptr, ICON_RADIO},
     {"Tools", "Utilities", ItemKind::Placeholder, nullptr, ICON_TOOLS},
-    {"Settings", "Appearance and system", ItemKind::Submenu, &SETTINGS_MENU, ICON_SETTINGS},
+    {"Files", "Browse the SD card", ItemKind::Files, nullptr, ICON_FOLDER},
+    {"Settings", "Display, LED, storage", ItemKind::Submenu, &SETTINGS_MENU, ICON_SETTINGS},
 };
 const Menu MAIN_MENU = {"Skull Breaker", "Choose a module", MAIN_ITEMS, COUNT(MAIN_ITEMS)};
