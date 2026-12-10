@@ -165,3 +165,27 @@ any single AI's context window.
   both visible) to visually verify pin assignment, since every
   remote-diagnosable cause (cards, CS pin, bus sharing, power, basic
   continuity, reseating) has now been ruled out. Still outstanding.
+
+## 2026-12-10 (Adafruit docs review) - Claude (Opus 5.5)
+- Read Adafruit's 4682 learn guide (learn.adafruit.com/adafruit-microsd-spi-sdio,
+  Pinouts page). Key facts:
+  - SPI pads are labeled CLK, SI (= MOSI, also marked CMD), SO (= MISO,
+    also marked D0), CS (also marked D3). 3V-only, no regulator, no
+    level shifters. D1/DAT2 are SDIO-only. DET reads HIGH when a card
+    is inserted (4.7k pull-up), GND when empty.
+  - "Pull ups are provided on all SPI logic pins."
+- CORRECTION to earlier entries: the 0xFF raw-probe result does NOT
+  indicate a floating/disconnected MISO wire. The board's own pull-up
+  holds SO high whenever the card isn't talking, so 0xFF just means the
+  card never answered CMD0. The suspect side is the card's INPUTS
+  (SI, CLK, CS), not MISO.
+- Likely root cause: earlier wiring instructions in this project told
+  the user to wire "DI" and "DO", labels that don't exist on this
+  board. The real pads are SI/SO, and "D1" (an SDIO-only pad) sits right
+  next to them with a near-identical silkscreen. MOSI landing on D1
+  would match every symptom (display fine, continuity fine, 3.3V fine,
+  all cards and CS pins fail). Asked the user to re-check using the
+  board's own labels.
+- Next step if that isn't it: a pin-walk test (drive CS/CLK/SI high one
+  at a time, user meters each pad) to prove each wire lands on the
+  intended pad.
