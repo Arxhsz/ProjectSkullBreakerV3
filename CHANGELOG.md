@@ -278,3 +278,7 @@ any single AI's context window.
 - Serial debug: `v`, `1`-`4`, `h`; key commands now go through
   `inputWake()` like real input.
 
+
+## 2026-12-10 — Claude (Opus 5.5)
+- Set up permanent Mac working copy at `~/ProjectSkullBreakerV3`, cloned
+  from GitHub. Sync between machines: `git pull` before work, `git push` after.

@@ -33,7 +33,6 @@
   "next_step": "User hand-tests savers, banner, Set up folders, and Format on a spare card; then real features.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
-    "Permanent local folder location?",
     "Exact rotary encoder model?"
   ],
   "blockers": [],
@@ -96,5 +95,8 @@
       "System"
     ],
     "fonts": "Russo One, Chakra Petch, Share Tech Mono (OFL); V2 5x7 pixel font for Classic"
+  },
+  "local_paths": {
+    "mac": "~/ProjectSkullBreakerV3"
   }
 }
