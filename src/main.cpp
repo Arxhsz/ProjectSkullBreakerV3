@@ -19,6 +19,7 @@
 #include <SPI.h>
 #include <Arduino_GFX_Library.h>
 #include <ESP32Encoder.h>
+#include <Adafruit_NeoPixel.h>
 #include "pins.h"
 
 // ---- Display (ST7796 family, 320x480), shared SPI bus ----
@@ -44,6 +45,18 @@ bool lastButtonState = HIGH;
 constexpr int BL_PWM_FREQ_HZ = 5000;
 constexpr int BL_PWM_RESOLUTION_BITS = 8;
 int brightness = 255;
+
+// ---- Onboard NeoPixel (single RGB LED on PIN_NEOPIXEL) ----
+// Tied to the same brightness value as the backlight: turning the
+// encoder dims/brightens both together. Fixed white color for now --
+// ask if a specific color is wanted instead.
+Adafruit_NeoPixel onboardPixel(1, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
+
+void updateOnboardPixel() {
+  onboardPixel.setBrightness(brightness); // 0-255, same scale as backlight
+  onboardPixel.setPixelColor(0, onboardPixel.Color(255, 255, 255));
+  onboardPixel.show();
+}
 
 // ---- SD: raw SPI probe result (no SD library involved) ----
 bool sdCardResponded = false;
@@ -138,6 +151,10 @@ void setup() {
   probeSdRaw();
   setupEncoder();
 
+  onboardPixel.begin();
+  updateOnboardPixel();
+  Serial.println("Onboard NeoPixel: attached, tied to backlight brightness.");
+
   if (gfx) {
     gfx->setTextSize(2);
     gfx->setCursor(10, 140);
@@ -163,7 +180,8 @@ void loop() {
     if (brightness < 0) brightness = 0;
     if (brightness > 255) brightness = 255;
     ledcWrite(PIN_TFT_BL, brightness);
-    Serial.printf("Backlight brightness: %d/255\n", brightness);
+    updateOnboardPixel();
+    Serial.printf("Backlight + NeoPixel brightness: %d/255\n", brightness);
     lastEncoderCount = count;
   }
 

@@ -141,3 +141,27 @@ any single AI's context window.
   MISO; CS was already swapped to a different GPIO and still failed
   identically). Asked user to reseat the SD breakout and replace the
   DO/MISO jumper wire specifically.
+
+## 2026-12-10 (NeoPixel + CS pin move) - Claude (Sonnet 5)
+- User confirmed the onboard LED is a NeoPixel (addressable RGB),
+  confirmed UART activity during card insert/remove was just normal
+  traffic (not a reset), and confirmed the SD breakout is the genuine
+  Adafruit 4682 with standard labeled pins (3V/GND/CLK/DO/CMD-SI/D3-CS/
+  D1/D2/CD) matching what we already had wired.
+- Reseated the SD breakout to a different breadboard location: still
+  0xFF on the raw probe, no change.
+- Added Adafruit NeoPixel library + onboard RGB LED brightness control,
+  tied to the same encoder-driven brightness value as the screen
+  backlight (turning the knob now dims both together, fixed white color
+  for now).
+- Moved PIN_SD_CS from GPIO48 to GPIO9 permanently in include/pins.h,
+  since GPIO48 is the onboard NeoPixel's data pin. Not the cause of the
+  SD failure (already proven - GPIO9 gave the same 0xFF earlier), just
+  avoids sharing a pin with an onboard peripheral going forward. Moved
+  PIN_I2C_SCL from GPIO9 to GPIO18 to avoid the resulting conflict.
+- Built and flashed; boots clean, SD raw probe still 0xFF on GPIO9 as
+  expected (unchanged from the earlier isolated test on that same pin).
+- Asked user for a close-up wiring photo (ESP32 header + SD breakout
+  both visible) to visually verify pin assignment, since every
+  remote-diagnosable cause (cards, CS pin, bus sharing, power, basic
+  continuity, reseating) has now been ruled out. Still outstanding.
