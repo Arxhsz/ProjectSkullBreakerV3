@@ -43,3 +43,10 @@ any single AI's context window.
   practice, not a conflict. Recorded in STATUS.md and in the pins.h
   header comment.
 - Wired `#include "pins.h"` into `src/main.cpp` (still no driver code).
+
+## 2026-12-09 (evening) — Claude (Sonnet 5)
+- Built and flashed the skeleton to the real board over COM11
+  (CH343 USB-serial). Confirmed via `pio device monitor`: chip is
+  ESP32-S3 (QFN56, rev v0.2), 8MB embedded PSRAM — matches the
+  ordered N16R8. Boot message prints correctly.
+- Build stats: RAM 6.6% (21,600/327,680 B), Flash 8.1% (269,829/3,342,336 B).
