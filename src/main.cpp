@@ -1,50 +1,56 @@
-// Project Skull Breaker v3 — display bring-up test.
+// Project Skull Breaker v3 — display + microSD + rotary encoder bring-up.
 //
-// Goal right now: just prove the ST7789V/ST7796S 3.5" SPI TFT is wired
-// correctly by filling it with colors and drawing text. No other
-// modules (encoder/SD/radios) wired in yet.
+// Display, SD card, and (later) the 3 NRF24L01 radios all share ONE
+// physical SPI bus (SCK/MOSI/MISO), each with its own CS pin. To do that
+// safely we use ONE shared `SPIClass` (the standard Arduino `SPI` object)
+// initialized once, and hand it to both Arduino_GFX (via Arduino_HWSPI,
+// not the raw low-level Arduino_ESP32SPI bus — that class owns the
+// peripheral itself and doesn't coordinate with anything else) and to
+// the SD library. Each device still gets its own CS pin; only one
+// device is ever "selected" at a time.
 
 #include <Arduino.h>
+#include <SPI.h>
+#include <SD.h>
 #include <Arduino_GFX_Library.h>
+#include <ESP32Encoder.h>
 #include "pins.h"
 
-// Shared SPI bus, no MISO wired from the display (write-only panel).
-Arduino_DataBus *bus = new Arduino_ESP32SPI(
+// ---- Display (ST7796 family, 320x480), shared SPI bus ----
+// NOTE: Arduino_HWSPI::begin() calls SPI.begin(sck, miso, mosi) on the
+// SHARED global SPI object — so even though the display itself has no
+// MISO wire, we must still pass the bus's real MISO pin here (it's what
+// the SD card and, later, the radios read data back on). Passing
+// GFX_NOT_DEFINED here would leave the shared bus's MISO unconfigured
+// and break the SD card.
+Arduino_DataBus *bus = new Arduino_HWSPI(
     PIN_TFT_DC, PIN_TFT_CS,
-    PIN_SPI_SCK, PIN_SPI_MOSI, GFX_NOT_DEFINED /* MISO */);
+    PIN_SPI_SCK, PIN_SPI_MOSI, PIN_SPI_MISO,
+    &SPI, true /* is_shared_interface: let SD/radios use the same bus */);
 
-// 3.5" panel, 320x480, ST7796 driver family.
-// If colors look inverted/wrong, flip the `ips` bool (4th arg) first —
-// that's the most common thing to need adjusting on these boards.
 Arduino_GFX *gfx = new Arduino_ST7796(
     bus, PIN_TFT_RST, /*rotation*/ 0, /*ips*/ true, /*width*/ 320, /*height*/ 480);
 
-void setup() {
-  Serial.begin(115200);
-  delay(500);
-  Serial.println();
-  Serial.println("Project Skull Breaker v3 — display bring-up test");
+// ---- Rotary encoder ----
+ESP32Encoder encoder;
+int64_t lastEncoderCount = 0;
+bool lastButtonState = HIGH;
 
+// ---- SD card ----
+bool sdReady = false;
+
+void setupDisplay() {
   pinMode(PIN_TFT_BL, OUTPUT);
   digitalWrite(PIN_TFT_BL, HIGH); // backlight on
 
-  Serial.print("Calling gfx->begin()... ");
+  Serial.print("Display: gfx->begin()... ");
   if (!gfx->begin()) {
-    Serial.println("FAILED. Check wiring (SCL/SDA/RST/DC/CS/BL) against include/pins.h.");
-  } else {
-    Serial.println("OK.");
+    Serial.println("FAILED. Check SCL/SDA/CS/DC/RST wiring.");
+    return;
   }
+  Serial.println("OK.");
 
   gfx->fillScreen(RGB565_BLACK);
-  delay(300);
-  gfx->fillScreen(RGB565_RED);
-  delay(300);
-  gfx->fillScreen(RGB565_GREEN);
-  delay(300);
-  gfx->fillScreen(RGB565_BLUE);
-  delay(300);
-  gfx->fillScreen(RGB565_BLACK);
-
   gfx->setCursor(10, 10);
   gfx->setTextColor(RGB565_WHITE);
   gfx->setTextSize(3);
@@ -53,15 +59,78 @@ void setup() {
   gfx->println("BREAKER");
   gfx->setTextSize(2);
   gfx->setCursor(10, 100);
-  gfx->println("v3 display test");
+  gfx->println("v3 bring-up test");
+}
 
-  Serial.println("If the screen is still blank: check BL (backlight) is wired and HIGH,");
-  Serial.println("check 3.3V/GND, then re-check SCL/SDA/CS/DC/RST one at a time.");
+void setupSD() {
+  Serial.print("SD card: SD.begin()... ");
+  // Shared SPI bus: SD.begin() takes the CS pin and the shared SPI object.
+  sdReady = SD.begin(PIN_SD_CS, SPI);
+  if (!sdReady) {
+    Serial.println("FAILED. Check the card is inserted and SD_CS/wiring.");
+    return;
+  }
+  Serial.println("OK.");
+
+  uint8_t cardType = SD.cardType();
+  if (cardType == CARD_NONE) {
+    Serial.println("SD: no card detected.");
+    sdReady = false;
+    return;
+  }
+  const char *typeName =
+      cardType == CARD_MMC ? "MMC" : cardType == CARD_SD ? "SDSC" : cardType == CARD_SDHC ? "SDHC" : "UNKNOWN";
+  uint64_t sizeMB = SD.cardSize() / (1024 * 1024);
+  Serial.printf("SD: card type %s, size %llu MB\n", typeName, sizeMB);
+}
+
+void setupEncoder() {
+  ESP32Encoder::useInternalWeakPullResistors = puType::up;
+  encoder.attachHalfQuad(PIN_ENC_A, PIN_ENC_B);
+  encoder.setCount(0);
+  pinMode(PIN_ENC_SW, INPUT_PULLUP);
+  Serial.println("Encoder: attached (A/B quadrature + push button).");
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+  Serial.println();
+  Serial.println("Project Skull Breaker v3 — display + SD + encoder bring-up");
+
+  setupDisplay();
+  setupSD();
+  setupEncoder();
+
+  if (gfx) {
+    gfx->setTextSize(2);
+    gfx->setCursor(10, 140);
+    gfx->setTextColor(sdReady ? RGB565_GREEN : RGB565_RED);
+    gfx->println(sdReady ? "SD: OK" : "SD: FAIL");
+  }
+
+  Serial.println("Setup complete. Turn the encoder / press its button; watch Serial.");
 }
 
 void loop() {
+  int64_t count = encoder.getCount();
+  if (count != lastEncoderCount) {
+    Serial.printf("Encoder count: %lld\n", count);
+    lastEncoderCount = count;
+  }
+
+  bool buttonState = digitalRead(PIN_ENC_SW);
+  if (buttonState != lastButtonState) {
+    if (buttonState == LOW) {
+      Serial.println("Encoder button: PRESSED");
+    } else {
+      Serial.println("Encoder button: released");
+    }
+    lastButtonState = buttonState;
+  }
+
   static uint32_t lastBeat = 0;
-  if (millis() - lastBeat >= 2000) {
+  if (millis() - lastBeat >= 5000) {
     lastBeat = millis();
     Serial.println("alive...");
   }
