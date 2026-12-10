@@ -8,8 +8,9 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [ ] Wire the 3 NRF24L01 radios, one per commit
 - [ ] Confirm exact rotary encoder model
 
-- [ ] WiFi part 2 (passive, promiscuous mode): probe requests, deauth
-      detector, stations list
+- [ ] WiFi sniffers part 2 (promiscuous, passive): probe requests, beacons,
+      stations, deauth detector, packet monitor, EAPOL/PMKID, etc.
+- [ ] (attacks stay UI-only unless the user scopes an authorized lab build)
 
 ## Done
 - [x] WiFi part 1: scanner, details, signal monitor, channel analyzer, CSV save (2026-12-10)

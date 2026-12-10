@@ -203,13 +203,46 @@ static const MenuItem SYSTEM_ITEMS[] = {
 static const Menu SYSTEM_MENU = {"System", "Device and firmware", SYSTEM_ITEMS, COUNT(SYSTEM_ITEMS)};
 
 // =================================================================== WiFi
-// Passive tools only (see AGENTS.md scope). Placeholders = next to build.
-static const MenuItem WIFI_ITEMS[] = {
+// Two clearly separate sections (like Marauder / SB v1-v2): SNIFFERS are
+// passive, listen-only tools; ATTACKS are UI mockups only — no transmit
+// code exists behind them (see AGENTS.md scope). ItemKind::AttackStub
+// draws the red "interface only, does not transmit" screen.
+
+static const MenuItem WIFI_SNIFF_ITEMS[] = {
     {"Scan networks", "Nearby access points", ItemKind::App, &WIFI_SCAN_APP, ICON_WIFI},
     {"Channels", "Channel use, best channel", ItemKind::App, &WIFI_CHANNELS_APP, ICON_RADIO},
-    {"Probe requests", "Devices looking for networks", ItemKind::Placeholder, nullptr, ICON_BLUETOOTH},
-    {"Deauth detector", "Spot deauth attacks nearby", ItemKind::Placeholder, nullptr, ICON_ABOUT},
+    {"Probe requests", "Devices searching for networks", ItemKind::Placeholder, nullptr, ICON_WIFI},
+    {"Beacons", "Access-point beacon frames", ItemKind::Placeholder, nullptr, ICON_RADIO},
     {"Stations", "Clients seen on networks", ItemKind::Placeholder, nullptr, ICON_SYSTEM},
+    {"Deauth detector", "Spot deauth attacks nearby", ItemKind::Placeholder, nullptr, ICON_ABOUT},
+    {"Packet monitor", "Live traffic across channels", ItemKind::Placeholder, nullptr, ICON_LAYOUT},
+    {"EAPOL / PMKID", "Handshake candidates to SD", ItemKind::Placeholder, nullptr, ICON_SD},
+    {"Pwnagotchi detect", "Pwnagotchis broadcasting nearby", ItemKind::Placeholder, nullptr, ICON_BLUETOOTH},
+    {"Hidden SSIDs", "Recover names from probes", ItemKind::Placeholder, nullptr, ICON_THEME},
+    {"Security overview", "Encryption types nearby", ItemKind::Placeholder, nullptr, ICON_POWER},
+    {"Vendor summary", "Group devices by maker", ItemKind::Placeholder, nullptr, ICON_FOLDER},
+    {"Wardrive", "Log networks with GPS", ItemKind::Placeholder, nullptr, ICON_MODE},
+};
+static const Menu WIFI_SNIFF_MENU = {"Sniffers", "Passive - listen only", WIFI_SNIFF_ITEMS,
+                                     COUNT(WIFI_SNIFF_ITEMS)};
+
+// All AttackStub: menu + screen only, nothing transmits.
+static const MenuItem WIFI_ATTACK_ITEMS[] = {
+    {"Beacon spam", "Flood fake network names", ItemKind::AttackStub, nullptr, ICON_RADIO},
+    {"Rickroll beacon", "Joke SSID broadcast", ItemKind::AttackStub, nullptr, ICON_RADIO},
+    {"Deauth flood", "Disconnect frames", ItemKind::AttackStub, nullptr, ICON_ABOUT},
+    {"Probe flood", "Mass probe requests", ItemKind::AttackStub, nullptr, ICON_WIFI},
+    {"Evil twin", "Clone a nearby AP", ItemKind::AttackStub, nullptr, ICON_LAYOUT},
+    {"Evil portal", "Captive-portal page", ItemKind::AttackStub, nullptr, ICON_SYSTEM},
+    {"Karma", "Answer probe requests", ItemKind::AttackStub, nullptr, ICON_THEME},
+    {"Channel switch", "Channel-switch frames", ItemKind::AttackStub, nullptr, ICON_MODE},
+};
+static const Menu WIFI_ATTACK_MENU = {"Attacks", "Interface only - inert", WIFI_ATTACK_ITEMS,
+                                      COUNT(WIFI_ATTACK_ITEMS)};
+
+static const MenuItem WIFI_ITEMS[] = {
+    {"Sniffers", "Passive, listen-only tools", ItemKind::Submenu, &WIFI_SNIFF_MENU, ICON_WIFI},
+    {"Attacks", "Interface only - not built", ItemKind::Submenu, &WIFI_ATTACK_MENU, ICON_ABOUT},
 };
 static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS)};
 

@@ -34,7 +34,15 @@
     the screen awake).
   - **Channels**: analyzer, one hump per AP, auto-rescan every 4 s,
     least crowded of 1/6/11.
-  - Placeholders (next): Probe requests, Deauth detector, Stations.
+  - Split into two sections (like Marauder / ESP32-DIV / SB v1-v2):
+    - **Sniffers** (passive, listen-only): Scan networks + Channels are
+      built; placeholders for Probe requests, Beacons, Stations, Deauth
+      detector, Packet monitor, EAPOL/PMKID, Pwnagotchi detect, Hidden
+      SSIDs, Security overview, Vendor summary, Wardrive.
+    - **Attacks**: `ItemKind::AttackStub` — menu + a red "Interface only -
+      does not transmit anything" screen. NO transmit code exists (beacon
+      spam, rickroll, deauth flood, probe flood, evil twin, evil portal,
+      karma, channel switch). UI mockups only, per AGENTS.md scope.
 - Verified on the device: 7-10 networks found, monitor tracks live RSSI.
 
 ## Apps (feature screens)

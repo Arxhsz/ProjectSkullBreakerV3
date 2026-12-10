@@ -28,9 +28,9 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "WiFi part 1 done and verified on device; part 2 = probe requests, deauth detector, stations (promiscuous, passive)"
+    "WiFi UI: Sniffers (2 built + 11 placeholders) and Attacks (UI-only stubs, no transmit code) sections done"
   ],
-  "next_step": "WiFi part 2 (passive sniffers), then Bluetooth.",
+  "next_step": "Build passive sniffers (promiscuous mode). Attacks remain UI-only.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"
