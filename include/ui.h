@@ -71,6 +71,7 @@ struct AppSpec {
   void (*select)();
   bool (*back)();
   bool (*keepAwake)(); // optional: true = no screen saver / screen-off now
+  void (*hold)(int which); // optional long-press: 0 = knob held, 1 = BOOT held
 };
 
 struct MenuItem {
@@ -94,6 +95,7 @@ void uiBegin();
 void uiMove(int steps); // + = down / right
 void uiSelect();
 void uiBack();
+void uiHold(int which); // long-press: 0 = knob, 1 = BOOT (only apps use it)
 void uiTick();          // redraws if something changed (and runs icon animations)
 void uiInvalidate();    // force a full redraw
 // Notification banner that slides in at the top for ~3 s. A leading '!'

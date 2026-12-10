@@ -45,6 +45,15 @@
       karma, channel switch). UI mockups only, per AGENTS.md scope.
 - Verified on the device: 7-10 networks found, monitor tracks live RSSI.
 
+## Input & performance (2026-12-10)
+- Long-press: Button::poll() (src/main.cpp) distinguishes short (on release)
+  from long (>=550 ms). Apps get it via AppSpec.hold(int which): 0 = knob
+  held, 1 = BOOT held.
+- Scan networks: list is networks only; knob-hold = Save CSV, BOOT-hold =
+  rescan (no action rows). Scan + all sniffer lists keep the screen awake.
+- Display SPI raised to 60 MHz (gfx->begin) for faster flush / scrolling.
+  If the panel shows noise, lower it in src/main.cpp.
+
 ## Apps (feature screens)
 - `ItemKind::App` + `AppSpec` (include/ui.h): enter/exit/draw/tick/move/
   select/back/keepAwake. Apps draw with `include/ui_kit.h` (header, footer,

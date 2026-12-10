@@ -5,3 +5,15 @@
 
 extern const AppSpec WIFI_SCAN_APP;     // scan list -> details -> signal monitor
 extern const AppSpec WIFI_CHANNELS_APP; // channel analyzer (live)
+
+// Passive sniffers (src/app_wifi_sniff.cpp) — all over the promiscuous engine.
+extern const AppSpec WIFI_PROBES_APP;
+extern const AppSpec WIFI_HIDDEN_APP;
+extern const AppSpec WIFI_BEACONS_APP;
+extern const AppSpec WIFI_STATIONS_APP;
+extern const AppSpec WIFI_DEAUTH_APP;
+extern const AppSpec WIFI_PACKETS_APP;
+extern const AppSpec WIFI_EAPOL_APP;
+extern const AppSpec WIFI_PWN_APP;
+extern const AppSpec WIFI_SECURITY_APP;
+extern const AppSpec WIFI_VENDOR_APP;

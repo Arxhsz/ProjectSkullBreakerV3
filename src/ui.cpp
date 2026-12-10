@@ -914,6 +914,14 @@ void uiSelect() {
   dirty = true;
 }
 
+void uiHold(int which) {
+  if (screen == Screen::App && app && app->hold) {
+    app->hold(which);
+    updateHover();
+    dirty = true;
+  }
+}
+
 void uiBack() {
   if (screen == Screen::App) {
     if (!app->back || !app->back()) { // app didn't handle it: close the app

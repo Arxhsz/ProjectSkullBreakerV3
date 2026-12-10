@@ -104,12 +104,16 @@ void setBrightness(int value) {
 }
 
 // ---- Buttons ----
+constexpr uint32_t LONG_PRESS_MS = 550; // held this long = long-press action
 struct Button {
   uint8_t pin;
-  bool lastRaw = HIGH, stable = HIGH;
-  uint32_t lastChange = 0;
+  bool lastRaw = HIGH, stable = HIGH, down = false, longFired = false;
+  uint32_t lastChange = 0, downAt = 0;
   explicit Button(uint8_t p) : pin(p) {}
-  bool pressed() { // true once per press, debounced, active low
+  // 0 = nothing, 1 = short click (on release), 2 = long press (while held).
+  // Short fires on release so we can tell it apart from a long press; a quick
+  // tap still registers immediately.
+  int poll() {
     bool raw = digitalRead(pin);
     uint32_t now = millis();
     if (raw != lastRaw) {
@@ -118,9 +122,20 @@ struct Button {
     }
     if (now - lastChange >= BTN_DEBOUNCE_MS && raw != stable) {
       stable = raw;
-      return stable == LOW;
+      if (stable == LOW) {
+        down = true;
+        downAt = now;
+        longFired = false;
+      } else if (down) {
+        down = false;
+        if (!longFired) return 1;
+      }
     }
-    return false;
+    if (down && !longFired && now - downAt >= LONG_PRESS_MS) {
+      longFired = true;
+      return 2;
+    }
+    return 0;
   }
 };
 Button selectBtn(PIN_ENC_SW); // knob press = select
@@ -268,6 +283,8 @@ void handleSerial() {
       case 'p': if (!inputWake()) uiMove(-1); break;
       case 'e': if (!inputWake()) uiSelect(); break;
       case 'b': if (!inputWake()) uiBack(); break;
+      case 'H': if (!inputWake()) uiHold(0); break; // simulate knob long-press
+      case 'G': if (!inputWake()) uiHold(1); break; // simulate BOOT long-press
       case 'v': inputWake(); saverStart(true); break; // preview the screen saver
       case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8':
         inputWake(); saverStartStyle(c - '0'); break;
@@ -321,7 +338,10 @@ void setup() {
   onboardPixel.begin();
   ledRefresh();
 
-  if (!gfx->begin()) {
+  // 60 MHz SPI (default is 40): ~1.5x faster full-screen flush for snappier
+  // scrolling and higher saver FPS. If the panel ever shows noise/tearing on
+  // this unit's wiring, drop this back toward 40000000.
+  if (!gfx->begin(60000000)) {
     Serial.println("Display init FAILED. Check SCL/SDA/CS/DC/RST wiring.");
     for (;;) delay(1000);
   }
@@ -369,13 +389,13 @@ void loop() {
     Serial.printf("knob: count %lld -> %d step(s)\n", count, steps);
     if (!inputWake()) uiMove(steps * ENC_DIRECTION);
   }
-  if (selectBtn.pressed()) {
-    Serial.println("knob press: select");
-    if (!inputWake()) uiSelect();
+  switch (selectBtn.poll()) {
+    case 1: if (!inputWake()) uiSelect(); break;
+    case 2: if (!inputWake()) uiHold(0); break; // knob held
   }
-  if (backBtn.pressed()) {
-    Serial.println("BOOT: back");
-    if (!inputWake()) uiBack();
+  switch (backBtn.poll()) {
+    case 1: if (!inputWake()) uiBack(); break;
+    case 2: if (!inputWake()) uiHold(1); break; // BOOT held
   }
   handleSerial();
   if (storageCheckRemoved()) uiStorageChanged();

@@ -3,7 +3,7 @@
   "schema_version": 1,
   "last_updated": "2026-12-10",
   "last_updated_by": "Claude (Opus 5.5)",
-  "phase": "features_wifi_part1",
+  "phase": "features_wifi_sniffers",
   "build_status": "builds_and_runs_on_hardware",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
@@ -28,9 +28,9 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "WiFi UI: Sniffers (2 built + 11 placeholders) and Attacks (UI-only stubs, no transmit code) sections done"
+    "WiFi passive sniffers all built + verified. Long-press controls, scan-list redesign, 60MHz SPI done. NEXT: optional 3rd layout (v2 structure, modern look). See .ai/WIP.md."
   ],
-  "next_step": "Build passive sniffers (promiscuous mode). Attacks remain UI-only.",
+  "next_step": "Add a 3rd layout option: v2 dense structure with the modern look.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"
