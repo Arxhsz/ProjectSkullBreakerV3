@@ -25,8 +25,10 @@
     "onboard_led": "NeoPixel on GPIO48"
   },
   "pin_map_file": "include/pins.h",
-  "in_progress": [],
-  "next_step": "Wire the 3 NRF24L01 radios one per commit on the shared SPI bus (pins in include/pins.h).",
+  "in_progress": [
+    "Menu UI shell added; boots, not yet hand-tested with the knob"
+  ],
+  "next_step": "User tests menu with the knob; get the user's real feature list and put those labels into src/menus.cpp.",
   "open_questions": [
     "Permanent local folder location?",
     "Exact rotary encoder model?",
@@ -56,5 +58,11 @@
     "SO/D0": "GPIO13",
     "CS/D3": "GPIO9",
     "D1/DAT2/DET": "not connected"
+  },
+  "ui": {
+    "engine": "include/ui.h + src/ui.cpp",
+    "layout_file": "src/menus.cpp",
+    "controls": "turn=move, press=open, hold 600ms=back",
+    "scope": "UI to enter features only; features are placeholders, not implemented"
   }
 }
