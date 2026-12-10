@@ -309,3 +309,10 @@ any single AI's context window.
 - Main menu WiFi now opens a WiFi submenu (3 placeholders for the next
   passive tools).
 
+## 2026-12-10 (WiFi UI sections) — Claude (Opus 5.5)
+- WiFi split into Sniffers (passive) and Attacks sections, clearly
+  separated (researched Marauder, ESP32-DIV, SB v1 + v2 sniffer sets).
+- Sniffers: Scan networks + Channels built; 11 passive placeholders.
+- Attacks: new ItemKind::AttackStub draws a red "interface only - does not
+  transmit anything" screen. No attack/transmit code — UI mockups only.
+

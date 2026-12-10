@@ -54,6 +54,7 @@ enum class ItemKind : uint8_t {
   StorageInfo, // SD card details
   Files,       // SD card file browser
   App,         // ref = const AppSpec*: a feature screen with its own drawing
+  AttackStub,  // UI-only attack mockup: shows "interface only, does not transmit"
 };
 
 // A feature screen (WiFi scanner, ...). It draws with include/ui_kit.h.

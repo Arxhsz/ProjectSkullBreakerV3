@@ -490,11 +490,21 @@ void heroIcon(const AlphaMask *icon, int by, uint16_t tint) {
 
 void drawPlaceholder() {
   const Pal &p = P();
+  const bool attack = openItem->kind == ItemKind::AttackStub;
   header(openItem->label, openItem->subtitle);
-  heroIcon(openItem->icon, 132, INK());
-  rd::textCentered(classic() ? FONT_PX2 : FONT_TITLE, W / 2, 284, "Not built yet", p.text);
-  rd::textCentered(fSmall(), W / 2, 318, classic() ? "PLACEHOLDER MODULE" : "This module is a placeholder.",
-                   p.text2);
+  // Attacks are drawn in red so they read as a separate, inert section.
+  const uint16_t tint = attack ? hex(0xE5374A) : INK();
+  heroIcon(openItem->icon, 124, tint);
+  if (attack) {
+    rd::textCentered(classic() ? FONT_PX2 : FONT_TITLE, W / 2, 272, "Interface only", p.text);
+    rd::textCentered(fSmall(), W / 2, 304, classic() ? "NOT BUILT - DOES NOT" : "Not built - this screen does not",
+                     p.text2);
+    rd::textCentered(fSmall(), W / 2, classic() ? 324 : 324, classic() ? "TRANSMIT ANYTHING" : "transmit anything.",
+                     p.text2);
+  } else {
+    rd::textCentered(classic() ? FONT_PX2 : FONT_TITLE, W / 2, 284, "Not built yet", p.text);
+    rd::textCentered(fSmall(), W / 2, 318, classic() ? "PLACEHOLDER MODULE" : "Planned passive tool.", p.text2);
+  }
   footer(nullptr, nullptr, true);
 }
 
@@ -782,7 +792,8 @@ void openItemAt(const MenuItem &it) {
       }
       runAction(it);
       return;
-    case ItemKind::Placeholder: screen = Screen::Placeholder; break;
+    case ItemKind::Placeholder:
+    case ItemKind::AttackStub: screen = Screen::Placeholder; break;
     case ItemKind::Slider: screen = Screen::Slider; break;
     case ItemKind::About: screen = Screen::About; break;
     case ItemKind::StorageInfo: screen = Screen::Storage; break;
