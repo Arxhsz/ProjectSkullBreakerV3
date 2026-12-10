@@ -33,9 +33,11 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
 ## Current state of the code
 - `src/main.cpp` exists with a minimal, from-scratch sketch (serial boot
   message only — no radio/display/sensor code yet).
-- `platformio.ini` targets `esp32-s3-devkitc-1` (Arduino framework) as a
-  generic starting board config. Not yet built/flashed/verified on real
-  hardware by an AI session — treat as unverified until someone builds it.
+- `platformio.ini` targets `esp32-s3-devkitc-1` (Arduino framework).
+  **Built and flashed successfully** to the real board on COM11
+  (ESP32-S3, QFN56 rev v0.2, 8MB embedded PSRAM — matches the N16R8).
+  Serial monitor confirmed the boot message prints. Build: RAM 6.6%,
+  Flash 8.1% used.
 - `include/pins.h` now holds the real, confirmed pin map (see Decision
   log below). Pins only, no driver code wired up yet.
 

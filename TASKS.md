@@ -4,7 +4,6 @@ Open task list for Project Skull Breaker v3. Any AI or human can add/check
 off items here. Keep it current — this is read alongside STATUS.md.
 
 ## Open
-- [ ] Verify the PlatformIO skeleton actually builds (`pio run`)
 - [ ] Confirm exact rotary encoder model (not found in order history yet)
 - [ ] Pick a permanent home folder for this project locally (currently in
       a temporary session workspace — see note in README.md; the GitHub
@@ -23,3 +22,4 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [x] Decide fresh start (no port from v1/v2)
 - [x] Add minimal PlatformIO skeleton (platformio.ini + src/main.cpp)
 - [x] Confirm real hardware from order history, write `include/pins.h`
+- [x] Build and flash skeleton to real ESP32-S3 board (COM11), verified boot
