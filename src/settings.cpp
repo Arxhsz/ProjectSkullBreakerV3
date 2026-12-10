@@ -18,7 +18,8 @@ const char *const MODE_NAMES[MODE_COUNT] = {"Dark", "Light"};
 // Index 0 must stay "Never" (stored values are indexes).
 const char *const TIMEOUT_NAMES[TIMEOUT_COUNT] = {"Never", "15 sec", "30 sec", "1 min", "2 min", "5 min"};
 const uint16_t TIMEOUT_SECONDS[TIMEOUT_COUNT] = {0, 15, 30, 60, 120, 300};
-const char *const SAVER_NAMES[SAVER_COUNT] = {"Off", "Skull", "Matrix", "Starfield", "Radar"};
+const char *const SAVER_NAMES[SAVER_COUNT] = {"Off",        "Skull",       "Matrix", "Starfield", "Radar",
+                                             "Hyperspace", "Pixel Drift", "Bounce", "Retro Grid"};
 const char *const SAVER_WAIT_NAMES[SAVER_WAIT_COUNT] = {"15 sec", "30 sec", "1 min", "2 min", "5 min"};
 const uint16_t SAVER_WAIT_SECONDS[SAVER_WAIT_COUNT] = {15, 30, 60, 120, 300};
 const char *const LED_EFFECT_NAMES[LED_EFFECT_COUNT] = {"Solid", "Breathe", "Flash on input"};

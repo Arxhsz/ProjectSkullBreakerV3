@@ -282,3 +282,18 @@ any single AI's context window.
 ## 2026-12-10 — Claude (Opus 5.5)
 - Set up permanent Mac working copy at `~/ProjectSkullBreakerV3`, cloned
   from GitHub. Sync between machines: `git pull` before work, `git push` after.
+
+## 2026-12-10 (UI pass 4) — Claude (Opus 5.5)
+- Project now lives on Windows at Documents\Skull Breaker V3\ProjectSkullBreakerV3
+  (relinked to GitHub with git init + fetch + reset).
+- SD icon redrawn from V2's drawStatusBar design (outline, clipped corner,
+  contacts, "SD"), 22x20 pixel art; same art used for ICON_SD.
+- New screen savers: Hyperspace, Pixel Drift, Bounce (new LOGO_MID mask),
+  Retro Grid. Saver enum appended (stored index stays valid).
+- Performance: all savers rewritten to draw incrementally; Skull bars are
+  pre-rendered masks; Radar uses an angle table + background copy in
+  PSRAM; Retro Grid restores only the rows its lines used. rd::flush()
+  pushes per 8x16 cell runs. Before -> after: Skull 21 -> 60 fps,
+  Starfield 10 -> 41, Radar 5 -> 42, Matrix ~20 -> 61.
+- Build flag -O2 (was -Os).
+

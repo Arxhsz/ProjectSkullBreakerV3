@@ -22,7 +22,10 @@ extern const char *const TIMEOUT_NAMES[TIMEOUT_COUNT];
 extern const uint16_t TIMEOUT_SECONDS[TIMEOUT_COUNT]; // 0 = never
 
 // Screen saver: starts after SAVER_WAIT_SECONDS[saverWait] without input.
-enum SaverStyle : uint8_t { SAVER_OFF = 0, SAVER_SKULL, SAVER_MATRIX, SAVER_STARS, SAVER_RADAR, SAVER_COUNT };
+enum SaverStyle : uint8_t {
+  SAVER_OFF = 0, SAVER_SKULL, SAVER_MATRIX, SAVER_STARS, SAVER_RADAR,
+  SAVER_HYPER, SAVER_DRIFT, SAVER_BOUNCE, SAVER_GRID, SAVER_COUNT
+}; // append only: stored as an index
 extern const char *const SAVER_NAMES[SAVER_COUNT];
 constexpr int SAVER_WAIT_COUNT = 5;
 extern const char *const SAVER_WAIT_NAMES[SAVER_WAIT_COUNT];

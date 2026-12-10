@@ -24,7 +24,7 @@ constexpr uint32_t SPLASH_TOTAL_MS =
 void splashPlay();             // whole splash, live on the panel
 void splashRender(uint32_t t); // one frame into the back buffer
 // Screen-saver frame: held skull, centred (+dy), bars looping forever.
-void splashSaverRender(uint32_t t, int dy, uint16_t col);
+void splashSaverRender(uint32_t t, int dy, uint16_t col, bool full);
 
 enum class BootState : uint8_t { Running, Ok, Fail, NotConnected };
 

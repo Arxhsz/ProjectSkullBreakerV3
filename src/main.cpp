@@ -269,7 +269,8 @@ void handleSerial() {
       case 'e': if (!inputWake()) uiSelect(); break;
       case 'b': if (!inputWake()) uiBack(); break;
       case 'v': inputWake(); saverStart(true); break; // preview the screen saver
-      case '1': case '2': case '3': case '4': inputWake(); saverStartStyle(c - '0'); break;
+      case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8':
+        inputWake(); saverStartStyle(c - '0'); break;
       case 'h': saverStop(); uiBegin(); break; // back to the home menu
       case 's':
         if (saverActive()) saverTick();
