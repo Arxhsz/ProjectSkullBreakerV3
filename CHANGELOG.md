@@ -316,3 +316,17 @@ any single AI's context window.
 - Attacks: new ItemKind::AttackStub draws a red "interface only - does not
   transmit anything" screen. No attack/transmit code — UI mockups only.
 
+## 2026-12-10 (passive sniffers + input/perf) — Claude (Opus 4.8)
+- Built ALL passive WiFi sniffers over a new promiscuous engine
+  (src/wifi_sniff.cpp): probe requests, beacons, stations, deauth detector,
+  packet monitor, EAPOL/PMKID, pwnagotchi detect, hidden SSIDs, security
+  overview, vendor summary (src/app_wifi_sniff.cpp). Receive-only.
+- v2-style graphs: line rate-graphs, type-breakdown bar, per-channel bars,
+  security/vendor bar charts. Small built-in OUI vendor table.
+- Removed Wardrive (needs GPS we don't have).
+- Beacon security now parsed (RSN/WPA IEs) - no longer all "Open".
+- Long-press controls (AppSpec.hold); Scan networks: knob-hold = save CSV,
+  BOOT-hold = rescan; removed the Scan again / Save to SD list rows.
+- Scan + sniffer lists keep the screen awake (no timeout/saver while open).
+- Display SPI 40->60 MHz for faster full-screen flush / snappier scrolling.
+

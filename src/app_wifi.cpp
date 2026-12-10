@@ -37,7 +37,8 @@ enum class View : uint8_t { List, Detail, Monitor };
 View view = View::List;
 int sel = 0, top = 0;
 WifiAp detail; // copy: stays valid while a rescan replaces the list
-constexpr int ACTIONS = 2; // "Scan again", "Save to SD" above the networks
+// Scan again / Save to SD are long-press actions, not list rows (knob held =
+// save, BOOT held = rescan), so the list is nothing but networks.
 
 // Signal monitor samples (dBm, 0 = not heard), newest at the end.
 constexpr int SAMPLES = 96;
@@ -55,24 +56,8 @@ void scanEnter() {
 void scanExit() { wifiRadioOff(); }
 
 void listRow(int i, kit::Row &r) {
-  static char sub[2][48], val[16];
-  if (i == 0) {
-    r.icon = ICON_RESTORE;
-    r.label = "Scan again";
-    if (wifiScanning()) r.sub = "Scanning...";
-    else {
-      snprintf(sub[0], sizeof sub[0], "%d networks found", wifiApCount());
-      r.sub = sub[0];
-    }
-    return;
-  }
-  if (i == 1) {
-    r.icon = ICON_SD;
-    r.label = "Save to SD";
-    r.sub = storageInfo().mounted ? "CSV in /wifi/scans" : "No SD card";
-    return;
-  }
-  const WifiAp &a = wifiAp(i - ACTIONS);
+  static char sub[48], val[16];
+  const WifiAp &a = wifiAp(i);
   r.bars = (int8_t)wifiBars(a.rssi);
   r.label = ssidOr(a);
   r.trail = kit::TR_CHEVRON;
@@ -80,9 +65,8 @@ void listRow(int i, kit::Row &r) {
     snprintf(val, sizeof val, "CH%u %d", a.channel, a.rssi);
     r.value = val;
   } else {
-    char *s = sub[1];
-    snprintf(s, sizeof sub[1], "%d dBm   Ch %u   %s", a.rssi, a.channel, wifiAuthName(a.auth));
-    r.sub = s;
+    snprintf(sub, sizeof sub, "%d dBm   Ch %u   %s", a.rssi, a.channel, wifiAuthName(a.auth));
+    r.sub = sub;
   }
 }
 
@@ -95,13 +79,12 @@ void drawList() {
     kit::footer(nullptr, nullptr, true);
     return;
   }
-  snprintf(sub, sizeof sub, wifiScanning() ? "Scanning..." : (kit::classic() ? "%d NETWORKS" : "%d networks, strongest first"),
+  snprintf(sub, sizeof sub,
+           wifiScanning() ? "Scanning..." : (kit::classic() ? "%d NETS - HOLD SAVE/SCAN" : "%d nearby  -  hold: save / rescan"),
            wifiApCount());
   kit::header("Scan networks", sub);
-  kit::list(sel, top, ACTIONS + wifiApCount(), listRow);
-  const char *press = sel == 0 ? "rescan" : (sel == 1 ? "save" : "details");
-  if (kit::classic()) press = sel == 0 ? "SCAN" : (sel == 1 ? "SAVE" : "OPEN");
-  kit::footer(kit::classic() ? "MOVE" : "move", press, true);
+  kit::list(sel, top, wifiApCount(), listRow);
+  kit::footer(kit::classic() ? "MOVE" : "move", kit::classic() ? "OPEN" : "details", true);
 }
 
 void drawDetail() {
@@ -203,16 +186,16 @@ bool scanTick() {
     return st == WifiScanState::Done || st == WifiScanState::Failed;
   }
   if (st == WifiScanState::Done || st == WifiScanState::Failed) {
-    const int n = ACTIONS + wifiApCount();
-    if (sel >= n) sel = n - 1;
+    if (sel >= wifiApCount()) sel = wifiApCount() - 1;
+    if (sel < 0) sel = 0;
     return true;
   }
   return st == WifiScanState::Running && wifiApCount() == 0 && animTick();
 }
 
 void scanMove(int steps) {
-  if (view != View::List) return;
-  sel = constrain(sel + steps, 0, ACTIONS + wifiApCount() - 1);
+  if (view != View::List || wifiApCount() == 0) return;
+  sel = constrain(sel + steps, 0, wifiApCount() - 1);
 }
 
 void scanSelect() {
@@ -224,15 +207,21 @@ void scanSelect() {
     return;
   }
   if (view != View::List) return;
-  if (sel == 0) {
-    wifiScanStart();
-  } else if (sel == 1) {
+  if (sel < wifiApCount()) {
+    detail = wifiAp(sel);
+    view = View::Detail;
+  }
+}
+
+// Long-press actions (knob held = save to SD, BOOT held = rescan).
+void scanHold(int which) {
+  if (view != View::List) return;
+  if (which == 0) {
     char msg[44];
     wifiSaveScan(msg, sizeof msg);
     uiToast(msg, ICON_SD);
-  } else if (sel - ACTIONS < wifiApCount()) {
-    detail = wifiAp(sel - ACTIONS);
-    view = View::Detail;
+  } else {
+    wifiScanStart();
   }
 }
 
@@ -248,7 +237,7 @@ bool scanBack() {
   return false;
 }
 
-bool scanAwake() { return view == View::Monitor; }
+bool scanAwake() { return true; } // keep the screen on while browsing the list
 
 // ========================================================== Channels
 // Each AP is a hump over the channels it occupies (20 MHz = +-2 channels),
@@ -370,6 +359,7 @@ void chanDraw() {
 
 } // namespace
 
-const AppSpec WIFI_SCAN_APP = {scanEnter, scanExit, scanDraw, scanTick, scanMove, scanSelect, scanBack, scanAwake};
+const AppSpec WIFI_SCAN_APP = {scanEnter, scanExit,  scanDraw,  scanTick, scanMove,
+                               scanSelect, scanBack, scanAwake, scanHold};
 const AppSpec WIFI_CHANNELS_APP = {chanEnter, wifiRadioOff, chanDraw, chanTick, nullptr, nullptr, nullptr,
                                    [] { return true; }};
