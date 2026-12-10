@@ -1,17 +1,18 @@
 {
   "project": "Project Skull Breaker v3",
   "schema_version": 1,
-  "last_updated": "2026-12-09",
-  "last_updated_by": "Claude (Sonnet 5)",
-  "phase": "bootstrapping",
-  "build_status": "skeleton_unverified",
+  "last_updated": "2026-12-10",
+  "last_updated_by": "Claude (Opus 5.5)",
+  "phase": "core_peripherals_working",
+  "build_status": "builds_and_runs_on_hardware",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {
     "start_approach": "fresh_rewrite_not_ported_from_v1_v2",
     "decided_on": "2026-12-09",
     "decided_by": "user",
-    "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h"
+    "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h",
+    "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)"
   },
   "confirmed_hardware": {
     "mcu": "ESP32-S3-N16R8",
@@ -20,14 +21,16 @@
     "radios": "3x EByte E01-2G4M27D (NRF24L01+ PA/LNA)",
     "storage": "Adafruit 4682 microSD breakout, SPI",
     "power": "2x TPS63802 buck-boost modules",
-    "rotary_encoder": "user has one already; exact model unconfirmed, pin map assumes standard EC11-style A/B+SW"
+    "rotary_encoder": "user has one already; exact model unconfirmed, pin map assumes standard EC11-style A/B+SW",
+    "onboard_led": "NeoPixel on GPIO48"
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [],
-  "next_step": "Confirm exact rotary encoder part, verify platformio build, then wire display driver code against include/pins.h.",
+  "next_step": "Wire the 3 NRF24L01 radios one per commit on the shared SPI bus (pins in include/pins.h).",
   "open_questions": [
-    "Permanent local folder location for this project (GitHub repo is the durable backup regardless)?",
-    "Exact rotary encoder model/pinout?"
+    "Permanent local folder location?",
+    "Exact rotary encoder model?",
+    "NeoPixel color (white for now)?"
   ],
   "blockers": [],
   "related_prior_projects": [
@@ -37,5 +40,21 @@
     "Downloads/SkullBreaker-v1-patched",
     "Downloads/ProjectSkullBreaker_v96_9_2Ghz_UI_Handoff_Patch"
   ],
-  "instructions_for_any_ai": "Read AGENTS.md, then STATUS.md, then this file, before doing anything else. Update all three before ending your session."
+  "instructions_for_any_ai": "Read AGENTS.md, then STATUS.md, then this file, before doing anything else. Update all three before ending your session.",
+  "working_on_hardware": [
+    "display",
+    "backlight_pwm",
+    "rotary_encoder",
+    "onboard_neopixel",
+    "microsd_mount_and_rw"
+  ],
+  "sd_wiring_by_board_labels": {
+    "3V": "3.3V",
+    "GND": "GND",
+    "CLK": "GPIO12",
+    "SI/CMD": "GPIO11",
+    "SO/D0": "GPIO13",
+    "CS/D3": "GPIO9",
+    "D1/DAT2/DET": "not connected"
+  }
 }

@@ -1,15 +1,11 @@
-// Project Skull Breaker v3 — display + microSD (raw SPI probe) + encoder.
+// Project Skull Breaker v3 — display + microSD + encoder + NeoPixel.
 //
-// SD DEBUGGING STATUS: the Arduino SD library consistently fails to
-// init the card (all speeds, 3 different known-good cards, fully
-// isolated from the display). A raw CMD0 (GO_IDLE_STATE) SPI probe,
-// bypassing the SD library entirely, got back 0xFF (no response at all)
-// -- meaning this is a real electrical issue, most likely the MISO/DO
-// line (GPIO13) not actually making contact, since it's the one wire in
-// this whole build that's never been proven to work (the display has no
-// MISO wire; CS was already swapped to a different pin and still
-// failed). Next physical step: reseat the SD breakout fully and/or
-// replace the DO->GPIO13 jumper wire, then re-run this probe.
+// SD history: the card never answered because MOSI was wired to the
+// breakout's D1 pad (SDIO-only) instead of SI. Fixed 2026-12-10; the raw
+// CMD0 probe now returns 0x01. Wire SD by the board's own labels:
+//   3V->3.3V, GND->GND, CLK->GPIO12, SI(CMD)->GPIO11, SO(D0)->GPIO13,
+//   CS(D3)->GPIO9. Leave D1, DAT2, DET unconnected.
+// The raw probe is kept only as a fallback diagnostic when SD.begin() fails.
 //
 // Display, SD, and (later) the 3 NRF24L01 radios all share ONE physical
 // SPI bus (SCK/MOSI/MISO), each with its own CS pin -- see Arduino_HWSPI
@@ -17,6 +13,7 @@
 
 #include <Arduino.h>
 #include <SPI.h>
+#include <SD.h>
 #include <Arduino_GFX_Library.h>
 #include <ESP32Encoder.h>
 #include <Adafruit_NeoPixel.h>
@@ -58,9 +55,12 @@ void updateOnboardPixel() {
   onboardPixel.show();
 }
 
-// ---- SD: raw SPI probe result (no SD library involved) ----
-bool sdCardResponded = false;
-uint8_t sdProbeResponse = 0xFF;
+// ---- SD card state ----
+bool sdMounted = false;
+bool sdFileTestOk = false;
+uint8_t sdProbeResponse = 0xFF; // only filled in if SD.begin() fails
+String sdTypeName = "NONE";
+uint64_t sdSizeMB = 0;
 
 void setupBacklight() {
   ledcAttach(PIN_TFT_BL, BL_PWM_FREQ_HZ, BL_PWM_RESOLUTION_BITS);
@@ -125,10 +125,58 @@ void probeSdRaw() {
   SPI.endTransaction();
 
   sdProbeResponse = r1;
-  sdCardResponded = (r1 == 0x01);
-
   Serial.printf("SD raw probe response: 0x%02X -> %s\n", r1,
-                sdCardResponded ? "CARD RESPONDED (wiring OK)" : "NO/BAD RESPONSE");
+                r1 == 0x01 ? "card answers (wiring OK, problem is format/library)"
+                           : "no answer (check wiring by board labels)");
+}
+
+// Mount the card with the real SD library, then prove read+write works.
+void setupSD() {
+  Serial.printf("SD: mounting (CS=GPIO%d)... ", PIN_SD_CS);
+  sdMounted = SD.begin(PIN_SD_CS, SPI, 4000000);
+  if (!sdMounted) {
+    Serial.print("failed at 4 MHz, retrying at 1 MHz... ");
+    sdMounted = SD.begin(PIN_SD_CS, SPI, 1000000);
+  }
+  if (!sdMounted) {
+    Serial.println("FAILED.");
+    probeSdRaw(); // tells wiring problem apart from format problem
+    return;
+  }
+  Serial.println("OK.");
+
+  switch (SD.cardType()) {
+    case CARD_MMC:  sdTypeName = "MMC";  break;
+    case CARD_SD:   sdTypeName = "SDSC"; break;
+    case CARD_SDHC: sdTypeName = "SDHC"; break;
+    default:        sdTypeName = "UNKNOWN"; break;
+  }
+  sdSizeMB = SD.cardSize() / (1024ULL * 1024ULL);
+  Serial.printf("SD: type %s, %llu MB\n", sdTypeName.c_str(), sdSizeMB);
+
+  // Write a file, read it back, compare.
+  const char *path = "/skullbreaker_test.txt";
+  const char *payload = "Skull Breaker v3 SD test OK";
+  File f = SD.open(path, FILE_WRITE);
+  if (f) {
+    f.print(payload);
+    f.close();
+    f = SD.open(path, FILE_READ);
+    if (f) {
+      String readBack = f.readString();
+      f.close();
+      sdFileTestOk = (readBack == payload);
+    }
+  }
+  Serial.printf("SD: write/read test %s\n", sdFileTestOk ? "PASSED" : "FAILED");
+
+  Serial.println("SD: files in root:");
+  File root = SD.open("/");
+  for (File e = root.openNextFile(); e; e = root.openNextFile()) {
+    Serial.printf("  %s%s  %u bytes\n", e.name(), e.isDirectory() ? "/" : "", (unsigned)e.size());
+    e.close();
+  }
+  root.close();
 }
 
 void setupEncoder() {
@@ -144,11 +192,11 @@ void setup() {
   Serial.begin(115200);
   delay(500);
   Serial.println();
-  Serial.println("Project Skull Breaker v3 — display + SD raw probe + encoder");
+  Serial.println("Project Skull Breaker v3 — display + SD + encoder + NeoPixel");
 
   setupBacklight();
   setupDisplay();
-  probeSdRaw();
+  setupSD();
   setupEncoder();
 
   onboardPixel.begin();
@@ -158,13 +206,24 @@ void setup() {
   if (gfx) {
     gfx->setTextSize(2);
     gfx->setCursor(10, 140);
-    gfx->setTextColor(sdCardResponded ? RGB565_GREEN : RGB565_RED);
-    gfx->print("SD PROBE: ");
-    gfx->println(sdCardResponded ? "OK (0x01)" : "FAIL");
-    gfx->setTextSize(1);
-    gfx->setCursor(10, 165);
-    gfx->setTextColor(RGB565_WHITE);
-    gfx->printf("raw response byte: 0x%02X\n", sdProbeResponse);
+    if (sdMounted) {
+      gfx->setTextColor(RGB565_GREEN);
+      gfx->println("SD: MOUNTED");
+      gfx->setCursor(10, 165);
+      gfx->setTextColor(RGB565_WHITE);
+      gfx->printf("%s  %llu MB\n", sdTypeName.c_str(), sdSizeMB);
+      gfx->setCursor(10, 190);
+      gfx->setTextColor(sdFileTestOk ? RGB565_GREEN : RGB565_RED);
+      gfx->println(sdFileTestOk ? "write/read: PASS" : "write/read: FAIL");
+    } else {
+      gfx->setTextColor(RGB565_RED);
+      gfx->println("SD: MOUNT FAIL");
+      gfx->setCursor(10, 165);
+      gfx->setTextColor(RGB565_WHITE);
+      gfx->printf("probe byte: 0x%02X\n", sdProbeResponse);
+      gfx->setCursor(10, 190);
+      gfx->println(sdProbeResponse == 0x01 ? "card OK - format FAT32" : "check wiring");
+    }
   }
 
   Serial.println("Setup complete. Turn the encoder / press its button; watch Serial.");

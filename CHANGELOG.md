@@ -189,3 +189,13 @@ any single AI's context window.
 - Next step if that isn't it: a pin-walk test (drive CS/CLK/SI high one
   at a time, user meters each pad) to prove each wire lands on the
   intended pad.
+
+## 2026-12-10 (SD card fixed) - Claude (Opus 5.5)
+- Root cause found: the MOSI wire (GPIO11) was on the breakout's D1 pad
+  (SDIO-only) instead of SI. User moved it; raw CMD0 probe returned 0x01.
+- Replaced the raw probe with real `SD.begin(PIN_SD_CS, SPI, 4 MHz)`
+  (1 MHz fallback). Screen shows mount status, card type/size and a
+  write/read test result. Raw probe kept as a fallback diagnostic only.
+- Verified on hardware: SDHC 7680 MB, mount OK, write/read PASS, root
+  listing shows the card's existing files.
+- Rewrote STATUS.md and TASKS.md (they were stale), updated state.json.
