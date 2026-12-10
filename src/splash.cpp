@@ -129,13 +129,17 @@ void splashPlay(int loops) {
     const bool finalPass = (l == loops);
     const uint32_t end = finalPass ? SPLASH_HOLD_MS : SPLASH_LOOP_MS;
     const uint32_t t0 = millis();
+    int frames = 0;
     for (;;) {
       uint32_t t = millis() - t0;
       if (t > end) t = end;
       splashRender(t, finalPass);
       rd::flush();
+      frames++;
       if (t >= end) break;
     }
+    Serial.printf("splash pass %d: %d frames in %lu ms (%.1f fps)\n", l, frames,
+                  (unsigned long)(millis() - t0), frames * 1000.f / (millis() - t0));
   }
 }
 

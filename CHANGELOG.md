@@ -230,3 +230,7 @@ any single AI's context window.
   point, enforced with a static_assert).
 - Verified with screenshots captured from the board over serial
   (docs/ui/). Not yet hand-tested by the user.
+- Follow-up: verified settings survive a hard reset (Purple + Classic came
+  back; restored defaults after). Added serial logging for knob steps,
+  knob press and BOOT so physical-control issues can be diagnosed. Splash
+  measured live at ~23 fps. Cleaned stale lines out of STATUS.md.
