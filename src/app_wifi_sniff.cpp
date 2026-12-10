@@ -25,6 +25,12 @@ View view = V_PROBES;
 int sel = 0, top = 0;
 uint32_t lastDraw = 0;
 SsidGroup beaconGroups[SNIFF_MAX_APS];
+struct BeaconRow {
+  char ssid[33];
+  int8_t rssi;
+  uint8_t auth;
+};
+BeaconRow beaconRows[SNIFF_MAX_APS];
 int beaconGroupCount = 0;
 
 const char *ssidOr(const char *s) { return s && s[0] ? s : "(hidden)"; }
@@ -96,7 +102,7 @@ void probeRow(int i, kit::Row &r) {
 void beaconRow(int i, kit::Row &r) {
   static char v[32];
   const SsidGroup &group = beaconGroups[i];
-  const SniffAp &a = sniffApAt(group.rep);
+  const BeaconRow &a = beaconRows[i];
   char channels[24];
   formatWifiChannels(group.channels, channels);
   r.label = ssidOr(a.ssid);
@@ -347,6 +353,14 @@ void draw() {
     case V_HIDDEN: hidView = buildFiltered(keepHidden); drawList("Hidden SSIDs", hidView, hiddenRowF, ICON_THEME); break;
     case V_BEACONS:
       beaconGroupCount = groupWifiSsids(sniffApAt, sniffApCount(), beaconGroups);
+      // Repainting a selection must use the same data as the other visible
+      // rows, even if the live table changes before the next full draw.
+      for (int i = 0; i < beaconGroupCount; ++i) {
+        const SniffAp &ap = sniffApAt(beaconGroups[i].rep);
+        memcpy(beaconRows[i].ssid, ap.ssid, sizeof ap.ssid);
+        beaconRows[i].rssi = ap.rssi;
+        beaconRows[i].auth = ap.auth;
+      }
       sel = constrain(sel, 0, max(0, beaconGroupCount - 1));
       drawList("Beacons", beaconGroupCount, beaconRow, ICON_RADIO);
       break;
@@ -373,6 +387,10 @@ int listCount() {
 }
 void move(int s) {
   const int n = listCount();
+  if (view == V_BEACONS) {
+    kit::moveList(s, sel, top, n, beaconRow);
+    return;
+  }
   if (n > 0) sel = constrain(sel + s, 0, n - 1);
 }
 bool awake() { return true; }

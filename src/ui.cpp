@@ -86,6 +86,15 @@ const AppSpec *app = nullptr; // open feature app (Screen::App)
 int pickSel = 0, pickTop = 0;
 bool dirty = true;
 int framesToTime = 4;
+struct ListMove {
+  int previous, next, top;
+  void (*rowAt)(int, kit::Row &);
+} listMove{};
+
+void invalidate() {
+  listMove.rowAt = nullptr;
+  dirty = true;
+}
 
 // Notification banner: slides down over the status bar, holds, slides up.
 char toastMsg[48] = "";
@@ -783,6 +792,18 @@ void drawToast() {
 }
 
 void render() {
+  if (listMove.rowAt) {
+    for (int i : {listMove.previous, listMove.next}) {
+      const int y = rowY(i - listMove.top);
+      rd::fillRect(0, y, W - 8, rowHeight(), P().bg);
+      kit::Row row;
+      listMove.rowAt(i, row);
+      drawRow(y, row, i == listMove.next);
+    }
+    listMove.rowAt = nullptr;
+    rd::flush();
+    return;
+  }
   rd::clear(P().bg);
   statusBar();
   switch (screen) {
@@ -875,7 +896,7 @@ void uiBegin() {
   stack[0] = {&MAIN_MENU, 0, 0};
   screen = Screen::Menu;
   updateHover();
-  dirty = true;
+  invalidate();
 }
 
 void uiToast(const char *msg, const AlphaMask *icon) {
@@ -883,11 +904,14 @@ void uiToast(const char *msg, const AlphaMask *icon) {
   snprintf(toastMsg, sizeof toastMsg, "%s", msg + (toastErr ? 1 : 0));
   toastIcon = icon;
   toastStart = millis();
-  dirty = true;
+  invalidate();
 }
 
 void uiMove(int steps) {
   if (!steps) return;
+  // If another input already moved the cursor this frame, redraw from the
+  // final selection so neither previously selected row can be left behind.
+  if (dirty) listMove.rowAt = nullptr;
   switch (screen) {
     case Screen::Menu: {
       Level &L = stack[depth];
@@ -948,14 +972,14 @@ void uiSelect() {
       return;
   }
   updateHover();
-  dirty = true;
+  invalidate();
 }
 
 void uiHold(int which) {
   if (screen == Screen::App && app && app->hold) {
     app->hold(which);
     updateHover();
-    dirty = true;
+    invalidate();
   }
 }
 
@@ -967,7 +991,7 @@ void uiBack() {
       screen = Screen::Menu;
     }
     updateHover();
-    dirty = true;
+    invalidate();
     return;
   }
   if (screen == Screen::Files && strcmp(filePath, "/") != 0) {
@@ -984,14 +1008,14 @@ void uiBack() {
     return;
   }
   updateHover();
-  dirty = true;
+  invalidate();
 }
 
 void uiTick() {
   const uint32_t now = millis();
-  if (screen == Screen::App && app->tick && app->tick()) dirty = true;
+  if (screen == Screen::App && app->tick && app->tick()) invalidate();
   if (hoverAnim && (int32_t)(now - nextAnimAt) >= 0) {
-    dirty = true;
+    invalidate();
     nextAnimAt = now + hoverAnim->frameMs - (now - animStart) % hoverAnim->frameMs;
   }
   if (toastMsg[0]) { // animate the banner; one last frame to clear it
@@ -1001,7 +1025,7 @@ void uiTick() {
     } else if (!dirty) {
       return;
     }
-    dirty = true;
+    invalidate();
   }
   if (!dirty) return;
   dirty = false;
@@ -1017,7 +1041,7 @@ void uiTick() {
 
 void uiTimeFrames() { framesToTime = 20; }
 
-void uiInvalidate() { dirty = true; }
+void uiInvalidate() { invalidate(); }
 
 void uiBusy(const char *msg) {
   const Pal &p = P();
@@ -1035,7 +1059,7 @@ void uiBusy(const char *msg) {
     rd::textCentered(FONT_SMALL, W / 2, y + 92, "Don't remove the card", p.text2);
   }
   rd::flush();
-  dirty = true;
+  invalidate();
 }
 
 void uiStorageChanged() {
@@ -1046,7 +1070,7 @@ void uiStorageChanged() {
   uiToast(storageInfo().mounted ? "SD card mounted" : "!SD card removed", ICON_SD);
 }
 
-void uiAppRedraw() { dirty = true; }
+void uiAppRedraw() { invalidate(); }
 
 bool uiKeepAwake() { return screen == Screen::App && app && app->keepAwake && app->keepAwake(); }
 
@@ -1075,6 +1099,16 @@ void list(int sel, int &top, int count, void (*rowAt)(int i, Row &r)) {
     drawRow(::rowY(i - top), r, i == sel);
   }
   ::scrollbar(top, count);
+}
+void moveList(int steps, int &sel, int top, int count, void (*rowAt)(int i, Row &r)) {
+  if (count <= 0) return;
+  const int next = constrain(sel + steps, 0, count - 1);
+  const int end = top + visibleRows();
+  if (!dirty && !toastMsg[0] && next != sel && sel >= top && sel < end &&
+      next >= top && next < end) {
+    listMove = {sel, next, top, rowAt};
+  }
+  sel = next;
 }
 void heroIcon(const AlphaMask *icon, int by, uint16_t tint) { ::heroIcon(icon, by, tint); }
 int infoTable(int y0, const char *const *k, char (*v)[28], int n, int accentRow) {
