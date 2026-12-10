@@ -126,3 +126,18 @@ any single AI's context window.
 - IMPORTANT: src/main.cpp now holds this temporary isolation test, NOT
   the full firmware. The full display+SD+encoder+backlight version is
   the previous commit in git history - restore it once SD is sorted.
+
+## 2026-12-10 (raw SPI probe) - Claude (Sonnet 5)
+- Bypassed the Arduino SD library entirely with a raw SD-over-SPI CMD0
+  (GO_IDLE_STATE) probe directly in main.cpp, combined back with the
+  full display+encoder+backlight firmware so the result shows on-screen
+  (not just serial): "SD PROBE: OK/FAIL" + the raw response byte.
+- Result on real hardware: 0xFF (no response) on GPIO48, matching the
+  earlier isolated-library-failure result exactly. Confirms this is a
+  genuine electrical non-response from the card, not a software/library
+  issue - CMD0 is about as low-level as SD communication gets.
+- Leading theory: MISO (GPIO13/DO) is the one signal in this whole
+  build that's never been proven to carry real data (display has no
+  MISO; CS was already swapped to a different GPIO and still failed
+  identically). Asked user to reseat the SD breakout and replace the
+  DO/MISO jumper wire specifically.
