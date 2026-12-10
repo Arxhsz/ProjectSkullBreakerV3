@@ -5,11 +5,13 @@ off items here. Keep it current — this is read alongside STATUS.md.
 
 ## Open
 - [ ] Verify the PlatformIO skeleton actually builds (`pio run`)
-- [ ] Decide real board variant / pin map for the actual hardware
+- [ ] Confirm exact rotary encoder model (not found in order history yet)
 - [ ] Pick a permanent home folder for this project locally (currently in
       a temporary session workspace — see note in README.md; the GitHub
       repo is the durable copy regardless)
-- [ ] Start adding real modules (display, radios, etc.), one per commit
+- [ ] Wire display driver (ST7789V/ST7796S) against `include/pins.h`
+- [ ] Wire rotary encoder reading (A/B quadrature + button)
+- [ ] Wire SD card, then the 3 NRF24L01 radios, one per commit
 
 ## Done
 - [x] Create `ProjectSkullBreakerV3` folder
@@ -20,3 +22,4 @@ off items here. Keep it current — this is read alongside STATUS.md.
       https://github.com/Arxhsz/ProjectSkullBreakerV3
 - [x] Decide fresh start (no port from v1/v2)
 - [x] Add minimal PlatformIO skeleton (platformio.ini + src/main.cpp)
+- [x] Confirm real hardware from order history, write `include/pins.h`

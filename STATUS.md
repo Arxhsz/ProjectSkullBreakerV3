@@ -36,16 +36,45 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
 - `platformio.ini` targets `esp32-s3-devkitc-1` (Arduino framework) as a
   generic starting board config. Not yet built/flashed/verified on real
   hardware by an AI session — treat as unverified until someone builds it.
+- `include/pins.h` now holds the real, confirmed pin map (see Decision
+  log below). Pins only, no driver code wired up yet.
+
+## Confirmed hardware (from user's AliExpress order history)
+- ESP32-S3-N16R8 dev board
+- 3.5" SPI TFT, **ST7789V/ST7796S driver family**, 320×480 @ 3.5"
+  (listing bundles 2.4"–3.5" sizes under this driver name)
+- MAX17048 battery fuel-gauge module (I2C/STEMMA QT) — came bundled in
+  the same order as the TFT; this is a battery monitor, **not** the
+  rotary encoder (easy to mix up from thumbnails — see chat history)
+- 3x EByte E01-2G4M27D (NRF24L01+ PA/LNA, SPI)
+- Adafruit 4682 microSD breakout (SPI)
+- 2x TPS63802 buck-boost modules (power regulation only)
+- Rotary encoder: user says they already have one; exact model not
+  confirmed from order history yet. Pin map assumes a standard EC11-style
+  mechanical encoder (A/B quadrature + push-button).
+
+## Decision log
+- **v3 starts fresh — not ported from v1/v2.** User decided 2026-12-09.
+  No code from the old trees (`OneDrive/Documents/ProjectSkullBreaker`,
+  the `Downloads/Project-Skull-Breaker-V2-*` folders, etc.) will be copied
+  in. `docs/PRIOR_VERSIONS.md` stays only as a reference for ideas, not a
+  source to port from. Build everything in this repo from scratch going
+  forward.
+- **TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus**
+  (SCK/MOSI/MISO), each with its own CS (and CE for the radios) pin. This
+  is standard — SPI.beginTransaction() per device-library call handles
+  differing clock speed/mode automatically; the rule is never assert two
+  CS/CSN lines at once. Decided 2026-12-09, see `include/pins.h` header
+  comment for the full reasoning.
 
 ## Next step (concrete)
 1. Verify the skeleton actually builds (`pio run`) on a machine with
    PlatformIO installed — not yet done from this session.
-2. Decide the real pin map / board variant for the actual hardware (the
-   old v1/v2 READMEs have pin maps in `docs/PRIOR_VERSIONS.md` if useful
-   as reference only — not to be copied wholesale, per the fresh-start
-   decision above).
-3. Start adding modules one at a time (e.g. display driver first), each
-   as its own commit, each noted in CHANGELOG.md.
+2. Confirm the exact rotary encoder part (model/pinout) once known.
+3. Start wiring real driver code against `include/pins.h`: display first
+   (pick a library matching ST7789V/ST7796S — e.g. Adafruit_ST7796S_kbv
+   or a configured TFT_eSPI), then the encoder, then SD, then the radios.
+   One module per commit, noted in CHANGELOG.md each time.
 
 ## Open questions / needs a human decision
 - Where should this folder ultimately live permanently (it currently sits
