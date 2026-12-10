@@ -1,0 +1,24 @@
+{
+  "project": "Project Skull Breaker v3",
+  "schema_version": 1,
+  "last_updated": "2026-12-09",
+  "last_updated_by": "Claude (Sonnet 5.5)",
+  "phase": "bootstrapping",
+  "build_status": "no_code_yet",
+  "in_progress": [],
+  "next_step": "Decide whether v3 starts fresh or ports files from the existing v1/v2 project folders, then bring over platformio.ini/src/include accordingly.",
+  "open_questions": [
+    "Fresh rewrite vs. port from an existing v1/v2 checkout?",
+    "Permanent folder location for this project?",
+    "Push to GitHub so other AI tools get live read access via a connector?"
+  ],
+  "blockers": [],
+  "related_prior_projects": [
+    "OneDrive/Documents/ProjectSkullBreaker",
+    "Downloads/Project-Skull-Breaker-V2-DRAM-fixed",
+    "Downloads/Project-Skull-Breaker-V2-safe-24ghz",
+    "Downloads/SkullBreaker-v1-patched",
+    "Downloads/ProjectSkullBreaker_v96_9_2Ghz_UI_Handoff_Patch"
+  ],
+  "instructions_for_any_ai": "Read AGENTS.md, then STATUS.md, then this file, before doing anything else. Update all three before ending your session."
+}

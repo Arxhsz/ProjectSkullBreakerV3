@@ -1,0 +1,16 @@
+# CHANGELOG
+
+Dated, human-readable log of what changed and why. Append, don't rewrite
+old entries. This is the project's long-term memory — more durable than
+any single AI's context window.
+
+## 2026-12-09 — Claude (Sonnet 5.5)
+- Created the `ProjectSkullBreakerV3` project folder (clean slate, not a
+  branch of the existing v1/v2 trees found elsewhere on this machine).
+- Set up the cross-AI collaboration/handoff system: `AGENTS.md` (protocol
+  any AI reads first), `STATUS.md` (live "what's happening now" doc),
+  `TASKS.md` (open task list), `.ai/state.json` (machine-readable mirror
+  of STATUS.md), and this changelog.
+- `git init`'d the folder so history itself becomes a durable record.
+- No firmware/application code written yet — this session was scaffolding
+  only.
