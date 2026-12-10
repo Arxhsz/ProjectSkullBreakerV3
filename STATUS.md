@@ -51,6 +51,15 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
 - Backlight is now PWM-dimmable via `PIN_TFT_BL` (ESP32 LEDC peripheral,
   5kHz/8-bit) and wired to the encoder count as a live test — turning
   the encoder changes brightness 0-255 and prints it over Serial.
+- **Encoder confirmed working on real hardware** (user physically wired
+  it): clean ±1 per click after fixing a bug where brightness was
+  computed as `count * 4` — a single click's contact-bounce burst could
+  swing that past 0 and clamp straight to black. Now uses an incremental,
+  clamped-step approach instead. Also fixed a PCNT driver error from
+  calling `setFilter()` before the encoder's hardware unit existed.
+- **SD card still not detecting** despite user confirming physical wiring
+  and a card inserted — fails at both default (~4MHz) and a 400kHz
+  fallback speed. Not yet resolved; see Open questions.
 - ⚠️ Screen visual confirmation still outstanding — asked the user
   twice whether colors/text actually appeared on the physical panel;
   no answer yet as of this entry. Software-level `gfx->begin()` returning

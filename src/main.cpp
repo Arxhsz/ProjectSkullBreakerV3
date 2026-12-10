@@ -75,11 +75,29 @@ void setupDisplay() {
 }
 
 void setupSD() {
-  Serial.print("SD card: SD.begin()... ");
-  // Shared SPI bus: SD.begin() takes the CS pin and the shared SPI object.
+  Serial.printf("SD card: using CS=GPIO%d, SCK=GPIO%d, MOSI=GPIO%d, MISO=GPIO%d\n",
+                PIN_SD_CS, PIN_SPI_SCK, PIN_SPI_MOSI, PIN_SPI_MISO);
+
+  // First try at the library default speed (~4MHz). Long breadboard
+  // leads on a shared bus are a common reason this fails even with
+  // otherwise-correct wiring, so fall back to a much slower, more
+  // tolerant speed before giving up.
+  Serial.print("SD card: SD.begin() at default speed... ");
   sdReady = SD.begin(PIN_SD_CS, SPI);
   if (!sdReady) {
-    Serial.println("FAILED. Check the card is inserted and SD_CS/wiring.");
+    Serial.println("failed.");
+    Serial.print("SD card: retrying at 400kHz (breadboard-safe speed)... ");
+    SD.end();
+    delay(100);
+    sdReady = SD.begin(PIN_SD_CS, SPI, 400000);
+  }
+
+  if (!sdReady) {
+    Serial.println("FAILED at both speeds.");
+    Serial.println("Checklist: card fully seated? CS/DI/DO not swapped?");
+    Serial.println("3V and GND both actually connected (check with a meter");
+    Serial.println("if possible)? Card formatted FAT32 and <=32GB? Try a");
+    Serial.println("different known-good card.");
     return;
   }
   Serial.println("OK.");
@@ -99,9 +117,16 @@ void setupSD() {
 void setupEncoder() {
   ESP32Encoder::useInternalWeakPullResistors = puType::up;
   encoder.attachHalfQuad(PIN_ENC_A, PIN_ENC_B);
+  // attachHalfQuad() already applies its own default glitch filter
+  // (250 APB clock cycles) internally once the PCNT unit exists — calling
+  // setFilter() *before* attach (as an earlier version of this file did)
+  // throws a PCNT driver error because the unit isn't allocated yet.
+  // Bump it a bit above the library default for extra contact-bounce
+  // margin on a cheap EC11 encoder; must come after attach.
+  encoder.setFilter(500);
   encoder.setCount(0);
   pinMode(PIN_ENC_SW, INPUT_PULLUP);
-  Serial.println("Encoder: attached (A/B quadrature + push button).");
+  Serial.println("Encoder: attached (A/B quadrature + push button, filtered).");
 }
 
 void setup() {
@@ -128,14 +153,19 @@ void setup() {
 void loop() {
   int64_t count = encoder.getCount();
   if (count != lastEncoderCount) {
-    Serial.printf("Encoder count: %lld\n", count);
+    int64_t delta = count - lastEncoderCount;
+    Serial.printf("Encoder count: %lld (delta %lld)\n", count, delta);
 
-    // Each encoder detent = +/-4 in half-quad mode. Map count directly
-    // to a 0-255 brightness, clamped, and push it to the backlight.
-    long mapped = count * 4; // one detent per visible brightness step
-    if (mapped < 0) mapped = 0;
-    if (mapped > 255) mapped = 255;
-    brightness = (int)mapped;
+    // Increment brightness by the step instead of scaling the absolute
+    // count — scaling (count * N) turns any contact-bounce burst into a
+    // huge jump (that's what caused "one click -> instant black"). Also
+    // clamp the per-event step so even a bad bounce burst can't swing
+    // brightness by more than a small amount at once.
+    if (delta > 8) delta = 8;
+    if (delta < -8) delta = -8;
+    brightness += (int)delta;
+    if (brightness < 0) brightness = 0;
+    if (brightness > 255) brightness = 255;
     ledcWrite(PIN_TFT_BL, brightness);
     Serial.printf("Backlight brightness: %d/255\n", brightness);
 
