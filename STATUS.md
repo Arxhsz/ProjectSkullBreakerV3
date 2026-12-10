@@ -57,9 +57,23 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
   swing that past 0 and clamp straight to black. Now uses an incremental,
   clamped-step approach instead. Also fixed a PCNT driver error from
   calling `setFilter()` before the encoder's hardware unit existed.
-- **SD card still not detecting** despite user confirming physical wiring
-  and a card inserted — fails at both default (~4MHz) and a 400kHz
-  fallback speed. Not yet resolved; see Open questions.
+- **SD card still not detecting.** Debugged further: user confirmed the
+  display DOES physically render (saw "SD: FAIL" in red text on the real
+  screen — display/bus wiring is good). User tried 3 different microSD
+  cards, all known-good on a PC, all fail here. Then ran a full isolation
+  test (`src/main.cpp` temporarily stripped to SD-only, no display/
+  encoder code at all, committed as-is) — **still fails at both default
+  and 400kHz speeds, fully isolated.** This rules out: bad cards, bus-
+  sharing/contention with the display. Points to either a physical
+  wiring/breadboard-contact fault or a power issue, or a dead breakout
+  board. Not yet resolved — see TASKS.md for the physical checks to try
+  next (none of which an AI session can perform remotely).
+  ⚠️ **`src/main.cpp` currently holds the SD-ONLY isolation test, not the
+  full display+SD+encoder+backlight firmware.** The full version is in
+  git history (commit before this isolation test) — restore it with
+  `git log --oneline` to find that commit, or `git show <hash>:src/main.cpp`,
+  once the SD hardware issue is resolved. Don't build on top of the
+  isolation-test file as if it were the real firmware.
 - ⚠️ Screen visual confirmation still outstanding — asked the user
   twice whether colors/text actually appeared on the physical panel;
   no answer yet as of this entry. Software-level `gfx->begin()` returning
