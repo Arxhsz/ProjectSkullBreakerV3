@@ -3,12 +3,13 @@
 // Every change marks the UI dirty; uiTick() redraws the whole screen into
 // the PSRAM framebuffer and rd::flush() sends only the pixels that changed.
 //
-// Two layouts share one screen model:
+// All layouts share one screen model:
 //   Modern List — rounded cards, icons, subtitles, Russo One / Chakra Petch.
 //   Classic V2  — the Project-SKULLBREAKER-v2 look (its 5x7 pixel font,
 //                 hairline rows, outlined selection, 2-column home cards),
 //                 scaled from 240x320 to 320x480.
-// Both support dark and light mode and every theme.
+//   Modern Compact — V2's home grid, eight-row lists and modern styling.
+// All support dark and light mode and every theme.
 
 #include "ui.h"
 #include <Arduino.h>
@@ -41,6 +42,7 @@ constexpr Pal CLASSIC_LIGHT = {hex(0xF4F4F4), hex(0xECECEC), hex(0xD6D6D6), hex(
                                hex(0x101010), hex(0x242424), hex(0x525252), hex(0x848484), hex(0xE8E8E8)};
 
 bool classic() { return settings.layout == LAYOUT_CLASSIC; }
+bool compact() { return settings.layout == LAYOUT_MODERN_COMPACT; }
 const Pal &P() {
   bool light = settings.mode == MODE_LIGHT;
   if (classic()) return light ? CLASSIC_LIGHT : CLASSIC_DARK;
@@ -54,6 +56,7 @@ enum IconSize { I20 = 0, I24 = 1, I40 = 2, I72 = 3 };
 // ------------------------------------------------------------- geometry
 // Modern
 constexpr int M_LIST_Y = 108, M_ROW_H = 58, M_ROW_PITCH = 66, M_VISIBLE = 5;
+constexpr int COMPACT_ROW_H = 38, COMPACT_ROW_PITCH = 41, COMPACT_VISIBLE = 8;
 constexpr int M_X = 12, M_W = W - 24;
 // Classic (V2 x 4/3 horizontally, x 1.5 vertically)
 constexpr int C_BAR_H = 28;
@@ -106,8 +109,12 @@ uint32_t nextAnimAt = 0;
 // ---------------------------------------------------------------- fonts
 const AAFont &fSmall() { return classic() ? FONT_PX2 : FONT_SMALL; }
 
-int visibleRows() { return classic() ? C_VISIBLE : M_VISIBLE; }
-int rowY(int k) { return classic() ? C_LIST_Y + k * C_ROW_PITCH : M_LIST_Y + k * M_ROW_PITCH; }
+int visibleRows() { return classic() ? C_VISIBLE : compact() ? COMPACT_VISIBLE : M_VISIBLE; }
+int rowHeight() { return classic() ? C_ROW_H : compact() ? COMPACT_ROW_H : M_ROW_H; }
+int rowY(int k) {
+  if (classic()) return C_LIST_Y + k * C_ROW_PITCH;
+  return M_LIST_Y + k * (compact() ? COMPACT_ROW_PITCH : M_ROW_PITCH);
+}
 
 void keepVisible(int sel, int &top, int count) {
   int vis = visibleRows();
@@ -304,23 +311,28 @@ const AlphaMask *iconFrame(const AlphaMask *icon, int sizeIdx, bool sel) {
 
 void rowModern(int y, const Row &r, bool sel) {
   const Pal &p = P();
-  const int h = M_ROW_H;
+  const bool small = compact();
+  const int h = rowHeight(), radius = small ? 9 : 14;
   const uint16_t a = A();
   const uint16_t fg = sel ? onAccent() : p.text;
   const uint16_t fg2 = sel ? rd::blend(onAccent(), a, 170) : p.text2;
-  rd::fillRoundRect(M_X, y, M_W, h, 14, sel ? a : p.surf);
-  if (!sel && settings.mode == MODE_LIGHT) rd::strokeRoundRect(M_X, y, M_W, h, 14, 1, p.border);
+  rd::fillRoundRect(M_X, y, M_W, h, radius, sel ? a : p.surf);
+  if (!sel && settings.mode == MODE_LIGHT) rd::strokeRoundRect(M_X, y, M_W, h, radius, 1, p.border);
 
   int tx = M_X + 18;
   if (r.icon || r.swatch >= 0 || r.bars >= 0) {
-    const int bx = M_X + 9, by = y + (h - 40) / 2;
-    rd::fillRoundRect(bx, by, 40, 40, 11, sel ? rd::blend(onAccent(), a, 40) : rd::blend(a, p.surf, 30));
+    const int tile = small ? 30 : 40;
+    const int bx = M_X + 9, by = y + (h - tile) / 2;
+    rd::fillRoundRect(bx, by, tile, tile, small ? 8 : 11,
+                      sel ? rd::blend(onAccent(), a, 40) : rd::blend(a, p.surf, 30));
     if (r.bars >= 0)
-      signalBarsAt(bx + 9, by + 10, 20, r.bars, sel ? onAccent() : INK(),
+      signalBarsAt(bx + (tile - 20) / 2, by + (tile - 20) / 2, 20, r.bars, sel ? onAccent() : INK(),
                    sel ? rd::blend(onAccent(), a, 80) : rd::blend(INK(), p.surf, 60));
-    else if (r.icon) rd::mask(*iconFrame(r.icon, I24, sel), bx + 8, by + 8, sel ? onAccent() : INK());
-    else swatch(bx + 20, by + 20, 11, r.swatch, sel ? a : p.surf);
-    tx = bx + 40 + 13;
+    else if (r.icon) {
+      const int inset = (tile - 24) / 2;
+      rd::mask(*iconFrame(r.icon, I24, sel), bx + inset, by + inset, sel ? onAccent() : INK());
+    } else swatch(bx + tile / 2, by + tile / 2, small ? 8 : 11, r.swatch, sel ? a : p.surf);
+    tx = bx + tile + (small ? 9 : 13);
   }
 
   int right = M_X + M_W - 14;
@@ -353,13 +365,14 @@ void rowModern(int y, const Row &r, bool sel) {
   const char *label = fit(FONT_LABEL, r.label, right - tx, lb, sizeof lb);
   if (sub) {
     char sb[64];
-    rd::text(FONT_LABEL, tx, y + 9, label, fg);
+    const int subY = y + (small ? 20 : 33);
+    rd::text(FONT_LABEL, tx, y + (small ? 1 : 9), label, fg);
     int sx = tx;
     if (subSwatch >= 0) {
-      swatch(tx + 5, y + 41, 5, subSwatch, sel ? a : p.surf);
+      swatch(tx + 5, subY + 8, 5, subSwatch, sel ? a : p.surf);
       sx += 16;
     }
-    rd::text(FONT_SMALL, sx, y + 33, fit(FONT_SMALL, sub, right - sx, sb, sizeof sb),
+    rd::text(FONT_SMALL, sx, subY, fit(FONT_SMALL, sub, right - sx, sb, sizeof sb),
              (sub == r.value && !sel) ? INK() : fg2);
   } else {
     rd::text(FONT_LABEL, tx, y + (h - rd::lineHeight(FONT_LABEL)) / 2, label, fg);
@@ -425,7 +438,7 @@ void scrollbar(int top, int count) {
   const Pal &p = P();
   int vis = visibleRows();
   if (count <= vis) return;
-  int y0 = rowY(0), h = rowY(vis - 1) + (classic() ? C_ROW_H : M_ROW_H) - y0;
+  int y0 = rowY(0), h = rowY(vis - 1) + rowHeight() - y0;
   int th = h * vis / count, ty = y0 + (h - th) * top / (count - vis);
   if (classic()) {
     rd::fillRect(W - 6, ty, 2, th, p.text);
@@ -435,17 +448,34 @@ void scrollbar(int top, int count) {
   rd::fillRoundRect(W - 6, ty, 3, th, 1, A());
 }
 
-// Classic home: V2's 2-column module cards + full-width Settings card.
-void cardClassic(int i, int count, const MenuItem &it, bool sel) {
+// V2's two-column module cards, with a full-width last card for odd counts.
+void cardGrid(int i, int count, const MenuItem &it, bool sel) {
   const Pal &p = P();
   const bool wide = (count % 2 == 1) && (i == count - 1); // odd count: last card spans
   int x, y, w, h;
   if (wide) {
     x = C_X, w = C_W, h = C_WIDE_H;
-    y = C_CARD_Y[0] + ((count - 1 + 1) / 2) * (C_CARD_H + C_CARD_GAP);
+    y = C_CARD_Y[0] + (count / 2) * (C_CARD_H + C_CARD_GAP);
   } else {
     x = (i % 2) ? C_CARD_X2 : C_X, w = C_CARD_W, h = C_CARD_H;
     y = C_CARD_Y[0] + (i / 2) * (C_CARD_H + C_CARD_GAP);
+  }
+  if (compact()) {
+    const uint16_t fill = sel ? A() : p.surf;
+    const uint16_t ink = sel ? onAccent() : INK();
+    rd::fillRoundRect(x, y, w, h, 14, fill);
+    if (!sel && settings.mode == MODE_LIGHT) rd::strokeRoundRect(x, y, w, h, 14, 1, p.border);
+    const int cx = wide ? x + 32 : x + w / 2;
+    const int cy = y + (wide ? h / 2 : 34);
+    rd::fillRoundRect(cx - 22, cy - 22, 44, 44, 11, rd::blend(ink, fill, 35));
+    if (it.icon) rd::mask(*iconFrame(it.icon, I40, sel), cx - 20, cy - 20, ink);
+    if (wide) {
+      rd::text(FONT_LABEL, x + 66, y + (h - rd::lineHeight(FONT_LABEL)) / 2, it.label,
+               sel ? ink : p.text);
+    } else {
+      rd::textCentered(FONT_LABEL, cx, y + 61, it.label, sel ? ink : p.text);
+    }
+    return;
   }
   rd::fillRoundRect(x, y, w, h, 9, sel ? p.surfSel : p.surf);
   rd::strokeRoundRect(x, y, w, h, 9, 1, sel ? INK() : p.border);
@@ -469,12 +499,16 @@ void drawMenu() {
   Level &L = stack[depth];
   const Menu *m = L.menu;
   const Pal &p = P();
-  if (classic() && depth == 0) {
-    rd::text(FONT_PX3, C_X, 38, "SKULLBREAKER", p.text);
-    rd::text(FONT_PX2, C_X + 1, 66, "V3 // SELECT MODULE", p.text2);
-    rd::fillRect(C_X, 90, C_W, 1, p.line);
-    for (int i = 0; i < m->count; i++) cardClassic(i, m->count, m->items[i], i == L.sel);
-    footer("MOVE", "OPEN", false);
+  if ((classic() || compact()) && depth == 0) {
+    if (classic()) {
+      rd::text(FONT_PX3, C_X, 38, "SKULLBREAKER", p.text);
+      rd::text(FONT_PX2, C_X + 1, 66, "V3 // SELECT MODULE", p.text2);
+      rd::fillRect(C_X, 90, C_W, 1, p.line);
+    } else {
+      header(m->title, m->subtitle);
+    }
+    for (int i = 0; i < m->count; i++) cardGrid(i, m->count, m->items[i], i == L.sel);
+    footer(classic() ? "MOVE" : "move", classic() ? "OPEN" : "select", false);
     return;
   }
   header(m->title, m->subtitle);
@@ -1023,7 +1057,7 @@ void header(const char *title, const char *sub) { ::header(title, sub); }
 void footer(const char *turn, const char *press, bool back) { ::footer(turn, press, back); }
 void row(int y, const Row &r, bool sel) { drawRow(y, r, sel); }
 int rowY(int k) { return ::rowY(k); }
-int rowHeight() { return ::classic() ? C_ROW_H : M_ROW_H; }
+int rowHeight() { return ::rowHeight(); }
 int visibleRows() { return ::visibleRows(); }
 void keepVisible(int sel, int &top, int count) { ::keepVisible(sel, top, count); }
 void scrollbar(int top, int count) { ::scrollbar(top, count); }
