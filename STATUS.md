@@ -14,8 +14,8 @@
 ## ⚠️ In-progress / unstable
 - **UI pass 3 (2026-12-10): screen savers, SD formatter, notification
   banner.** Verified by device screenshots. **"Format card" was NOT run on
-  hardware** (it would have erased the user's card); "Set up folders" was
-  run and works. User should try Format on a spare card first.
+  hardware by Claude**; the user has since formatted their card on the
+  device and the folder tree is there (verified in Files).
 - **Big UI update (2026-12-10, 2nd pass) verified by device screenshots
   only.** Not yet confirmed by the user's hands: knob one-row-per-click,
   BOOT = back, live SD unplug detection (needs a real card pull), and
@@ -51,12 +51,18 @@
   remount), **Battery** (placeholder, gauge not wired), **System** (about,
   restart, restore defaults — both confirm first).
 - All settings persist in NVS (`src/settings.cpp`, table of fields).
-- Status bar: pixel-exact 18x22 SD glyph (`SD_STATUS`); pulled card = red
-  with a slash. Battery outline with "--%" placeholder.
+- Status bar: SD icon redrawn in V2's style (outlined card, clipped
+  corner, contacts, "SD" letters; 22x20 pixel art `SD_ART` in
+  tools/gen_assets.py, also used for ICON_SD). Dim = no card, red = pulled.
+  Battery outline with "--%" placeholder.
 - **Screen savers** (`src/saver.cpp`, Display → Screen saver / Saver
-  starts / Preview saver): Off, Skull (boot logo, bars pulsing, drifts
-  ±36 px for burn-in), Matrix rain, Starfield (streaks), Radar (sweep +
-  blips). Default Skull after 15 s. Any input exits (swallowed). "Screen
+  starts / Preview saver): Off, Skull, Matrix, Starfield, Radar,
+  Hyperspace (jump-to-lightspeed streaks), Pixel Drift, Bounce, Retro
+  Grid. All incremental (erase what was drawn, draw new) so only changed
+  8x16 cells are sent: measured 40-62 fps (Skull/Matrix/Bounce/Drift ~60,
+  Grid ~44, Radar/Starfield/Hyperspace ~41). The panel bus is 40 MHz, so
+  a full-screen frame alone would be ~16 fps. `tools/saverfps.py` prints
+  per-style fps from the firmware. Default Skull after 15 s. Any input exits (swallowed). "Screen
   off" (backlight) is separate and now offers 15 sec; old stored values
   are migrated (NVS key `timeout` → `tmo`).
 - **Notifications**: banner slides in at the top (200 ms), holds 2.6 s,
@@ -68,7 +74,9 @@
   remount → folders. Folder tree: /wifi/{scans,captures,lists},
   /bluetooth/{scans,captures}, /nrf24/{scans,captures}, /tools, /logs,
   /system/{config,themes} + README.txt (`STORAGE_FOLDERS` in storage.cpp).
-- Serial debug extras: `v` preview saver, `1`-`4` preview a style, `h` home.
+- Serial debug extras: `v` preview saver, `1`-`8` preview a style, `h` home.
+- Renderer flush now sends each changed 8x16 cell run separately (was one
+  full-width strip per 16 rows); build uses -O2.
 - Hover animations on main-menu icons (wifi reveal, bluetooth trace,
   radio waves, wrench rock, gear spin). ~32 ms per animated frame.
 - Boot: splash (~4.3 s, slower per user) → boot screen runs REAL steps

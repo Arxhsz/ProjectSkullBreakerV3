@@ -8,7 +8,7 @@
 namespace rd {
 namespace {
 
-constexpr int BAND = 16; // rows per push
+constexpr int BAND = 8; // rows per push / per diff cell (8 x 16 px cells)
 
 Arduino_GFX *g = nullptr;
 uint16_t *back = nullptr;  // what we draw into
@@ -233,26 +233,31 @@ void textRight(const AAFont &f, int rightX, int y, const char *s, uint16_t c) {
 
 void flush() {
   if (!g || tx0 >= tx1 || ty0 >= ty1) return;
-  // Compare in 32-bit words: widen to even columns.
-  int cx0 = tx0 & ~1, cx1 = (tx1 + 1) & ~1;
-  if (cx1 > W) cx1 = W;
+  // Per BAND-row band, find which 16-px column chunks changed and push each
+  // run of changed chunks on its own. Scattered changes (stars, glyphs)
+  // then cost only their own pixels instead of a full-width strip.
+  constexpr int CHUNK = 16, NCHUNK = W / CHUNK; // 20 chunks -> fits a uint32
+  const int c0 = tx0 / CHUNK, c1 = (tx1 + CHUNK - 1) / CHUNK;
   for (int by = ty0; by < ty1; by += BAND) {
-    int bh = (by + BAND <= ty1) ? BAND : ty1 - by;
-    int minX = W, maxX = -1;
+    const int bh = (by + BAND <= ty1) ? BAND : ty1 - by;
+    uint32_t dirty = 0;
     for (int y = by; y < by + bh; y++) {
       const uint32_t *b32 = (const uint32_t *)(back + y * W);
       const uint32_t *f32 = (const uint32_t *)(front + y * W);
-      int i0 = cx0 / 2, i1 = cx1 / 2;
-      int first = -1, last = -1;
-      for (int i = i0; i < i1; i++)
-        if (b32[i] != f32[i]) { first = i; break; }
-      if (first < 0) continue;
-      for (int i = i1 - 1; i >= first; i--)
-        if (b32[i] != f32[i]) { last = i; break; }
-      if (first * 2 < minX) minX = first * 2;
-      if (last * 2 + 1 > maxX) maxX = last * 2 + 1;
+      for (int c = c0; c < c1; c++) {
+        if (dirty & (1u << c)) continue;
+        const int i0 = c * (CHUNK / 2);
+        for (int i = i0; i < i0 + CHUNK / 2; i++)
+          if (b32[i] != f32[i]) { dirty |= 1u << c; break; }
+      }
     }
-    if (maxX >= minX) pushRegion(minX, by, maxX - minX + 1, bh);
+    for (int c = c0; c < c1;) {
+      if (!(dirty & (1u << c))) { c++; continue; }
+      int e = c;
+      while (e + 1 < NCHUNK && (dirty & (1u << (e + 1)))) e++;
+      pushRegion(c * CHUNK, by, (e - c + 1) * CHUNK, bh);
+      c = e + 1;
+    }
   }
   tx0 = W; ty0 = H; tx1 = 0; ty1 = 0;
 }

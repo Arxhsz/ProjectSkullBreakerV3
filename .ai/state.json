@@ -3,7 +3,7 @@
   "schema_version": 1,
   "last_updated": "2026-12-10",
   "last_updated_by": "Claude (Opus 5.5)",
-  "phase": "ui_shell_pass3",
+  "phase": "ui_shell_pass4",
   "build_status": "builds_and_runs_on_hardware",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
@@ -28,7 +28,7 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "UI pass 3 (savers, formatter, banner) verified by screenshots; Format card not run on hardware; user to hand-test"
+    "UI pass 4 (8 savers at 40-62 fps, V2-style SD icon) verified by device screenshots + serial fps"
   ],
   "next_step": "User hand-tests savers, banner, Set up folders, and Format on a spare card; then real features.",
   "open_questions": [
@@ -97,6 +97,7 @@
     "fonts": "Russo One, Chakra Petch, Share Tech Mono (OFL); V2 5x7 pixel font for Classic"
   },
   "local_paths": {
-    "mac": "~/ProjectSkullBreakerV3"
+    "mac": "~/ProjectSkullBreakerV3",
+    "windows": "%USERPROFILE%\\\\OneDrive\\\\Documents\\\\Skull Breaker V3\\\\ProjectSkullBreakerV3"
   }
 }

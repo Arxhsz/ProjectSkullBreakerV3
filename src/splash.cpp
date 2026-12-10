@@ -7,6 +7,7 @@
 #include "render.h"
 #include "settings.h"
 #include <string.h>
+#include <esp_heap_caps.h>
 
 namespace {
 using rd::hex;
@@ -179,15 +180,93 @@ void splashRender(uint32_t tms) {
   drawBars(level, accent565());
 }
 
-void splashSaverRender(uint32_t tms, int dy, uint16_t col) {
+// Screen saver bars, pre-rendered once: coverage masks for each of the 6
+// arcs (same math as rd::arc), so a frame is just 6 mask blends.
+struct BarMask { uint8_t *a; int x, y, w, h; }; // x, y relative to the head centre
+BarMask barMasks[BARS][2];
+bool barMasksReady = false;
+
+void buildBarMasks() {
+  if (barMasksReady) return;
+  const float ht = BAR_THICK * 0.5f;
+  for (int k = 0; k < BARS; k++)
+    for (int side = 0; side < 2; side++) {
+      const float mid = side ? -(float)M_PI + BAR_ANGLE : -BAR_ANGLE;
+      const float a0 = mid - BAR_HALF_SPAN, a1 = mid + BAR_HALF_SPAN;
+      const float r = LOGO_HEAD_R + BAR_R0 + k * BAR_PITCH;
+      const float sx = cosf(a0), sy = sinf(a0), ex = cosf(a1), ey = sinf(a1);
+      float bx0 = 1e9f, by0 = 1e9f, bx1 = -1e9f, by1 = -1e9f;
+      for (int i = 0; i <= 16; i++) {
+        const float a = a0 + (a1 - a0) * i / 16.f;
+        bx0 = fminf(bx0, r * cosf(a)); bx1 = fmaxf(bx1, r * cosf(a));
+        by0 = fminf(by0, r * sinf(a)); by1 = fmaxf(by1, r * sinf(a));
+      }
+      BarMask &m = barMasks[k][side];
+      m.x = (int)floorf(bx0 - ht - 2); m.y = (int)floorf(by0 - ht - 2);
+      m.w = (int)ceilf(bx1 + ht + 2) - m.x; m.h = (int)ceilf(by1 + ht + 2) - m.y;
+      m.a = (uint8_t *)heap_caps_malloc(m.w * m.h, MALLOC_CAP_SPIRAM);
+      if (!m.a) return;
+      for (int y = 0; y < m.h; y++)
+        for (int x = 0; x < m.w; x++) {
+          const float px = m.x + x + 0.5f, py = m.y + y + 0.5f;
+          float dist;
+          if (sx * py - sy * px >= 0.f && px * ey - py * ex >= 0.f) {
+            dist = fabsf(sqrtf(px * px + py * py) - r);
+          } else {
+            const float d0 = (px - r * sx) * (px - r * sx) + (py - r * sy) * (py - r * sy);
+            const float d1 = (px - r * ex) * (px - r * ex) + (py - r * ey) * (py - r * ey);
+            dist = sqrtf(fminf(d0, d1));
+          }
+          const float v = ht + 0.5f - dist;
+          m.a[y * m.w + x] = v <= 0.f ? 0 : (v >= 1.f ? 255 : (uint8_t)(v * 255.f));
+        }
+    }
+  barMasksReady = true;
+}
+
+// Paints bar (k, side) into the back buffer: erase = BG where covered.
+void barMaskDraw(const BarMask &m, int cx, int cy, uint16_t col, uint8_t op, bool erase) {
+  uint16_t *fb = rd::buffer();
+  const int x0 = cx + m.x, y0 = cy + m.y;
+  for (int y = 0; y < m.h; y++) {
+    const int sy = y0 + y;
+    if ((unsigned)sy >= (unsigned)rd::H) continue;
+    const uint8_t *src = m.a + y * m.w;
+    uint16_t *dst = fb + sy * rd::W;
+    for (int x = 0; x < m.w; x++) {
+      const uint8_t a = src[x];
+      const int sx = x0 + x;
+      if (!a || (unsigned)sx >= (unsigned)rd::W) continue;
+      dst[sx] = erase ? BG : rd::blend(col, BG, (uint8_t)((a * (op + 1)) >> 8));
+    }
+  }
+  rd::touch(x0, y0, m.w, m.h);
+}
+
+void splashSaverRender(uint32_t tms, int dy, uint16_t col, bool full) {
   // Skull held, signal bars cycling forever. Centred on the screen + dy.
+  // full=false: the skull is already on screen at this dy, so only the
+  // bars are repainted (they never overlap the skull). full=true clears
+  // the logo box and draws the skull too.
+  buildBarMasks();
   logoDy = (rd::H - LOGO_NOCRACK.h) / 2 - LOGO_Y_BASE + dy;
+  const int y = LOGO_Y_BASE + logoDy;
   float level[BARS];
   const uint32_t cyc = (uint32_t)SPLASH_CYCLE_MS + 500; // a slower, calmer loop
   barLevels((float)(tms % cyc), false, level);
-  rd::clear(BG);
-  drawSkull(1.f, 1.f, col);
-  drawBars(level, col);
+  if (full || !barMasksReady) {
+    const float reach = LOGO_HEAD_R + BAR_R0 + (BARS - 1) * BAR_PITCH + BAR_THICK;
+    const int cx = (int)(LOGO_X + LOGO_HEAD_CX), top = (int)(y + LOGO_HEAD_CY - reach) - 3;
+    rd::fillRect(cx - (int)reach - 3, top, 2 * (int)reach + 6, y + LOGO_NOCRACK.h + 3 - top, BG);
+    drawSkull(1.f, 1.f, col);
+  }
+  if (!barMasksReady) { drawBars(level, col); logoDy = 0; return; }
+  const int cx = (int)lroundf(LOGO_X + LOGO_HEAD_CX), cy = (int)lroundf(y + LOGO_HEAD_CY);
+  for (int k = 0; k < BARS; k++)
+    for (int side = 0; side < 2; side++) {
+      const uint8_t op = (uint8_t)(level[k] * 255.f);
+      barMaskDraw(barMasks[k][side], cx, cy, col, op, op == 0);
+    }
   logoDy = 0;
 }
 

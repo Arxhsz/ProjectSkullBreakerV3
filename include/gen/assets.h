@@ -18,6 +18,7 @@ constexpr float LOGO_HEAD_R = 88.51f;
 constexpr int LOGO_CRACK_TOP = 5;
 constexpr int LOGO_CRACK_BOTTOM = 101;
 extern const AlphaMask LOGO_SMALL;
+extern const AlphaMask LOGO_MID;
 
 // Icons: ICON_<NAME>[size index], sizes in ICON_SIZES.
 constexpr int ICON_SIZE_COUNT = 4;

@@ -326,37 +326,55 @@ def icon_chevron_thin(pen):
     pen.line([(38, 22), (62, 50), (38, 78)], w=6)
 
 
+# microSD icon in Project-SKULLBREAKER-v2's style (MainMenu.cpp
+# drawStatusBar): outlined card, clipped top-left corner, four contacts,
+# "SD" lettering. Redrawn for V3 at 22 x 20 with 2 px strokes so it has
+# the same weight as V3's other icons. "#" = ink.
+SD_ART = [
+    "......##############..",
+    ".....################.",
+    "....##..............##",
+    "...##...##.##.##.##.##",
+    "..##....##.##.##.##.##",
+    ".##.....##.##.##.##.##",
+    "##......##.##.##.##.##",
+    "##..................##",
+    "##..................##",
+    "##..######..#####...##",
+    "##..######..######..##",
+    "##..##......##..##..##",
+    "##..######..##..##..##",
+    "##..######..##..##..##",
+    "##......##..##..##..##",
+    "##..######..######..##",
+    "##..######..#####...##",
+    "##..................##",
+    "######################",
+    "######################",
+]
+SD_W, SD_H = len(SD_ART[0]), len(SD_ART)
+assert all(len(r) == SD_W for r in SD_ART)
+
+
 def icon_sd(pen):
-    # Solid microSD silhouette: notched left edge, clipped top-left corner,
-    # four contact slots cut out of the top. Same proportions as SD_STATUS.
-    sd_shape(pen.img, pen.S, pen.S)
-
-
-def sd_shape(img, w, h):
-    """Draw the microSD silhouette filling a w x h canvas (any scale).
-    Geometry is on an 18 x 22 grid so that at 1x every straight edge lands
-    on a pixel boundary (crisp at status-bar size)."""
-    d = ImageDraw.Draw(img)
-    gx, gy = w / 18.0, h / 22.0
-    ox = 0
-    P = lambda x, y: (ox + x * gx, y * gy)
-    # Outline: clipped top-left corner, notch on the left edge, small
-    # chamfers at the bottom corners.
-    body = [P(6, 0), P(17, 0), P(18, 1), P(18, 21), P(17, 22), P(1, 22), P(0, 21),
-            P(0, 10), P(2, 8), P(2, 4)]
-    d.polygon(body, fill=255)
-    # contacts: 4 slots, 2 px wide, 1 px apart, 5 px tall, 1 px from the right
-    for k in range(4):
-        x0 = 6 + k * 3
-        d.rectangle([P(x0, 2), (ox + (x0 + 2) * gx - 1, 7 * gy - 1)], fill=0)
+    # The pixel art scaled into the icon box (crisp blocks, V2 look).
+    u = 84.0 / SD_W
+    ox, oy = (100 - SD_W * u) / 2, (100 - SD_H * u) / 2
+    for y, row in enumerate(SD_ART):
+        for x, ch in enumerate(row):
+            if ch == "#":
+                a, b = pen.p(ox + x * u, oy + y * u), pen.p(ox + (x + 1) * u, oy + (y + 1) * u)
+                pen.d.rectangle((a[0], a[1], b[0] - 1, b[1] - 1), fill=255)
 
 
 def sd_status_mask(scale=1):
-    """Status-bar SD icon at its exact pixel size (18 x 22)."""
-    S = 8
-    big = Image.new("L", (18 * S, 22 * S), 0)
-    sd_shape(big, 18 * S, 22 * S)
-    return big.resize((18 * scale, 22 * scale), Image.BOX)
+    """Status-bar SD icon: the pixel art at 1:1 (22 x 20)."""
+    img = Image.new("L", (SD_W, SD_H), 0)
+    for y, row in enumerate(SD_ART):
+        for x, ch in enumerate(row):
+            if ch == "#":
+                img.putpixel((x, y), 255)
+    return img
 
 
 def icon_display(pen):
@@ -652,6 +670,10 @@ def main():
     c_lines.append(f"static const uint8_t LOGO_SMALL_DATA[] = {{\n{c_bytes(small.tobytes())}\n}};")
     c_lines.append(f"const AlphaMask LOGO_SMALL = {{LOGO_SMALL_DATA, {small.size[0]}, {small.size[1]}}};")
     h_lines.append("extern const AlphaMask LOGO_SMALL;")
+    mid = fit(ink, bbox, height=96) # Bounce screen saver
+    c_lines.append(f"static const uint8_t LOGO_MID_DATA[] = {{\n{c_bytes(mid.tobytes())}\n}};")
+    c_lines.append(f"const AlphaMask LOGO_MID = {{LOGO_MID_DATA, {mid.size[0]}, {mid.size[1]}}};")
+    h_lines.append("extern const AlphaMask LOGO_MID;")
     previews["logo"] = [logo_nc, logo_cr, logo_full, recon, small]
 
     # ---- icons

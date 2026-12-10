@@ -199,14 +199,8 @@ void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
   rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2 + (classic() ? 2 : 0), "--%", c);
 }
 
-// Pixel-exact SD card glyph (18x22). Removed: a red slash across it.
-void sdStatus(int x, int y, uint16_t c, uint16_t bg) {
-  rd::mask(SD_STATUS, x, y, c);
-  if (storageInfo().removed) { // diagonal slash with a background halo
-    for (int i = 0; i <= 12; i++) rd::fillCircle(x - 1 + i * 1.7f, y + 21 - i * 1.7f, 2.6f, bg);
-    for (int i = 0; i <= 24; i++) rd::fillCircle(x - 1 + i * 0.85f, y + 21 - i * 0.85f, 1.15f, c);
-  }
-}
+// V2-style SD card glyph (22x20 pixel art). Dim = no card, red = pulled.
+void sdStatus(int x, int y, uint16_t c) { rd::mask(SD_STATUS, x, y, c); }
 
 void statusBar() {
   const Pal &p = P();
@@ -215,14 +209,14 @@ void statusBar() {
   if (classic()) {
     rd::fillRect(0, 0, W, C_BAR_H, p.bar);
     rd::fillRect(0, C_BAR_H - 1, W, 1, p.line);
-    sdStatus(8, 3, sd ? p.text : sdOff, p.bar);
+    sdStatus(8, (C_BAR_H - SD_STATUS.h) / 2, sd ? p.text : sdOff);
     battery(W - 8, 14, p.text2, FONT_PX2);
     return;
   }
   rd::mask(LOGO_SMALL, 14, 8, A() == p.bg ? p.text : INK());
   rd::text(FONT_SMALL, 14 + LOGO_SMALL.w + 9, 11, "SKULL BREAKER", p.text2, 1);
   battery(W - 14, 19, p.text3, FONT_SMALL);
-  sdStatus(W - 102, 8, sd ? INK() : sdOff, p.bg);
+  sdStatus(W - 104, 19 - SD_STATUS.h / 2, sd ? INK() : sdOff);
 }
 
 void header(const char *title, const char *sub) {
