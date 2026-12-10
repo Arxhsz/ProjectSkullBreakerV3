@@ -34,6 +34,7 @@ extern const AlphaMask ICON_BRIGHTNESS[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_ABOUT[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHECK[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHEVRON[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_CHEVRON_THIN[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_SD[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_DISPLAY[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_LED[ICON_SIZE_COUNT];

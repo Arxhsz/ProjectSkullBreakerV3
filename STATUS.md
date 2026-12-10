@@ -12,45 +12,68 @@
 ---
 
 ## ⚠️ In-progress / unstable
-- **UI redesign (2026-12-10) verified by device screenshots, not yet by
-  the user's hands.** Unconfirmed by a human: knob = exactly one row per
-  click (`ENC_COUNTS_PER_STEP = 2` in main.cpp; serial no longer logs
-  counts), knob direction (`ENC_DIRECTION`), BOOT button as Back.
+- **Big UI update (2026-12-10, 2nd pass) verified by device screenshots
+  only.** Not yet confirmed by the user's hands: knob one-row-per-click,
+  BOOT = back, live SD unplug detection (needs a real card pull), and
+  which display fix they need (see open questions).
 
 ## UI (shell only — module features are NOT implemented)
 - User's direction: build the UI to *enter* features, not the features.
-  WiFi / Bluetooth / 2.4 GHz / Tools are `Placeholder` items.
-- Screenshots of every screen: `docs/ui/` (captured from the real board).
+  WiFi / Bluetooth / 2.4 GHz / Tools are `Placeholder` items. **Files**
+  (SD browser) and Settings are real.
+- Screenshots: `docs/ui/` (captured from the real board).
 - Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
-- Two layouts (Settings → Appearance → Layout): **Modern List** (rounded
-  cards with icons + subtitles, filled accent highlight) and **Classic V2**
-  (V2's 2-column tile home + icon/divider rows, scaled to 320x480, written
-  fresh — no V2 code ported).
-- Five themes (Settings → Appearance → Theme): Toxic Yellow #F5FF00,
-  Toxic Green #39FF14, Cosmic Purple #B66CFF, Arctic Blue #00D9FF,
-  Crimson Red #FF304F. Near-black background. The onboard NeoPixel
-  shows the theme color.
-- Theme, layout and brightness persist in NVS (`src/settings.cpp`,
-  namespace `sb3`), written only when a value changes.
-- Boot: splash → boot screen with "PROJECT SKULL BREAKER / V3" and REAL
-  init results (PSRAM, display, SD, input, theme) → menu.
-- Splash (user-approved style, revised 2026-12-10): skull fades in ONCE,
-  crack grows ONCE, then 3 fixed signal bars per side light inner→outer
-  and go dark, 3 cycles; final cycle leaves them lit. Skull never moves
-  and never fades out. Bars never travel/overlap (user complaint). Whole
-  boot composition is centred. Total ~3.3 s.
-- Display: `ips=false` in main.cpp — with `ips=true` the user saw
-  inverted colors. If colors ever look inverted again, flip that flag.
+- Fonts (user asked for "scary and upbeat, not goofy"): Russo One
+  (headings, logo text), Chakra Petch (menu text), Share Tech Mono (boot
+  log, values). The V3 wordmark is traced from the user's image
+  `assets/v3_wordmark_reference.webp`. All OFL, licenses in assets/fonts/.
+- Layouts (Settings → Display → Layout):
+  - **Modern List**: rounded cards, icon tiles, two-line rows (value on
+    the 2nd line), pill switches.
+  - **Classic V2**: rebuilt to match the user's real V2 repo
+    (github.com/Arxhsz/Project-SKULLBREAKER-v2, src/ui/MainMenu.cpp and its
+    GitHub Pages menu preview): V2's 5x7 pixel font (FONT_PX2/PX3), V2 grey
+    palette (dark + light), hairline rows with outlined selection, thin
+    chevrons, focus rail on cards, 3x2 home card grid scaled from V2's
+    104x60 cards, "BOOT: BACK / SELECT: OPEN" footer (hints <= 5 letters
+    or they collide).
+- Themes: Toxic Yellow, Toxic Green, Cosmic Purple, Arctic Blue, Crimson
+  Red, **Ghost White** (monochrome, = V2's look). **Mode: Dark / Light.**
+  In light mode bright accents are darkened for text (`accentInk()`).
+- Settings groups (V2-style): **Display** (brightness, theme, mode,
+  layout, screen timeout, boot animation on/off, invert colors, rotate
+  180), **LED** (on/off, color = theme or fixed, brightness, effect
+  solid/breathe/flash-on-input), **Storage** (card info, browse files,
+  remount), **Battery** (placeholder, gauge not wired), **System** (about,
+  restart, restore defaults — both confirm first).
+- All settings persist in NVS (`src/settings.cpp`, table of fields).
+- Status bar: SD icon (red when the card was pulled), battery outline
+  with "--%" placeholder.
+- Hover animations on main-menu icons (wifi reveal, bluetooth trace,
+  radio waves, wrench rock, gear spin). ~32 ms per animated frame.
+- Boot: splash (~4.3 s, slower per user) → boot screen runs REAL steps
+  with spinners: NVS, PSRAM 256 KB test, display, framebuffer, SD mount,
+  controls stuck-check, LED, WiFi init (then off), BT controller (then
+  off), NRF24 x3 write/readback probe, MAX17048 I2C probe. Results OK /
+  FAIL (red) / NC (amber, "not connected"). Log scrolls (5 rows). A FAIL
+  never blocks boot: it holds 2.5 s then continues.
+- Live SD unplug: `storageCheckRemoved()` reads sector 0 every 1.5 s;
+  on failure unmounts, toast "SD card removed", user remounts in
+  Settings → Storage → Remount card.
+- Display: `ips=false` in main.cpp. Runtime fixes in Settings → Display:
+  Invert colors / Rotate 180.
 
 ### Code map (UI)
 - `src/menus.cpp` — menu content. Edit this to add/rename entries.
 - `src/ui.cpp` / `include/ui.h` — screens, both layouts, input handling.
 - `src/render.cpp` / `include/render.h` — PSRAM framebuffer, anti-aliased
   shapes/text, `flush()` pushes only changed pixels (16-row bands).
-- `src/splash.cpp` — splash + boot screen.
+- `src/splash.cpp` — splash + boot screen log (bootStep/bootStepDone).
+- `src/storage.cpp` — SD mount (cached size/used), listing, unplug check.
+- `src/settings.cpp` — settings fields, themes, accent/ink colors.
 - `tools/gen_assets.py` → `include/gen/assets.h` + `src/gen/assets.cpp`
-  (logo from `assets/logo.png`, icons drawn in code, Inter + JetBrains
-  Mono fonts, OFL). Re-run after changing assets. Never hand-edit gen/.
+  (logo, V3 wordmark, icons + hover-animation frames drawn in code,
+  fonts, V2 pixel font). Re-run after changing assets. Never hand-edit gen/.
 - `tools/devscreen.py COM11 shot|keys|anim` — screenshots, remote key
   presses, splash capture over serial (firmware debug commands n/p/e/b/s/a/r/B).
 - PSRAM enabled in platformio.ini (`qio_opi` + `BOARD_HAS_PSRAM`).
@@ -119,6 +142,9 @@ silkscreen labels of the specific board.
 3. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision
+- User said "the screen is inverted" (2026-12-10). ips was flipped to
+  false; unconfirmed whether that fixed it or they meant upside down.
+  Both are now toggles in Settings → Display.
 - Where should this folder live permanently on the user's machine? (It
   currently sits in a temporary session folder; GitHub is the durable copy.)
 

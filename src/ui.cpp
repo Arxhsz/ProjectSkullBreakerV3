@@ -2,47 +2,69 @@
 //
 // Every change marks the UI dirty; uiTick() redraws the whole screen into
 // the PSRAM framebuffer and rd::flush() sends only the pixels that changed.
+//
+// Two layouts share one screen model:
+//   Modern List — rounded cards, icons, subtitles, Russo One / Chakra Petch.
+//   Classic V2  — the Project-SKULLBREAKER-v2 look (its 5x7 pixel font,
+//                 hairline rows, outlined selection, 2-column home cards),
+//                 scaled from 240x320 to 320x480.
+// Both support dark and light mode and every theme.
 
 #include "ui.h"
 #include <Arduino.h>
+#include <string.h>
 #include "render.h"
 #include "settings.h"
+#include "storage.h"
 
 namespace {
 using rd::hex;
 using rd::W;
 
-// ---- Modern palette (near-black base, theme accent on top) ----
-constexpr uint16_t BG = hex(0x0A0B0D);
-constexpr uint16_t SURF = hex(0x15171B);
-constexpr uint16_t SURF2 = hex(0x1F2228);
-constexpr uint16_t BORDER = hex(0x272B32);
-constexpr uint16_t TEXT = hex(0xE8EAED);
-constexpr uint16_t TEXT2 = hex(0x8B919A);
-constexpr uint16_t TEXT3 = hex(0x545A63);
+// ------------------------------------------------------------- palettes
+struct Pal {
+  uint16_t bg, surf, surfSel, border, line, text, label, text2, text3, bar;
+};
+// Modern: near-black or soft white base; accent on top.
+constexpr Pal MODERN_DARK = {hex(0x0A0B0D), hex(0x15171B), hex(0x1F2228), hex(0x272B32), hex(0x272B32),
+                             hex(0xE8EAED), hex(0xE8EAED), hex(0x8B919A), hex(0x545A63), hex(0x0A0B0D)};
+constexpr Pal MODERN_LIGHT = {hex(0xF1F2F4), hex(0xFFFFFF), hex(0xE3E5E9), hex(0xD9DCE1), hex(0xD9DCE1),
+                              hex(0x111317), hex(0x111317), hex(0x5B626C), hex(0x9AA1AB), hex(0xF1F2F4)};
+// Classic: V2's exact greys (MainMenu.cpp kBlack..kLabel), dark and light.
+constexpr Pal CLASSIC_DARK = {hex(0x000000), hex(0x080808), hex(0x0F0F0F), hex(0x1E1E1E), hex(0x1E1E1E),
+                              hex(0xEEEEEE), hex(0xC6C6C6), hex(0x7A7A7A), hex(0x323232), hex(0x080808)};
+constexpr Pal CLASSIC_LIGHT = {hex(0xF4F4F4), hex(0xECECEC), hex(0xD6D6D6), hex(0xA8A8A8), hex(0xB0B0B0),
+                               hex(0x101010), hex(0x242424), hex(0x525252), hex(0x848484), hex(0xE8E8E8)};
 
-// ---- Classic V2 palette (V2's greys, theme accent instead of white) ----
-constexpr uint16_t CL_BAR = hex(0x323232);
-constexpr uint16_t CL_BARLINE = hex(0x505050);
-constexpr uint16_t CL_TILE = hex(0x121212);
-constexpr uint16_t CL_SEL = hex(0x222222);
-constexpr uint16_t CL_BORDER = hex(0x343434);
-constexpr uint16_t CL_DIV = hex(0x404040);
-constexpr uint16_t CL_SOFT = hex(0xA0A0A0);
-constexpr uint16_t CL_DIM = hex(0x828282);
-constexpr uint16_t CL_TEXT = hex(0xFFFFFF);
+bool classic() { return settings.layout == LAYOUT_CLASSIC; }
+const Pal &P() {
+  bool light = settings.mode == MODE_LIGHT;
+  if (classic()) return light ? CLASSIC_LIGHT : CLASSIC_DARK;
+  return light ? MODERN_LIGHT : MODERN_DARK;
+}
+uint16_t A() { return accent565(); }
+uint16_t INK() { return accentInk(); }
 
 enum IconSize { I20 = 0, I24 = 1, I40 = 2, I72 = 3 };
 
-// ---- Geometry ----
+// ------------------------------------------------------------- geometry
+// Modern
 constexpr int M_LIST_Y = 108, M_ROW_H = 58, M_ROW_PITCH = 66, M_VISIBLE = 5;
 constexpr int M_X = 12, M_W = W - 24;
-constexpr int C_LIST_Y = 102, C_ROW_H = 40, C_ROW_PITCH = 50, C_VISIBLE = 6;
-constexpr int C_TILE_W = 145, C_TILE_H = 96, C_TILE_GAP = 10, C_TILE_Y = 104;
+// Classic (V2 x 4/3 horizontally, x 1.5 vertically)
+constexpr int C_BAR_H = 28;
+constexpr int C_X = 13, C_W = W - 26;
+constexpr int C_LIST_Y = 92, C_ROW_H = 30, C_ROW_PITCH = 34, C_VISIBLE = 10;
+// V2: 104x60 cards at x 10/126, rows y 68/135/202 -> scaled 139x90, rows 102/202/302
+constexpr int C_CARD_W = 139, C_CARD_H = 90, C_CARD_X2 = 168, C_CARD_GAP = 10;
+constexpr int C_CARD_Y[2] = {102, 202};
+constexpr int C_WIDE_H = 62;
+constexpr int C_FOOT_Y = 440;
 
 constexpr int MAX_DEPTH = 6;
-constexpr int BRIGHT_STEP = 8;
+constexpr int MAX_FILES = 64;
 
+// ---------------------------------------------------------------- state
 struct Level {
   const Menu *menu;
   int sel, top;
@@ -50,18 +72,29 @@ struct Level {
 Level stack[MAX_DEPTH];
 int depth = 0;
 
-enum class Screen : uint8_t { Menu, Placeholder, Brightness, Picker, About };
+enum class Screen : uint8_t { Menu, Placeholder, Option, Slider, Confirm, About, Storage, Files };
 Screen screen = Screen::Menu;
 const MenuItem *openItem = nullptr;
 int pickSel = 0, pickTop = 0;
 bool dirty = true;
-bool sdOk = false;
-char sdDesc[32] = "not mounted";
 
-bool classic() { return settings.layout == LAYOUT_CLASSIC; }
-uint16_t A() { return accent565(); }
-uint16_t textMain() { return classic() ? CL_TEXT : TEXT; }
-uint16_t textSoft() { return classic() ? CL_SOFT : TEXT2; }
+char toastMsg[48] = "";
+uint32_t toastUntil = 0;
+
+// File browser
+char filePath[128] = "/";
+DirEntry files[MAX_FILES];
+int fileCount = 0; // -1 = can't open
+int fileSel = 0, fileTop = 0;
+
+// Hover animation
+const IconAnim *hoverAnim = nullptr;
+uint32_t animStart = 0;
+uint32_t nextAnimAt = 0;
+
+// ---------------------------------------------------------------- fonts
+const AAFont &fSmall() { return classic() ? FONT_PX2 : FONT_SMALL; }
+
 int visibleRows() { return classic() ? C_VISIBLE : M_VISIBLE; }
 int rowY(int k) { return classic() ? C_LIST_Y + k * C_ROW_PITCH : M_LIST_Y + k * M_ROW_PITCH; }
 
@@ -73,39 +106,71 @@ void keepVisible(int sel, int &top, int count) {
   if (top < 0) top = 0;
 }
 
-// ------------------------------------------------------------ row model
+// Copy `s` into buf, shortened with "..." to fit maxW pixels.
+const char *fit(const AAFont &f, const char *s, int maxW, char *buf, int n) {
+  snprintf(buf, n, "%s", s);
+  if (rd::textWidth(f, buf) <= maxW) return buf;
+  int len = strlen(buf);
+  while (len > 1) {
+    buf[--len] = 0;
+    char tmp[96];
+    snprintf(tmp, sizeof tmp, "%s...", buf);
+    if (rd::textWidth(f, tmp) <= maxW) {
+      snprintf(buf, n, "%s", tmp);
+      return buf;
+    }
+  }
+  return buf;
+}
+
+// -------------------------------------------------------------- row model
 enum Trail : uint8_t { TR_NONE, TR_CHEVRON, TR_CHECK };
 struct Row {
   const AlphaMask *icon = nullptr;
-  int swatch = -1; // theme index drawn as a color dot instead of an icon
+  int32_t swatch = -1; // 0xRRGGBB color dot instead of an icon
   const char *label = "";
   const char *sub = nullptr;
   const char *value = nullptr;
-  int valueSwatch = -1;
+  int32_t valueSwatch = -1;
+  int toggle = -1; // -1 = none, 0 = off, 1 = on
   Trail trail = TR_NONE;
 };
 
-Row rowForItem(const MenuItem &it) {
-  static char valueBuf[MAX_DEPTH][16];
+char *valueBuf() {
+  static char bufs[12][24];
   static int slot = 0;
+  return bufs[slot++ % 12];
+}
+
+int pct(int v) { return (v * 100 + 127) / 255; }
+
+Row rowForItem(const MenuItem &it) {
   Row r;
   r.icon = it.icon;
   r.label = it.label;
   r.sub = it.subtitle;
   r.trail = TR_CHEVRON;
   switch (it.kind) {
-    case ItemKind::Brightness: {
-      char *b = valueBuf[slot++ % MAX_DEPTH];
-      snprintf(b, 16, "%d%%", (getBrightness() * 100 + 127) / 255);
+    case ItemKind::Option: {
+      const OptionSpec *o = (const OptionSpec *)it.ref;
+      int cur = o->get();
+      r.value = o->name(cur);
+      if (o->swatch) r.valueSwatch = o->swatch(cur);
+      break;
+    }
+    case ItemKind::Slider: {
+      const SliderSpec *s = (const SliderSpec *)it.ref;
+      char *b = valueBuf();
+      snprintf(b, 24, "%d%%", pct(s->get()));
       r.value = b;
       break;
     }
-    case ItemKind::ThemePicker:
-      r.value = THEMES[settings.theme].name;
-      r.valueSwatch = settings.theme;
+    case ItemKind::Toggle:
+      r.toggle = ((const ToggleSpec *)it.ref)->get() ? 1 : 0;
+      r.trail = TR_NONE;
       break;
-    case ItemKind::LayoutPicker:
-      r.value = LAYOUT_NAMES[settings.layout];
+    case ItemKind::Action:
+      r.trail = ((const ActionSpec *)it.ref)->confirm ? TR_CHEVRON : TR_NONE;
       break;
     default:
       break;
@@ -113,46 +178,62 @@ Row rowForItem(const MenuItem &it) {
   return r;
 }
 
-void swatch(float cx, float cy, float r, int theme, uint16_t ringBg) {
+void swatch(float cx, float cy, float r, uint32_t rgb, uint16_t ringBg) {
   rd::fillCircle(cx, cy, r + 2, ringBg);
-  rd::fillCircle(cx, cy, r, hex(THEMES[theme].rgb));
+  rd::fillCircle(cx, cy, r, hex(rgb));
 }
 
-// ------------------------------------------------------- chrome: bars
-void statusBar(const char *title) {
+// --------------------------------------------------------- chrome: status
+void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
+  // Placeholder: no fuel gauge wired yet, so no level and "--%".
+  const int bw = classic() ? 26 : 24, bh = classic() ? 13 : 12;
+  const int bx = rightX - bw - 3, by = cy - bh / 2;
+  rd::strokeRoundRect(bx, by, bw, bh, 3, classic() ? 1 : 2, c);
+  rd::fillRoundRect(bx + bw, cy - 3, 3, 6, 1, c);
+  rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2 + (classic() ? 2 : 0), "--%", c);
+}
+
+void statusBar() {
+  const Pal &p = P();
+  const bool sd = storageInfo().mounted;
+  const uint16_t sdOff = storageInfo().removed ? hex(0xFF4D5E) : p.text3;
   if (classic()) {
-    rd::fillRect(0, 0, W, 26, CL_BAR);
-    rd::fillRect(0, 26, W, 1, CL_BARLINE);
-    rd::mask(ICON_SD[I20], 8, 3, sdOk ? CL_TEXT : CL_DIM);
-    rd::textCentered(FONT_SMALL, W / 2, 6, title, CL_TEXT);
-    rd::mask(LOGO_SMALL, W - LOGO_SMALL.w - 8, 2, A());
-  } else {
-    rd::mask(LOGO_SMALL, 14, 8, A());
-    rd::text(FONT_SMALL, 14 + LOGO_SMALL.w + 10, 12, "SKULL BREAKER", TEXT2, 1);
-    rd::mask(ICON_SD[I20], W - 34, 9, sdOk ? A() : TEXT3);
+    rd::fillRect(0, 0, W, C_BAR_H, p.bar);
+    rd::fillRect(0, C_BAR_H - 1, W, 1, p.line);
+    rd::mask(ICON_SD[I20], 8, 4, sd ? p.text : sdOff);
+    battery(W - 8, 14, p.text2, FONT_PX2);
+    return;
   }
+  rd::mask(LOGO_SMALL, 14, 8, A() == p.bg ? p.text : INK());
+  rd::text(FONT_SMALL, 14 + LOGO_SMALL.w + 9, 11, "SKULL BREAKER", p.text2, 1);
+  battery(W - 14, 19, p.text3, FONT_SMALL);
+  rd::mask(ICON_SD[I20], W - 104, 9, sd ? INK() : sdOff);
 }
 
 void header(const char *title, const char *sub) {
+  const Pal &p = P();
   if (classic()) {
-    rd::text(FONT_TITLE, 20, 36, title, CL_TEXT);
-    if (sub) rd::text(FONT_SMALL, 20, 66, sub, CL_SOFT);
-    rd::fillRect(12, 90, W - 24, 1, CL_BORDER);
-  } else {
-    rd::text(FONT_TITLE, 16, 46, title, TEXT);
-    if (sub) rd::text(FONT_SMALL, 16, 78, sub, TEXT2);
+    rd::text(FONT_PX2, C_X, 40, title, p.text);
+    if (sub) rd::text(FONT_PX2, C_X, 62, sub, p.text2);
+    rd::fillRect(C_X, 84, C_W, 1, p.line);
+    return;
   }
+  rd::text(FONT_TITLE, 16, 44, title, p.text);
+  if (sub) rd::text(FONT_SMALL, 16, 76, sub, p.text2);
 }
 
-// turn/press labels may be nullptr; back = show the BOOT hint
+// Footer hints. turn/press may be nullptr; back = show the BOOT hint.
 void footer(const char *turn, const char *press, bool back) {
+  const Pal &p = P();
   if (classic()) {
-    rd::fillRect(12, 444, W - 24, 1, CL_BORDER);
-    char left[24] = "";
-    if (press) snprintf(left, sizeof left, "SEL %s", press);
-    else if (turn) snprintf(left, sizeof left, "TURN %s", turn);
-    rd::text(FONT_SMALL, 16, 454, left, CL_SOFT);
-    if (back) rd::textRight(FONT_SMALL, W - 16, 454, "BOOT back", CL_SOFT);
+    rd::fillRect(C_X, C_FOOT_Y, C_W, 1, p.line);
+    char left[24] = "", right[24] = "";
+    if (back) snprintf(left, sizeof left, "BOOT: BACK");
+    else if (turn) snprintf(left, sizeof left, "TURN: %s", turn);
+    if (press) snprintf(right, sizeof right, "SELECT: %s", press);
+    else if (turn && back) snprintf(right, sizeof right, "TURN: %s", turn);
+    rd::text(FONT_PX2, C_X + 2, C_FOOT_Y + 13, left, p.text2);
+    rd::textRight(FONT_PX2, W - C_X - 2, C_FOOT_Y + 13, right, p.text2);
     return;
   }
   const char *keys[3] = {turn ? "TURN" : nullptr, press ? "PRESS" : nullptr, back ? "BOOT" : nullptr};
@@ -167,70 +248,140 @@ void footer(const char *turn, const char *press, bool back) {
   int x = (W - total) / 2;
   for (int i = 0; i < 3; i++) {
     if (!keys[i]) continue;
-    x = rd::text(FONT_SMALL, x, 452, keys[i], A(), 1) + 5;
-    x = rd::text(FONT_SMALL, x, 452, labels[i], TEXT3) + 18;
+    x = rd::text(FONT_SMALL, x, 451, keys[i], INK(), 1) + 5;
+    x = rd::text(FONT_SMALL, x, 451, labels[i], p.text3) + 18;
   }
 }
 
-// ------------------------------------------------------------- rows
+// ------------------------------------------------------------- controls
+void switchModern(int rightX, int cy, bool on, bool onAccentRow) {
+  const Pal &p = P();
+  const int w = 40, h = 24, x = rightX - w, y = cy - h / 2;
+  uint16_t track, knob;
+  if (onAccentRow) {
+    track = on ? onAccent() : rd::blend(onAccent(), A(), 70);
+    knob = A();
+  } else {
+    track = on ? A() : p.surfSel;
+    knob = on ? onAccent() : p.text3;
+  }
+  rd::fillRoundRect(x, y, w, h, h / 2, track);
+  rd::fillCircle(on ? x + w - h / 2.f : x + h / 2.f, cy, 8, knob);
+}
+
+// ------------------------------------------------------------------ rows
+const AlphaMask *iconFrame(const AlphaMask *icon, int sizeIdx, bool sel) {
+  if (!sel || !hoverAnim || hoverAnim->icon != icon) return &icon[sizeIdx];
+  int f = ((millis() - animStart) / hoverAnim->frameMs) % hoverAnim->frames;
+  if (sizeIdx == I24) return &hoverAnim->f24[f];
+  if (sizeIdx == I40) return &hoverAnim->f40[f];
+  return &icon[sizeIdx];
+}
+
 void rowModern(int y, const Row &r, bool sel) {
+  const Pal &p = P();
   const int h = M_ROW_H;
   const uint16_t a = A();
-  const uint16_t fg = sel ? BG : TEXT;
-  const uint16_t fg2 = sel ? rd::blend(BG, a, 165) : TEXT2;
-  rd::fillRoundRect(M_X, y, M_W, h, 14, sel ? a : SURF);
+  const uint16_t fg = sel ? onAccent() : p.text;
+  const uint16_t fg2 = sel ? rd::blend(onAccent(), a, 170) : p.text2;
+  rd::fillRoundRect(M_X, y, M_W, h, 14, sel ? a : p.surf);
+  if (!sel && settings.mode == MODE_LIGHT) rd::strokeRoundRect(M_X, y, M_W, h, 14, 1, p.border);
 
   int tx = M_X + 18;
   if (r.icon || r.swatch >= 0) {
     const int bx = M_X + 9, by = y + (h - 40) / 2;
-    rd::fillRoundRect(bx, by, 40, 40, 11, sel ? rd::blend(BG, a, 48) : rd::blend(a, SURF, 26));
-    if (r.icon) rd::mask(r.icon[I24], bx + 8, by + 8, sel ? BG : a);
-    else swatch(bx + 20, by + 20, 11, r.swatch, sel ? BG : SURF);
+    rd::fillRoundRect(bx, by, 40, 40, 11, sel ? rd::blend(onAccent(), a, 40) : rd::blend(a, p.surf, 30));
+    if (r.icon) rd::mask(*iconFrame(r.icon, I24, sel), bx + 8, by + 8, sel ? onAccent() : INK());
+    else swatch(bx + 20, by + 20, 11, r.swatch, sel ? a : p.surf);
     tx = bx + 40 + 13;
   }
 
   int right = M_X + M_W - 14;
   if (r.trail == TR_CHEVRON) {
-    rd::mask(ICON_CHEVRON[I20], right - 14, y + (h - 20) / 2, sel ? BG : TEXT3);
+    rd::mask(ICON_CHEVRON[I20], right - 14, y + (h - 20) / 2, sel ? onAccent() : p.text3);
     right -= 24;
   } else if (r.trail == TR_CHECK) {
-    rd::mask(ICON_CHECK[I24], right - 22, y + (h - 24) / 2, sel ? BG : a);
+    rd::mask(ICON_CHECK[I24], right - 22, y + (h - 24) / 2, sel ? onAccent() : INK());
     right -= 32;
   }
-  if (r.value) {
-    int vx = right - rd::textWidth(FONT_SMALL, r.value);
-    rd::text(FONT_SMALL, vx, y + (h - rd::lineHeight(FONT_SMALL)) / 2, r.value, fg2);
-    if (r.valueSwatch >= 0) swatch(vx - 11, y + h / 2.f, 5, r.valueSwatch, sel ? a : SURF);
+  if (r.toggle >= 0) {
+    switchModern(right, y + h / 2, r.toggle, sel);
+    right -= 50;
+  }
+  const char *sub = r.sub;
+  int32_t subSwatch = -1;
+  if (r.value && r.sub) { // two-line row: the current value replaces the subtitle
+    sub = r.value;
+    subSwatch = r.valueSwatch;
+  } else if (r.value) {
+    char buf[40];
+    const char *v = fit(FONT_SMALL, r.value, 120, buf, sizeof buf);
+    int vx = right - rd::textWidth(FONT_SMALL, v);
+    rd::text(FONT_SMALL, vx, y + (h - rd::lineHeight(FONT_SMALL)) / 2, v, fg2);
+    if (r.valueSwatch >= 0) swatch(vx - 12, y + h / 2.f, 5, r.valueSwatch, sel ? a : p.surf);
+    right = vx - (r.valueSwatch >= 0 ? 24 : 8);
   }
 
-  if (r.sub) {
-    rd::text(FONT_LABEL, tx, y + 10, r.label, fg);
-    rd::text(FONT_SMALL, tx, y + 33, r.sub, fg2);
+  char lb[48];
+  const char *label = fit(FONT_LABEL, r.label, right - tx, lb, sizeof lb);
+  if (sub) {
+    char sb[64];
+    rd::text(FONT_LABEL, tx, y + 9, label, fg);
+    int sx = tx;
+    if (subSwatch >= 0) {
+      swatch(tx + 5, y + 41, 5, subSwatch, sel ? a : p.surf);
+      sx += 16;
+    }
+    rd::text(FONT_SMALL, sx, y + 33, fit(FONT_SMALL, sub, right - sx, sb, sizeof sb),
+             (sub == r.value && !sel) ? INK() : fg2);
   } else {
-    rd::text(FONT_LABEL, tx, y + (h - rd::lineHeight(FONT_LABEL)) / 2, r.label, fg);
+    rd::text(FONT_LABEL, tx, y + (h - rd::lineHeight(FONT_LABEL)) / 2, label, fg);
   }
 }
 
+// V2 row: label only, value right, thin chevron; selected = filled + outlined.
 void rowClassic(int y, const Row &r, bool sel) {
-  const int x = 10, w = W - 20, h = C_ROW_H;
-  rd::fillRoundRect(x, y, w, h, 6, sel ? CL_SEL : CL_TILE);
-  rd::strokeRoundRect(x, y, w, h, 6, 1, sel ? A() : CL_BORDER);
-  const uint16_t fg = sel ? A() : CL_TEXT;
-  if (r.icon) rd::mask(r.icon[I20], 22, y + 10, fg);
-  else if (r.swatch >= 0) swatch(32, y + 20, 7, r.swatch, sel ? CL_SEL : CL_TILE);
-  rd::fillRect(54, y + 10, 1, 20, hex(0x464646));
-  rd::text(FONT_LABEL, 66, y + (h - rd::lineHeight(FONT_LABEL)) / 2, r.label, fg);
-
-  int right = x + w - 12;
-  if (r.trail == TR_CHECK) {
-    rd::mask(ICON_CHECK[I20], right - 20, y + 10, A());
+  const Pal &p = P();
+  const int x = C_X, w = C_W, h = C_ROW_H;
+  if (sel) {
+    rd::fillRoundRect(x, y, w, h, 5, p.surfSel);
+    rd::strokeRoundRect(x, y, w, h, 5, 1, INK());
+  } else {
+    rd::fillRect(x + 5, y + h - 1, w - 10, 1, p.line);
+  }
+  const int ty = y + (h - 14) / 2;
+  int tx = x + 9;
+  if (r.swatch >= 0) {
+    rd::fillRect(tx, ty, 14, 14, hex(r.swatch));
+    tx += 24;
+  }
+  int right = x + w - 8;
+  if (r.trail == TR_CHEVRON) {
+    rd::mask(ICON_CHEVRON_THIN[I24], right - 18, y + (h - 24) / 2, sel ? p.text : p.text3);
+    right -= 22;
+  } else if (r.trail == TR_CHECK) {
+    rd::mask(ICON_CHECK[I20], right - 20, y + (h - 20) / 2, INK());
     right -= 28;
   }
-  if (r.value) {
-    int vx = right - rd::textWidth(FONT_SMALL, r.value);
-    rd::text(FONT_SMALL, vx, y + (h - rd::lineHeight(FONT_SMALL)) / 2, r.value, CL_SOFT);
-    if (r.valueSwatch >= 0) swatch(vx - 10, y + h / 2.f, 4, r.valueSwatch, sel ? CL_SEL : CL_TILE);
+  if (r.toggle >= 0) {
+    const char *v = r.toggle ? "ON" : "OFF";
+    right = rd::textWidth(FONT_PX2, v);
+    rd::textRight(FONT_PX2, x + w - 10, ty, v, r.toggle ? INK() : p.text2);
+    right = x + w - 10 - right - 12;
+  } else if (r.value) {
+    char buf[40];
+    // The value keeps its full width; the label gets shortened instead
+    // (but always keeps at least ~10 characters).
+    const int labelW = min(rd::textWidth(FONT_PX2, r.label), 120);
+    const int room = right - (tx + labelW + 16) - (r.valueSwatch >= 0 ? 18 : 0);
+    const char *v = fit(FONT_PX2, r.value, room > 48 ? room : 48, buf, sizeof buf);
+    int vx = right - rd::textWidth(FONT_PX2, v);
+    rd::text(FONT_PX2, vx, ty, v, p.text2);
+    if (r.valueSwatch >= 0) rd::fillRect(vx - 18, ty + 2, 10, 10, hex(r.valueSwatch));
+    right = vx - (r.valueSwatch >= 0 ? 26 : 12);
   }
+  char lb[48];
+  rd::text(FONT_PX2, tx, ty, fit(FONT_PX2, r.label, right - tx, lb, sizeof lb), sel ? p.text : p.label);
 }
 
 void drawRow(int y, const Row &r, bool sel) {
@@ -239,166 +390,376 @@ void drawRow(int y, const Row &r, bool sel) {
 }
 
 void scrollbar(int top, int count) {
+  const Pal &p = P();
   int vis = visibleRows();
-  if (count <= vis || classic()) return;
-  int y0 = rowY(0), h = rowY(vis - 1) + M_ROW_H - y0;
-  rd::fillRoundRect(W - 6, y0, 3, h, 1, SURF2);
+  if (count <= vis) return;
+  int y0 = rowY(0), h = rowY(vis - 1) + (classic() ? C_ROW_H : M_ROW_H) - y0;
   int th = h * vis / count, ty = y0 + (h - th) * top / (count - vis);
+  if (classic()) {
+    rd::fillRect(W - 6, ty, 2, th, p.text);
+    return;
+  }
+  rd::fillRoundRect(W - 6, y0, 3, h, 1, p.surfSel);
   rd::fillRoundRect(W - 6, ty, 3, th, 1, A());
 }
 
-void tileClassic(int i, const MenuItem &it, bool sel) {
-  const int x = 10 + (i % 2) * (C_TILE_W + C_TILE_GAP);
-  const int y = C_TILE_Y + (i / 2) * (C_TILE_H + C_TILE_GAP);
-  if (sel) rd::strokeRoundRect(x - 3, y - 3, C_TILE_W + 6, C_TILE_H + 6, 10, 2, A());
-  rd::fillRoundRect(x, y, C_TILE_W, C_TILE_H, 8, sel ? CL_SEL : CL_TILE);
-  rd::strokeRoundRect(x, y, C_TILE_W, C_TILE_H, 8, 1, sel ? A() : CL_BORDER);
-  if (it.icon) rd::mask(it.icon[I40], x + (C_TILE_W - 40) / 2, y + 12, sel ? A() : CL_TEXT);
-  rd::fillRect(x + 16, y + 62, C_TILE_W - 32, 1, CL_DIV);
-  rd::textCentered(FONT_LABEL, x + C_TILE_W / 2, y + 68, it.label, sel ? A() : CL_TEXT);
+// Classic home: V2's 2-column module cards + full-width Settings card.
+void cardClassic(int i, int count, const MenuItem &it, bool sel) {
+  const Pal &p = P();
+  const bool wide = (count % 2 == 1) && (i == count - 1); // odd count: last card spans
+  int x, y, w, h;
+  if (wide) {
+    x = C_X, w = C_W, h = C_WIDE_H;
+    y = C_CARD_Y[0] + ((count - 1 + 1) / 2) * (C_CARD_H + C_CARD_GAP);
+  } else {
+    x = (i % 2) ? C_CARD_X2 : C_X, w = C_CARD_W, h = C_CARD_H;
+    y = C_CARD_Y[0] + (i / 2) * (C_CARD_H + C_CARD_GAP);
+  }
+  rd::fillRoundRect(x, y, w, h, 9, sel ? p.surfSel : p.surf);
+  rd::strokeRoundRect(x, y, w, h, 9, 1, sel ? INK() : p.border);
+  if (sel) rd::fillRect(x + 4, y + 14, 3, h - 28, INK()); // V2's focus rail
+  const uint16_t ic = sel ? INK() : p.text;
+  const uint16_t lc = sel ? p.text : p.label;
+  if (wide) {
+    const int lw = rd::textWidth(FONT_PX2, it.label);
+    const int gx = x + (w - (40 + 16 + lw)) / 2;
+    if (it.icon) rd::mask(*iconFrame(it.icon, I40, sel), gx, y + (h - 40) / 2, ic);
+    rd::text(FONT_PX2, gx + 56, y + (h - 14) / 2, it.label, lc);
+  } else {
+    if (it.icon) rd::mask(*iconFrame(it.icon, I40, sel), x + (w - 40) / 2, y + 11, ic);
+    rd::fillRect(x + 20, y + 60, w - 40, 1, p.text3);
+    rd::textCentered(FONT_PX2, x + w / 2, y + 69, it.label, lc);
+  }
 }
 
-// ------------------------------------------------------------ screens
+// ------------------------------------------------------------------ screens
 void drawMenu() {
   Level &L = stack[depth];
   const Menu *m = L.menu;
-  header(m->title, m->subtitle);
-  if (classic() && depth == 0 && m->count <= 6) {
-    for (int i = 0; i < m->count; i++) tileClassic(i, m->items[i], i == L.sel);
-  } else {
-    keepVisible(L.sel, L.top, m->count);
-    int end = L.top + visibleRows();
-    if (end > m->count) end = m->count;
-    for (int i = L.top; i < end; i++) drawRow(rowY(i - L.top), rowForItem(m->items[i]), i == L.sel);
-    scrollbar(L.top, m->count);
+  const Pal &p = P();
+  if (classic() && depth == 0) {
+    rd::text(FONT_PX3, C_X, 38, "SKULLBREAKER", p.text);
+    rd::text(FONT_PX2, C_X + 1, 66, "V3 // SELECT MODULE", p.text2);
+    rd::fillRect(C_X, 90, C_W, 1, p.line);
+    for (int i = 0; i < m->count; i++) cardClassic(i, m->count, m->items[i], i == L.sel);
+    footer("MOVE", "OPEN", false);
+    return;
   }
-  footer("move", "select", depth > 0);
+  header(m->title, m->subtitle);
+  keepVisible(L.sel, L.top, m->count);
+  int end = L.top + visibleRows();
+  if (end > m->count) end = m->count;
+  for (int i = L.top; i < end; i++) drawRow(rowY(i - L.top), rowForItem(m->items[i]), i == L.sel);
+  scrollbar(L.top, m->count);
+  const MenuItem &cur = m->items[L.sel];
+  const char *press = cur.kind == ItemKind::Toggle ? "toggle" : "select";
+  if (classic()) press = cur.kind == ItemKind::Toggle ? "SET" : "OPEN"; // V2 footer: <= 5 letters
+  footer(classic() ? "MOVE" : "move", press, depth > 0);
+}
+
+// Big centered icon box used by placeholder / confirm / empty states.
+void heroIcon(const AlphaMask *icon, int by, uint16_t tint) {
+  const Pal &p = P();
+  const int cx = W / 2, box = 116;
+  if (classic()) {
+    rd::fillRoundRect(cx - box / 2, by, box, box, 9, p.surf);
+    rd::strokeRoundRect(cx - box / 2, by, box, box, 9, 1, p.border);
+  } else {
+    rd::fillRoundRect(cx - box / 2, by, box, box, 30, rd::blend(A(), p.bg, 30));
+  }
+  if (icon) rd::mask(icon[I72], cx - 36, by + 22, tint);
 }
 
 void drawPlaceholder() {
+  const Pal &p = P();
   header(openItem->label, openItem->subtitle);
-  const int cx = W / 2, box = 120, by = 132;
-  if (classic()) {
-    rd::fillRoundRect(cx - box / 2, by, box, box, 10, CL_TILE);
-    rd::strokeRoundRect(cx - box / 2, by, box, box, 10, 1, CL_BORDER);
-  } else {
-    rd::fillRoundRect(cx - box / 2, by, box, box, 30, rd::blend(A(), BG, 26));
-  }
-  if (openItem->icon) rd::mask(openItem->icon[I72], cx - 36, by + 24, A());
-  rd::textCentered(FONT_TITLE, cx, by + box + 34, "Not built yet", textMain());
-  rd::textCentered(FONT_SMALL, cx, by + box + 68, "This module is a placeholder.", textSoft());
+  heroIcon(openItem->icon, 132, INK());
+  rd::textCentered(classic() ? FONT_PX2 : FONT_TITLE, W / 2, 284, "Not built yet", p.text);
+  rd::textCentered(fSmall(), W / 2, 318, classic() ? "PLACEHOLDER MODULE" : "This module is a placeholder.",
+                   p.text2);
   footer(nullptr, nullptr, true);
 }
 
-void drawBrightness() {
-  header(openItem->label, "Screen and onboard LED");
-  const int b = getBrightness();
+void drawSlider() {
+  const Pal &p = P();
+  const SliderSpec *s = (const SliderSpec *)openItem->ref;
+  header(openItem->label, s->hint);
+  const int v = s->get();
   char buf[8];
-  snprintf(buf, sizeof buf, "%d%%", (b * 100 + 127) / 255);
-  rd::textCentered(FONT_BIG, W / 2, 150, buf, textMain());
-
+  snprintf(buf, sizeof buf, "%d%%", pct(v));
+  if (classic()) {
+    rd::textCentered(FONT_PX3, W / 2, 170, buf, p.text);
+    // V2-style segmented bar
+    const int segs = 20, sx = C_X + 6, sw = C_W - 12, gap = 3, segW = (sw - gap * (segs - 1)) / segs;
+    const int lit = (v * segs + 254) / 255;
+    for (int i = 0; i < segs; i++)
+      rd::fillRect(sx + i * (segW + gap), 230, segW, 22, i < lit ? INK() : p.surfSel);
+    rd::textCentered(FONT_PX2, W / 2, 290, "TURN TO ADJUST", p.text2);
+    footer("ADJUST", "DONE", true);
+    return;
+  }
+  rd::textCentered(FONT_BIG, W / 2, 150, buf, p.text);
   const int tx = 34, tw = W - 68, ty = 252, th = 10;
-  rd::fillRoundRect(tx, ty, tw, th, 5, classic() ? CL_SEL : SURF2);
-  const int fw = th + (tw - th) * b / 255;
+  rd::fillRoundRect(tx, ty, tw, th, 5, p.surfSel);
+  const int fw = th + (tw - th) * v / 255;
   rd::fillRoundRect(tx, ty, fw, th, 5, A());
   const float kx = tx + fw - th / 2.f, ky = ty + th / 2.f;
-  rd::fillCircle(kx, ky, 13, BG);
+  rd::fillCircle(kx, ky, 13, p.bg);
   rd::fillCircle(kx, ky, 10, A());
-  rd::textCentered(FONT_SMALL, W / 2, 292, "Turn the knob to adjust", textSoft());
-  footer("adjust", nullptr, true);
+  rd::textCentered(FONT_SMALL, W / 2, 292, "Turn the knob to adjust", p.text2);
+  footer("adjust", "done", true);
 }
 
-bool pickingTheme() { return openItem->kind == ItemKind::ThemePicker; }
-int pickerCount() { return pickingTheme() ? THEME_COUNT : LAYOUT_COUNT; }
-int pickerCurrent() { return pickingTheme() ? settings.theme : settings.layout; }
+const OptionSpec *opt() { return (const OptionSpec *)openItem->ref; }
 
-Row pickerRow(int i) {
-  static char hexBuf[THEME_COUNT][8];
-  Row r;
-  if (pickingTheme()) {
-    snprintf(hexBuf[i], 8, "#%06lX", (unsigned long)THEMES[i].rgb);
-    r.swatch = i;
-    r.label = THEMES[i].name;
-    r.sub = hexBuf[i];
-  } else {
-    r.icon = ICON_LAYOUT;
-    r.label = LAYOUT_NAMES[i];
-    r.sub = (i == LAYOUT_MODERN) ? "Cards with icons" : "Tile grid, V2 style";
-  }
-  r.trail = (i == pickerCurrent()) ? TR_CHECK : TR_NONE;
-  return r;
-}
-
-void drawPicker() {
-  header(openItem->label, "Press to apply. Saved automatically.");
-  const int n = pickerCount();
+void drawOption() {
+  const OptionSpec *o = opt();
+  header(openItem->label, classic() ? "PRESS TO APPLY" : "Press to apply. Saved automatically.");
+  const int n = o->count, cur = o->get();
   keepVisible(pickSel, pickTop, n);
   int end = pickTop + visibleRows();
   if (end > n) end = n;
-  for (int i = pickTop; i < end; i++) drawRow(rowY(i - pickTop), pickerRow(i), i == pickSel);
+  for (int i = pickTop; i < end; i++) {
+    Row r;
+    r.label = o->name(i);
+    if (o->swatch) r.swatch = o->swatch(i);
+    else if (!classic()) r.icon = openItem->icon;
+    r.trail = (i == cur) ? TR_CHECK : TR_NONE;
+    drawRow(rowY(i - pickTop), r, i == pickSel);
+  }
   scrollbar(pickTop, n);
-  footer("move", "apply", true);
+  footer(classic() ? "MOVE" : "move", classic() ? "APPLY" : "apply", true);
+}
+
+void drawConfirm() {
+  const Pal &p = P();
+  const ActionSpec *a = (const ActionSpec *)openItem->ref;
+  header(openItem->label, openItem->subtitle);
+  heroIcon(openItem->icon, 132, INK());
+  rd::textCentered(classic() ? FONT_PX2 : FONT_LABEL, W / 2, 284, a->confirm, p.text);
+  rd::textCentered(fSmall(), W / 2, 318, classic() ? "PRESS TO CONFIRM" : "Press to confirm, BOOT to cancel",
+                   p.text2);
+  footer(nullptr, classic() ? "OK" : "confirm", true);
+}
+
+// Label/value table, V2 drawInfoRow style in Classic, a card in Modern.
+void infoTable(int y0, const char *const *k, char (*v)[28], int n, int accentRow) {
+  const Pal &p = P();
+  if (classic()) {
+    const int pitch = 34;
+    for (int i = 0; i < n; i++) {
+      int y = y0 + i * pitch;
+      rd::text(FONT_PX2, C_X + 3, y + 9, k[i], p.label);
+      char b[28];
+      const int room = C_W - 6 - rd::textWidth(FONT_PX2, k[i]) - 16;
+      rd::textRight(FONT_PX2, W - C_X - 3, y + 9, fit(FONT_PX2, v[i], room, b, sizeof b),
+                    i == accentRow ? INK() : p.text2);
+      rd::fillRect(C_X + 1, y + pitch - 4, C_W - 2, 1, p.line);
+    }
+    return;
+  }
+  const int px = 12, pw = W - 24, rowH = 34, ph = n * rowH + 8;
+  rd::fillRoundRect(px, y0, pw, ph, 14, p.surf);
+  if (settings.mode == MODE_LIGHT) rd::strokeRoundRect(px, y0, pw, ph, 14, 1, p.border);
+  for (int i = 0; i < n; i++) {
+    int y = y0 + 4 + i * rowH;
+    rd::text(FONT_SMALL, px + 16, y + 8, k[i], p.text2);
+    rd::textRight(FONT_MONO, px + pw - 16, y + 9, v[i], i == accentRow ? INK() : p.text);
+    if (i < n - 1) rd::fillRect(px + 16, y + rowH, pw - 32, 1, p.line);
+  }
 }
 
 void drawAbout() {
   header(openItem->label, "Project Skull Breaker v3");
-  char v[8][28];
-  const char *k[8] = {"Firmware", "Built", "Board", "PSRAM", "Display", "SD card", "Theme", "Layout"};
+  static const char *const k[9] = {"Firmware", "Built", "Board", "PSRAM", "Display",
+                                   "SD card", "Theme", "Layout", "Mode"};
+  char v[9][28];
   snprintf(v[0], 28, "v3.0-dev");
   snprintf(v[1], 28, "%s", __DATE__);
   snprintf(v[2], 28, "ESP32-S3 N16R8");
   snprintf(v[3], 28, "%u MB", (unsigned)(ESP.getPsramSize() >> 20));
   snprintf(v[4], 28, "ST7796 320x480");
-  snprintf(v[5], 28, "%s", sdDesc);
+  snprintf(v[5], 28, "%s", storageInfo().desc);
   snprintf(v[6], 28, "%s", THEMES[settings.theme].name);
   snprintf(v[7], 28, "%s", LAYOUT_NAMES[settings.layout]);
+  snprintf(v[8], 28, "%s", MODE_NAMES[settings.mode]);
+  infoTable(classic() ? 92 : 104, k, v, 9, 0);
+  footer(nullptr, nullptr, true);
+}
 
-  const int px = classic() ? 10 : 12, pw = W - 2 * px, py = classic() ? 102 : 106;
-  const int rowH = 36, ph = 8 * rowH + 8;
-  if (classic()) {
-    rd::fillRoundRect(px, py, pw, ph, 6, CL_TILE);
-    rd::strokeRoundRect(px, py, pw, ph, 6, 1, CL_BORDER);
-  } else {
-    rd::fillRoundRect(px, py, pw, ph, 14, SURF);
+void drawStorage() {
+  const Pal &p = P();
+  const StorageInfo &s = storageInfo();
+  header(openItem->label, s.mounted ? "microSD card" : "No card mounted");
+  if (!s.mounted) {
+    heroIcon(ICON_SD, 132, p.text3);
+    rd::textCentered(classic() ? FONT_PX2 : FONT_TITLE, W / 2, 284, s.desc, p.text);
+    rd::textCentered(fSmall(), W / 2, 318,
+                     classic() ? "INSERT CARD, THEN REMOUNT" : "Insert a FAT32 card, then Remount",
+                     p.text2);
+    footer(nullptr, nullptr, true);
+    return;
   }
-  for (int i = 0; i < 8; i++) {
-    int y = py + 4 + i * rowH;
-    rd::text(FONT_SMALL, px + 16, y + 10, k[i], textSoft());
-    rd::textRight(FONT_MONO, px + pw - 16, y + 11, v[i], i == 0 ? A() : textMain());
-    if (i < 7) rd::fillRect(px + 16, y + rowH, pw - 32, 1, classic() ? CL_BORDER : BORDER);
+  static const char *const k[5] = {"Status", "Type", "Capacity", "Used", "Free"};
+  char v[5][28];
+  snprintf(v[0], 28, "Mounted");
+  snprintf(v[1], 28, "%s, FAT", s.type);
+  formatBytes(s.total, v[2], 28);
+  formatBytes(s.used, v[3], 28);
+  formatBytes(s.total - s.used, v[4], 28);
+  const int y0 = classic() ? 92 : 104;
+  infoTable(y0, k, v, 5, 0);
+
+  // Usage bar
+  const int by = classic() ? y0 + 5 * 34 + 24 : y0 + 5 * 34 + 8 + 28;
+  const int bx = classic() ? C_X + 3 : 24, bw = classic() ? C_W - 6 : W - 48;
+  const int used = s.total ? (int)(bw * (double)s.used / (double)s.total) : 0;
+  char pctBuf[24];
+  snprintf(pctBuf, sizeof pctBuf, "%d%% used", s.total ? (int)(100.0 * s.used / s.total + 0.5) : 0);
+  if (classic()) {
+    rd::fillRect(bx, by, bw, 14, p.surfSel);
+    rd::fillRect(bx, by, used > 2 ? used : 2, 14, INK());
+    rd::text(FONT_PX2, bx, by + 26, pctBuf, p.text2);
+  } else {
+    rd::fillRoundRect(bx, by, bw, 10, 5, p.surfSel);
+    rd::fillRoundRect(bx, by, used > 10 ? used : 10, 10, 5, A());
+    rd::text(FONT_SMALL, bx, by + 20, pctBuf, p.text2);
   }
   footer(nullptr, nullptr, true);
 }
 
+void loadFiles() {
+  fileCount = storageList(filePath, files, MAX_FILES);
+  fileSel = fileTop = 0;
+}
+
+void drawFiles() {
+  const Pal &p = P();
+  char sub[40];
+  header(openItem->label, fit(fSmall(), filePath, W - 40, sub, sizeof sub));
+  if (fileCount <= 0) {
+    heroIcon(fileCount < 0 ? ICON_SD : ICON_FOLDER, 132, p.text3);
+    const char *msg = fileCount < 0 ? (storageInfo().mounted ? "Can't open folder" : "No card mounted")
+                                    : "Empty folder";
+    rd::textCentered(classic() ? FONT_PX2 : FONT_TITLE, W / 2, 284, msg, p.text);
+    footer(nullptr, nullptr, true);
+    return;
+  }
+  keepVisible(fileSel, fileTop, fileCount);
+  int end = fileTop + visibleRows();
+  if (end > fileCount) end = fileCount;
+  for (int i = fileTop; i < end; i++) {
+    Row r;
+    r.label = files[i].name;
+    if (classic()) {
+      static char dirName[52];
+      if (files[i].dir) {
+        snprintf(dirName, sizeof dirName, "%s/", files[i].name);
+        r.label = dirName;
+      }
+    } else {
+      r.icon = files[i].dir ? ICON_FOLDER : ICON_FILE;
+    }
+    if (files[i].dir) {
+      r.trail = TR_CHEVRON;
+    } else {
+      char *b = valueBuf();
+      formatBytes(files[i].size, b, 24);
+      r.value = b;
+    }
+    drawRow(rowY(i - fileTop), r, i == fileSel);
+  }
+  scrollbar(fileTop, fileCount);
+  footer(classic() ? "MOVE" : "move", files[fileSel].dir ? (classic() ? "OPEN" : "open") : nullptr, true);
+}
+
+void drawToast() {
+  if (!toastMsg[0] || (int32_t)(millis() - toastUntil) >= 0) return;
+  const Pal &p = P();
+  const AAFont &f = classic() ? FONT_PX2 : FONT_SMALL;
+  const int w = rd::textWidth(f, toastMsg) + 32, h = 34, x = (W - w) / 2, y = 396;
+  if (classic()) {
+    rd::fillRect(x, y, w, h, p.surfSel);
+    rd::strokeRoundRect(x, y, w, h, 2, 1, INK());
+  } else {
+    rd::fillRoundRect(x, y, w, h, h / 2, p.text);
+  }
+  rd::textCentered(f, W / 2, y + (h - rd::lineHeight(f)) / 2 + (classic() ? 3 : 0), toastMsg,
+                   classic() ? p.text : p.bg);
+}
+
 void render() {
-  rd::clear(BG);
-  statusBar(screen == Screen::Menu ? stack[depth].menu->title : openItem->label);
+  rd::clear(P().bg);
+  statusBar();
   switch (screen) {
     case Screen::Menu: drawMenu(); break;
     case Screen::Placeholder: drawPlaceholder(); break;
-    case Screen::Brightness: drawBrightness(); break;
-    case Screen::Picker: drawPicker(); break;
+    case Screen::Slider: drawSlider(); break;
+    case Screen::Option: drawOption(); break;
+    case Screen::Confirm: drawConfirm(); break;
     case Screen::About: drawAbout(); break;
+    case Screen::Storage: drawStorage(); break;
+    case Screen::Files: drawFiles(); break;
   }
+  drawToast();
   rd::flush();
+}
+
+// Which hover animation (if any) belongs to the current selection.
+void updateHover() {
+  const IconAnim *want = nullptr;
+  if (screen == Screen::Menu && depth == 0) {
+    const MenuItem &it = stack[0].menu->items[stack[0].sel];
+    for (int i = 0; i < ICON_ANIM_COUNT; i++)
+      if (ICON_ANIMS[i].icon == it.icon) want = &ICON_ANIMS[i];
+  }
+  if (want != hoverAnim) {
+    hoverAnim = want;
+    animStart = millis();
+  }
+}
+
+void runAction(const MenuItem &it) {
+  const ActionSpec *a = (const ActionSpec *)it.ref;
+  const char *msg = a->run();
+  if (msg) uiToast(msg);
 }
 
 void openItemAt(const MenuItem &it) {
   switch (it.kind) {
     case ItemKind::Submenu:
-      if (it.submenu && depth + 1 < MAX_DEPTH) {
+      if (it.ref && depth + 1 < MAX_DEPTH) {
         depth++;
-        stack[depth] = {it.submenu, 0, 0};
+        stack[depth] = {(const Menu *)it.ref, 0, 0};
       }
       return;
+    case ItemKind::Toggle: {
+      const ToggleSpec *t = (const ToggleSpec *)it.ref;
+      t->set(!t->get());
+      settingsSave();
+      return;
+    }
+    case ItemKind::Action:
+      if (((const ActionSpec *)it.ref)->confirm) {
+        screen = Screen::Confirm;
+        break;
+      }
+      runAction(it);
+      return;
     case ItemKind::Placeholder: screen = Screen::Placeholder; break;
-    case ItemKind::Brightness: screen = Screen::Brightness; break;
+    case ItemKind::Slider: screen = Screen::Slider; break;
     case ItemKind::About: screen = Screen::About; break;
-    case ItemKind::ThemePicker:
-    case ItemKind::LayoutPicker:
-      screen = Screen::Picker;
+    case ItemKind::StorageInfo: screen = Screen::Storage; break;
+    case ItemKind::Files:
+      screen = Screen::Files;
       openItem = &it;
-      pickSel = pickerCurrent();
+      snprintf(filePath, sizeof filePath, "/");
+      loadFiles();
+      return;
+    case ItemKind::Option:
+      screen = Screen::Option;
+      openItem = &it;
+      pickSel = ((const OptionSpec *)it.ref)->get();
       pickTop = 0;
       return;
   }
@@ -411,12 +772,13 @@ void uiBegin() {
   depth = 0;
   stack[0] = {&MAIN_MENU, 0, 0};
   screen = Screen::Menu;
+  updateHover();
   dirty = true;
 }
 
-void uiSetSdInfo(bool mounted, const char *desc) {
-  sdOk = mounted;
-  snprintf(sdDesc, sizeof sdDesc, "%s", desc);
+void uiToast(const char *msg) {
+  snprintf(toastMsg, sizeof toastMsg, "%s", msg);
+  toastUntil = millis() + 2200;
   dirty = true;
 }
 
@@ -428,15 +790,21 @@ void uiMove(int steps) {
       L.sel = constrain(L.sel + steps, 0, L.menu->count - 1);
       break;
     }
-    case Screen::Picker:
-      pickSel = constrain(pickSel + steps, 0, pickerCount() - 1);
+    case Screen::Option:
+      pickSel = constrain(pickSel + steps, 0, opt()->count - 1);
       break;
-    case Screen::Brightness:
-      setBrightness(getBrightness() + steps * BRIGHT_STEP);
+    case Screen::Slider: {
+      const SliderSpec *s = (const SliderSpec *)openItem->ref;
+      s->set(constrain(s->get() + steps * s->step, s->min, 255));
+      break;
+    }
+    case Screen::Files:
+      if (fileCount > 0) fileSel = constrain(fileSel + steps, 0, fileCount - 1);
       break;
     default:
       return;
   }
+  updateHover();
   dirty = true;
 }
 
@@ -447,41 +815,77 @@ void uiSelect() {
       openItemAt(L.menu->items[L.sel]);
       break;
     }
-    case Screen::Picker:
-      if (pickingTheme()) {
-        settings.theme = pickSel;
-        ledRefresh();
-      } else {
-        settings.layout = pickSel;
-      }
+    case Screen::Option:
+      opt()->set(pickSel);
       settingsSave();
       break;
-    case Screen::Brightness:
+    case Screen::Slider:
       settingsSave();
       screen = Screen::Menu;
+      break;
+    case Screen::Confirm:
+      screen = Screen::Menu;
+      runAction(*openItem);
+      break;
+    case Screen::Files:
+      if (fileCount > 0 && files[fileSel].dir) {
+        size_t len = strlen(filePath);
+        snprintf(filePath + len, sizeof filePath - len, "%s%s", len > 1 ? "/" : "", files[fileSel].name);
+        loadFiles();
+      }
       break;
     default:
       return;
   }
+  updateHover();
   dirty = true;
 }
 
 void uiBack() {
-  if (screen != Screen::Menu) {
-    if (screen == Screen::Brightness) settingsSave();
+  if (screen == Screen::Files && strcmp(filePath, "/") != 0) {
+    char *slash = strrchr(filePath, '/');
+    if (slash == filePath) filePath[1] = 0;
+    else *slash = 0;
+    loadFiles();
+  } else if (screen != Screen::Menu) {
+    if (screen == Screen::Slider) settingsSave();
     screen = Screen::Menu;
   } else if (depth > 0) {
     depth--;
   } else {
     return;
   }
+  updateHover();
   dirty = true;
 }
 
 void uiTick() {
+  const uint32_t now = millis();
+  if (hoverAnim && (int32_t)(now - nextAnimAt) >= 0) {
+    dirty = true;
+    nextAnimAt = now + hoverAnim->frameMs - (now - animStart) % hoverAnim->frameMs;
+  }
+  if (toastMsg[0] && (int32_t)(now - toastUntil) >= 0) {
+    toastMsg[0] = 0;
+    dirty = true;
+  }
   if (!dirty) return;
   dirty = false;
+  static int timed = 0;
+  const uint32_t t0 = micros();
   render();
+  if (timed < 4) { // first few frames: full redraw cost, for tuning
+    timed++;
+    Serial.printf("ui: render + flush %lu us\n", (unsigned long)(micros() - t0));
+  }
 }
 
 void uiInvalidate() { dirty = true; }
+
+void uiStorageChanged() {
+  if (screen == Screen::Files) {
+    snprintf(filePath, sizeof filePath, "/");
+    loadFiles();
+  }
+  uiToast("SD card removed");
+}

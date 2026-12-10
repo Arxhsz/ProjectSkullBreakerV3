@@ -6,6 +6,7 @@
 #include "gen/assets.h"
 #include "render.h"
 #include "settings.h"
+#include <string.h>
 
 namespace {
 using rd::hex;
@@ -17,22 +18,25 @@ constexpr uint16_t TRACK = hex(0x1F2228);
 constexpr uint16_t BAD = hex(0xFF4D5E);
 
 // Skull position: fixed for splash AND boot screen (it never moves).
-// LOGO_Y centres the whole composition: outer bar top ~26 px from the top
-// edge, progress bar ~26 px from the bottom.
+// LOGO_Y centres the whole composition: outer bar top ~23 px from the top
+// edge, progress bar ~23 px from the bottom.
 constexpr int LOGO_X = (rd::W - 180) / 2;
 constexpr int LOGO_Y = 71;
-constexpr int TITLE_Y = LOGO_Y + 218;
-constexpr int LINES_Y = LOGO_Y + 280;
-constexpr int LINE_PITCH = 18;
-constexpr int PROGRESS_Y = LOGO_Y + 380;
-constexpr int BLOCK_CHARS = 30; // width of the init-line block, in mono chars
+constexpr int TITLE_Y = LOGO_Y + 208;    // 8 px under the skull
+constexpr int WORDMARK_Y = LOGO_Y + 234; // V3 sits right under the title
+constexpr int LINES_Y = LOGO_Y + 286;    // 12 px under the V3
+constexpr int LINE_PITCH = 17;
+constexpr int LOG_ROWS = 5;     // visible log lines (older ones scroll away)
+constexpr int PROGRESS_Y = LOGO_Y + 379;
+constexpr int BLOCK_CHARS = 32; // width of the log block, in mono chars
+constexpr uint16_t WARN = hex(0xFFB020);
 
 // ---- Timeline (ms) ----
-constexpr float T_APPEAR = 200;                 // fade in (once)
-constexpr float T_CRACK0 = 200, T_CRACK1 = 420; // crack grows top -> bottom (once)
+constexpr float T_APPEAR = 260;                 // fade in (once)
+constexpr float T_CRACK0 = 280, T_CRACK1 = 580; // crack grows top -> bottom (once)
 // Within each bar cycle: bar k lights at k*BAR_STEP over BAR_ON ms; all go
 // dark together from BAR_OFF0 to BAR_OFF1.
-constexpr float BAR_STEP = 110, BAR_ON = 90, BAR_OFF0 = 560, BAR_OFF1 = 720;
+constexpr float BAR_STEP = 145, BAR_ON = 115, BAR_OFF0 = 740, BAR_OFF1 = 950;
 static_assert(BAR_OFF1 <= SPLASH_CYCLE_MS, "bars must be dark before the next cycle");
 static_assert(2 * BAR_STEP + BAR_ON <= SPLASH_FINAL_MS, "final light-up must finish");
 
@@ -44,14 +48,17 @@ constexpr float BAR_THICK = 6.5f;
 constexpr float BAR_R0 = 14.f;   // inner bar: head radius + this
 constexpr float BAR_PITCH = 20.f; // radius step -> 13.5 px clear gap
 
-constexpr int BOOT_STEPS = 5;
+constexpr int MAX_LINES = 24;
 struct BootLine {
-  char label[12];
-  char value[26];
-  bool ok;
+  char label[14];
+  char value[24];
+  BootState state;
 };
-BootLine lines[BOOT_STEPS];
-int lineCount = 0;
+BootLine lines[MAX_LINES];
+int lineCount = 0, stepsTotal = 1, stepsDone = 0, failures = 0, notConnected = 0;
+uint32_t stepStart = 0;
+bool finished = false;
+char summary[40] = "";
 
 float clamp01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 float easeOut(float t) { t = 1.f - t; return 1.f - t * t * t; }
@@ -99,25 +106,56 @@ void barLevels(float u, bool stayOn, float level[BARS]) {
 }
 
 int monoAdvance() { return FONT_MONO.glyphs['M' - 32].advance; }
+int blockX() { return (rd::W - BLOCK_CHARS * monoAdvance()) / 2; }
 
 void drawBootText() {
   rd::textCentered(FONT_BRAND, rd::W / 2, TITLE_Y, "PROJECT SKULL BREAKER", TEXT, 2);
-  rd::textCentered(FONT_BRAND, rd::W / 2, TITLE_Y + 26, "V3", accent565(), 2);
+  rd::mask(WORDMARK_V3, (rd::W - WORDMARK_V3.w) / 2, WORDMARK_Y, accent565());
 }
 
-void drawBootLine(int i) {
-  const int cw = monoAdvance();
-  const int x = (rd::W - BLOCK_CHARS * cw) / 2, y = LINES_Y + i * LINE_PITCH;
-  const BootLine &L = lines[i];
-  rd::text(FONT_MONO, x, y, L.ok ? "[ OK ]" : "[FAIL]", L.ok ? accent565() : BAD);
-  rd::text(FONT_MONO, x + 7 * cw, y, L.label, TEXT);
-  rd::text(FONT_MONO, x + 16 * cw, y, L.value, TEXT2);
+// "[    ]" with a sliding bar while running.
+void tagText(const BootLine &L, uint32_t now, char *out, uint16_t &col) {
+  switch (L.state) {
+    case BootState::Ok: strcpy(out, "[ OK ]"); col = accent565(); return;
+    case BootState::Fail: strcpy(out, "[FAIL]"); col = BAD; return;
+    case BootState::NotConnected: strcpy(out, "[ NC ]"); col = WARN; return;
+    case BootState::Running: break;
+  }
+  strcpy(out, "[    ]");
+  int k = (now / 90) % 6;
+  out[1 + (k < 4 ? k : 6 - k)] = '=';
+  col = TEXT2;
+}
+
+void drawLog(uint32_t now) {
+  const int cw = monoAdvance(), x = blockX();
+  rd::fillRect(0, LINES_Y, rd::W, LOG_ROWS * LINE_PITCH, BG); // full width: nothing lingers
+  const int total = lineCount + (finished ? 1 : 0);
+  const int first = total > LOG_ROWS ? total - LOG_ROWS : 0;
+  for (int i = first; i < total; i++) {
+    const int y = LINES_Y + (i - first) * LINE_PITCH;
+    if (i == lineCount) { // summary line
+      rd::text(FONT_MONO, x, y, summary, failures ? BAD : accent565());
+      continue;
+    }
+    const BootLine &L = lines[i];
+    char tag[8];
+    uint16_t tc;
+    tagText(L, now, tag, tc);
+    rd::text(FONT_MONO, x, y, tag, tc);
+    rd::text(FONT_MONO, x + 7 * cw, y, L.label, TEXT);
+    char val[BLOCK_CHARS - 19 + 1];
+    snprintf(val, sizeof val, "%s", L.value); // clip to the log column
+    rd::text(FONT_MONO, x + 19 * cw, y, val,
+             L.state == BootState::Fail ? BAD : (L.state == BootState::Running ? TEXT2 : TEXT2));
+  }
 }
 
 void drawProgress() {
-  const int w = BLOCK_CHARS * monoAdvance(), x = (rd::W - w) / 2, y = PROGRESS_Y;
+  const int w = BLOCK_CHARS * monoAdvance(), x = blockX(), y = PROGRESS_Y;
   rd::fillRoundRect(x, y, w, 3, 1, TRACK);
-  if (lineCount) rd::fillRoundRect(x, y, w * lineCount / BOOT_STEPS, 3, 1, accent565());
+  int done = stepsDone > stepsTotal ? stepsTotal : stepsDone;
+  if (done) rd::fillRoundRect(x, y, w * done / stepsTotal, 3, 1, accent565());
 }
 
 } // namespace
@@ -153,28 +191,64 @@ void splashPlay() {
                 frames * 1000.f / dt);
 }
 
-void bootScreenBegin() {
-  lineCount = 0;
+void bootScreenBegin(int totalSteps, bool fromSplash) {
+  lineCount = stepsDone = failures = notConnected = 0;
+  stepsTotal = totalSteps > 0 ? totalSteps : 1;
+  finished = false;
+  if (!fromSplash) splashRender(SPLASH_TOTAL_MS); // splash skipped: show the held skull
   drawBootText();
   drawProgress();
   rd::flush();
 }
 
-void bootLine(const char *label, const char *value, bool ok) {
-  if (lineCount >= BOOT_STEPS) return;
-  BootLine &L = lines[lineCount];
+void bootStep(const char *label, const char *working) {
+  if (lineCount >= MAX_LINES) lineCount = MAX_LINES - 1;
+  BootLine &L = lines[lineCount++];
   snprintf(L.label, sizeof L.label, "%s", label);
+  snprintf(L.value, sizeof L.value, "%s", working);
+  L.state = BootState::Running;
+  stepStart = millis();
+  drawLog(stepStart);
+  rd::flush();
+  Serial.printf("boot: %s ...\n", label);
+}
+
+void bootStepDone(BootState s, const char *value, uint32_t minMs) {
+  if (!lineCount) return;
+  BootLine &L = lines[lineCount - 1];
+  while (millis() - stepStart < minMs) { // keep the spinner moving
+    drawLog(millis());
+    rd::flush();
+    delay(15);
+  }
   snprintf(L.value, sizeof L.value, "%s", value);
-  L.ok = ok;
-  drawBootLine(lineCount);
-  lineCount++;
+  L.state = s;
+  if (s == BootState::Fail) failures++;
+  if (s == BootState::NotConnected) notConnected++;
+  stepsDone++;
+  drawLog(millis());
   drawProgress();
   rd::flush();
+  static const char *names[] = {"..", "OK", "FAIL", "NC"};
+  Serial.printf("boot: [%s] %s %s\n", names[(int)s], L.label, value);
+}
+
+int bootFinish() {
+  finished = true;
+  stepsDone = stepsTotal;
+  if (failures) snprintf(summary, sizeof summary, "%d FAILED - press to continue", failures);
+  else if (notConnected) snprintf(summary, sizeof summary, "READY  (%d not connected)", notConnected);
+  else snprintf(summary, sizeof summary, "READY  all systems go");
+  drawLog(millis());
+  drawProgress();
+  rd::flush();
+  Serial.printf("boot: %s\n", summary);
+  return failures;
 }
 
 void bootRenderAll() {
   splashRender(SPLASH_TOTAL_MS);
   drawBootText();
-  for (int i = 0; i < lineCount; i++) drawBootLine(i);
+  drawLog(millis());
   drawProgress();
 }

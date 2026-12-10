@@ -10,40 +10,112 @@ const Theme THEMES[THEME_COUNT] = {
     {"Cosmic Purple", 0xB66CFF},
     {"Arctic Blue", 0x00D9FF},
     {"Crimson Red", 0xFF304F},
+    {"Ghost White", 0xEEEEEE},
 };
 
 const char *const LAYOUT_NAMES[LAYOUT_COUNT] = {"Modern List", "Classic V2"};
+const char *const MODE_NAMES[MODE_COUNT] = {"Dark", "Light"};
+const char *const TIMEOUT_NAMES[TIMEOUT_COUNT] = {"Never", "30 sec", "1 min", "2 min", "5 min"};
+const uint16_t TIMEOUT_SECONDS[TIMEOUT_COUNT] = {0, 30, 60, 120, 300};
+const char *const LED_EFFECT_NAMES[LED_EFFECT_COUNT] = {"Solid", "Breathe", "Flash on input"};
 
-Settings settings = {0, LAYOUT_MODERN, 200};
+const Settings SETTINGS_DEFAULTS = {
+    /*theme*/ 0, /*layout*/ LAYOUT_MODERN, /*mode*/ MODE_DARK, /*brightness*/ 200,
+    /*timeout*/ 0, /*splash*/ 1, /*invert*/ 0, /*rotate*/ 0,
+    /*ledOn*/ 1, /*ledColor*/ 0, /*ledBright*/ 120, /*ledEffect*/ LED_SOLID,
+};
+
+Settings settings = SETTINGS_DEFAULTS;
 static Settings stored = settings;
 
 static const char *NS = "sb3";
 
-void settingsLoad() {
+// NVS key per field. Keep keys stable: they are what's on existing devices.
+struct Field {
+  const char *key;
+  uint8_t Settings::*ptr;
+  uint8_t max; // valid values are 0..max-1 (0 = no check)
+};
+static const Field FIELDS[] = {
+    {"theme", &Settings::theme, THEME_COUNT},
+    {"layout", &Settings::layout, LAYOUT_COUNT},
+    {"mode", &Settings::mode, MODE_COUNT},
+    {"bright", &Settings::brightness, 0},
+    {"timeout", &Settings::timeout, TIMEOUT_COUNT},
+    {"splash", &Settings::splash, 2},
+    {"invert", &Settings::invert, 2},
+    {"rotate", &Settings::rotate, 2},
+    {"ledOn", &Settings::ledOn, 2},
+    {"ledColor", &Settings::ledColor, LED_COLOR_COUNT},
+    {"ledBright", &Settings::ledBright, 0},
+    {"ledFx", &Settings::ledEffect, LED_EFFECT_COUNT},
+};
+
+bool settingsLoad() {
   Preferences p;
+  bool found = false;
   if (p.begin(NS, true)) { // read-only; fails harmlessly on first boot
-    settings.theme = p.getUChar("theme", settings.theme);
-    settings.layout = p.getUChar("layout", settings.layout);
-    settings.brightness = p.getUChar("bright", settings.brightness);
+    found = true;
+    for (const Field &f : FIELDS) {
+      uint8_t v = p.getUChar(f.key, settings.*f.ptr);
+      if (f.max == 0 || v < f.max) settings.*f.ptr = v;
+    }
     p.end();
   }
-  if (settings.theme >= THEME_COUNT) settings.theme = 0;
-  if (settings.layout >= LAYOUT_COUNT) settings.layout = LAYOUT_MODERN;
   if (settings.brightness < 8) settings.brightness = 8;
   stored = settings;
+  return found;
 }
 
 void settingsSave() {
-  if (settings.theme == stored.theme && settings.layout == stored.layout &&
-      settings.brightness == stored.brightness)
-    return;
+  bool changed = false;
+  for (const Field &f : FIELDS) changed |= settings.*f.ptr != stored.*f.ptr;
+  if (!changed) return;
   Preferences p;
   if (!p.begin(NS, false)) return;
-  if (settings.theme != stored.theme) p.putUChar("theme", settings.theme);
-  if (settings.layout != stored.layout) p.putUChar("layout", settings.layout);
-  if (settings.brightness != stored.brightness) p.putUChar("bright", settings.brightness);
+  for (const Field &f : FIELDS)
+    if (settings.*f.ptr != stored.*f.ptr) p.putUChar(f.key, settings.*f.ptr);
   p.end();
   stored = settings;
 }
 
-uint16_t accent565() { return rd::hex(THEMES[settings.theme].rgb); }
+void settingsRestoreDefaults() {
+  settings = SETTINGS_DEFAULTS;
+  settingsSave();
+}
+
+// ---- Colors ----
+static float luma(uint32_t c) {
+  return (0.2126f * ((c >> 16) & 0xFF) + 0.7152f * ((c >> 8) & 0xFF) + 0.0722f * (c & 0xFF)) / 255.f;
+}
+
+static uint32_t scaleRgb(uint32_t c, float k) {
+  auto ch = [&](int s) { return (uint32_t)(((c >> s) & 0xFF) * k + 0.5f) << s; };
+  return ch(16) | ch(8) | ch(0);
+}
+
+uint16_t accent565() {
+  // Ghost White in light mode becomes near-black, like V2's light theme.
+  if (settings.theme == THEME_WHITE && settings.mode == MODE_LIGHT) return rd::hex(0x18181B);
+  return rd::hex(THEMES[settings.theme].rgb);
+}
+
+uint16_t accentInk() {
+  if (settings.mode != MODE_LIGHT) return accent565();
+  if (settings.theme == THEME_WHITE) return rd::hex(0x18181B);
+  // Bright accents (yellow, green, cyan) are unreadable on white: darken
+  // them until their luminance is about 0.38.
+  uint32_t c = THEMES[settings.theme].rgb;
+  float l = luma(c);
+  return rd::hex(l > 0.38f ? scaleRgb(c, 0.38f / l) : c);
+}
+
+uint16_t onAccent() {
+  if (settings.theme == THEME_WHITE && settings.mode == MODE_LIGHT) return rd::hex(0xFFFFFF);
+  return luma(THEMES[settings.theme].rgb) > 0.5f ? rd::hex(0x0A0B0D) : rd::hex(0xFFFFFF);
+}
+
+uint32_t ledColorRgb() {
+  int i = settings.ledColor == 0 ? settings.theme : settings.ledColor - 1;
+  return THEMES[i].rgb;
+}

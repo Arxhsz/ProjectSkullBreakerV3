@@ -49,7 +49,7 @@ FONTS = [
     ("FONT_BRAND", F_RUSSO,        19, UPPER),
     ("FONT_BIG",   F_RUSSO,        52, " 0123456789%"),
 ]
-WORDMARK_H = 34  # "V3" traced from assets/v3_wordmark_reference.webp
+WORDMARK_H = 40  # "V3" traced from assets/v3_wordmark_reference.webp
 
 # V2's native 5x7 display font (from Project-SKULLBREAKER-v2, src/ui/MainMenu.cpp),
 # used by the Classic V2 layout. Rows use the low 5 bits. Lowercase = uppercase.
@@ -322,10 +322,17 @@ def icon_chevron(pen):
     pen.line([(38, 20), (66, 50), (38, 80)], w=10)
 
 
+def icon_chevron_thin(pen):
+    pen.line([(38, 22), (62, 50), (38, 78)], w=6)
+
+
 def icon_sd(pen):
-    pen.poly([(26, 10), (64, 10), (78, 24), (78, 90), (26, 90)])
-    for x in (36, 49, 62):
-        pen.poly([(x - 4, 16), (x + 4, 16), (x + 4, 32), (x - 4, 32)], fill=0)
+    # microSD outline: clipped top-left corner, four contacts, like V2's status icon.
+    pts = [(38, 10), (76, 10), (80, 14), (80, 86), (76, 90), (24, 90), (20, 86),
+           (20, 40), (26, 34), (26, 22)]
+    pen.line(pts + [pts[0]], w=8)
+    for x in (42, 52, 62, 71):
+        pen.line([(x, 20), (x, 30)], w=5.5)
 
 
 def icon_display(pen):
@@ -424,7 +431,8 @@ ICONS = [
     ("tools", icon_tools), ("settings", icon_settings),
     ("appearance", icon_appearance), ("layout", icon_layout), ("theme", icon_theme),
     ("brightness", icon_brightness), ("about", icon_about),
-    ("check", icon_check), ("chevron", icon_chevron), ("sd", icon_sd),
+    ("check", icon_check), ("chevron", icon_chevron), ("chevron_thin", icon_chevron_thin),
+    ("sd", icon_sd),
     ("display", icon_display), ("led", icon_led), ("battery", icon_battery),
     ("system", icon_system), ("folder", icon_folder), ("file", icon_file),
     ("restore", icon_restore), ("clock", icon_clock), ("mode", icon_mode),

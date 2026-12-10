@@ -1,34 +1,41 @@
 // Project Skull Breaker v3 — firmware entry point.
 //
-// Boot: settings -> display -> splash (2 loops + final) -> boot screen with
-// REAL init results (PSRAM, display, SD, input, settings) -> menu UI.
+// Boot: settings -> display -> splash -> boot screen that runs and shows
+// REAL init steps (PSRAM test, SD mount, radios, sensors...) -> menu UI.
+// A step that fails says FAIL; hardware that simply isn't wired yet says NC.
 //
 // Hardware notes:
-// - Display, SD and (later) the 3 NRF24L01 radios share ONE SPI bus, each
-//   with its own CS. Arduino_HWSPI with is_shared_interface=true.
-// - SD wiring by the breakout's own labels (Adafruit 4682):
-//   3V->3.3V, GND->GND, CLK->GPIO12, SI(CMD)->GPIO11, SO(D0)->GPIO13,
-//   CS(D3)->GPIO9. Leave D1, DAT2, DET unconnected.
+// - Display, SD and the 3 NRF24L01 radios share ONE SPI bus, each with its
+//   own CS. Arduino_HWSPI with is_shared_interface=true.
+// - SD wiring: see src/storage.cpp.
 // - Controls: knob turn = move, knob press = select, BOOT (GPIO0) = back.
 //
 // Serial debug commands (115200 baud; see tools/devscreen.py):
 //   n / p / e / b  -> next / prev / select / back
 //   s              -> dump the panel contents (screenshot)
-//   a              -> capture the splash loop frame by frame + boot screen
-//   r              -> replay the intro
+//   a              -> capture the splash frame by frame + boot screen
+//   r              -> replay the intro (splash + boot checks)
 //   B              -> switch serial to 921600 baud until reset (faster dumps)
 
 #include <Arduino.h>
 #include <SPI.h>
-#include <SD.h>
+#include <Wire.h>
+#include <WiFi.h>
+#include <esp_wifi.h>
 #include <Arduino_GFX_Library.h>
 #include <ESP32Encoder.h>
 #include <Adafruit_NeoPixel.h>
+#include "esp32-hal-bt.h"
 #include "pins.h"
 #include "render.h"
 #include "settings.h"
 #include "splash.h"
+#include "storage.h"
 #include "ui.h"
+
+// Keep the Bluetooth controller's memory: without this the Arduino core
+// releases it at startup and btStart() can never succeed.
+bool btInUse() { return true; }
 
 // ---- Display (ST7796, 320x480), shared SPI bus ----
 // Arduino_HWSPI::begin() calls SPI.begin(sck, miso, mosi) on the shared SPI
@@ -39,7 +46,14 @@ Arduino_DataBus *bus = new Arduino_HWSPI(
     &SPI, true /* is_shared_interface */);
 Arduino_GFX *gfx = new Arduino_ST7796(
     // ips=false: with ips=true the user's panel showed inverted colors (2026-12-10).
+    // Settings > Display > Invert colors / Rotate 180 adjust this at runtime.
     bus, PIN_TFT_RST, /*rotation*/ 0, /*ips*/ false, /*width*/ 320, /*height*/ 480);
+
+void displayApply() {
+  gfx->invertDisplay(settings.invert);
+  gfx->setRotation(settings.rotate ? 2 : 0); // 2 keeps 320x480
+  rd::flushAll();
+}
 
 // ---- Input ----
 ESP32Encoder encoder;
@@ -53,13 +67,31 @@ constexpr int BL_PWM_FREQ_HZ = 5000;
 constexpr int BL_PWM_RESOLUTION_BITS = 8;
 constexpr int BRIGHTNESS_MIN = 8; // never fully black, or the UI can't be seen
 Adafruit_NeoPixel onboardPixel(1, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
+bool screenAsleep = false;
+uint32_t lastInputMs = 0;
+uint32_t ledFlashUntil = 0;
 
-// NeoPixel shows the active theme color, at the backlight's brightness.
-void ledRefresh() {
-  uint32_t c = THEMES[settings.theme].rgb;
-  onboardPixel.setBrightness(settings.brightness);
+void ledShow(float level) { // level 0..1 on top of the LED brightness setting
+  uint32_t c = ledColorRgb();
+  int b = settings.ledOn ? (int)(settings.ledBright * level + 0.5f) : 0;
+  onboardPixel.setBrightness(b);
   onboardPixel.setPixelColor(0, onboardPixel.Color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF));
   onboardPixel.show();
+}
+
+void ledRefresh() { ledShow(settings.ledEffect == LED_FLASH ? 0.f : 1.f); }
+
+void ledTick() {
+  static uint32_t last = 0;
+  const uint32_t now = millis();
+  if (!settings.ledOn || now - last < 25) return;
+  last = now;
+  if (settings.ledEffect == LED_BREATHE) {
+    float ph = (now % 3200) / 3200.f;
+    ledShow(0.08f + 0.92f * (0.5f - 0.5f * cosf(ph * 2.f * (float)M_PI)));
+  } else if (settings.ledEffect == LED_FLASH) {
+    ledShow((int32_t)(ledFlashUntil - now) > 0 ? 1.f : 0.f);
+  }
 }
 
 int getBrightness() { return settings.brightness; }
@@ -68,49 +100,6 @@ void setBrightness(int value) {
   if (value > 255) value = 255;
   settings.brightness = value; // saved when leaving the Brightness screen
   ledcWrite(PIN_TFT_BL, value);
-  ledRefresh();
-}
-
-// ---- SD ----
-bool sdMounted = false;
-char sdDesc[32] = "not mounted";
-
-// Raw CMD0 probe: 0x01 = card answers (so it's a format issue), 0xFF = no
-// answer (wiring). Only used when SD.begin() fails.
-uint8_t probeSdRaw() {
-  pinMode(PIN_SD_CS, OUTPUT);
-  digitalWrite(PIN_SD_CS, HIGH);
-  SPI.beginTransaction(SPISettings(400000, MSBFIRST, SPI_MODE0));
-  for (int i = 0; i < 10; i++) SPI.transfer(0xFF); // 80 clocks, CS high
-  digitalWrite(PIN_SD_CS, LOW);
-  const uint8_t cmd0[] = {0x40, 0, 0, 0, 0, 0x95};
-  for (uint8_t b : cmd0) SPI.transfer(b);
-  uint8_t r1 = 0xFF;
-  for (int i = 0; i < 10 && r1 == 0xFF; i++) r1 = SPI.transfer(0xFF);
-  digitalWrite(PIN_SD_CS, HIGH);
-  SPI.transfer(0xFF);
-  SPI.endTransaction();
-  return r1;
-}
-
-void setupSD() {
-  sdMounted = SD.begin(PIN_SD_CS, SPI, 4000000) || SD.begin(PIN_SD_CS, SPI, 1000000);
-  if (!sdMounted) {
-    uint8_t r1 = probeSdRaw();
-    snprintf(sdDesc, sizeof sdDesc, r1 == 0x01 ? "card not FAT32" : "no card / wiring");
-    Serial.printf("SD: mount failed, raw probe 0x%02X\n", r1);
-    return;
-  }
-  const char *type = "SD";
-  switch (SD.cardType()) {
-    case CARD_MMC: type = "MMC"; break;
-    case CARD_SD: type = "SDSC"; break;
-    case CARD_SDHC: type = "SDHC"; break;
-    default: break;
-  }
-  float gb = SD.cardSize() / (1024.f * 1024.f * 1024.f);
-  snprintf(sdDesc, sizeof sdDesc, "%s %.1f GB", type, gb);
-  Serial.printf("SD: mounted, %s\n", sdDesc);
 }
 
 // ---- Buttons ----
@@ -136,34 +125,135 @@ struct Button {
 Button selectBtn(PIN_ENC_SW); // knob press = select
 Button backBtn(PIN_BOOT_BTN); // onboard BOOT = back
 
-void setupInput() {
-  ESP32Encoder::useInternalWeakPullResistors = puType::up;
-  encoder.attachHalfQuad(PIN_ENC_A, PIN_ENC_B);
-  encoder.setFilter(500); // must come after attach
-  encoder.setCount(0);
-  pinMode(PIN_ENC_SW, INPUT_PULLUP);
-  pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
+// ---- Boot checks ----
+bool settingsFound = false;
+
+bool psramTest(char *out, int n) {
+  const size_t len = 256 * 1024;
+  uint32_t *buf = (uint32_t *)ps_malloc(len);
+  if (!buf) {
+    snprintf(out, n, "alloc failed");
+    return false;
+  }
+  const size_t words = len / 4;
+  for (size_t i = 0; i < words; i++) buf[i] = (uint32_t)i * 2654435761u;
+  bool ok = true;
+  for (size_t i = 0; i < words && ok; i++) ok = buf[i] == (uint32_t)i * 2654435761u;
+  free(buf);
+  snprintf(out, n, ok ? "%u MB, tested" : "%u MB, BAD", (unsigned)(ESP.getPsramSize() >> 20));
+  return ok;
 }
 
-// ---- Intro ----
-void runIntro(bool withInit) {
-  splashPlay();
-  bootScreenBegin();
+// NRF24L01+: write a distinctive value to SETUP_AW and read it back, then
+// restore the default. A floating/shared MISO can read 0x00 or 0xFF, which
+// a single register read would mistake for a radio.
+bool nrfProbe(uint8_t csn, uint8_t ce) {
+  pinMode(ce, OUTPUT);
+  digitalWrite(ce, LOW);
+  pinMode(csn, OUTPUT);
+  digitalWrite(csn, HIGH);
+  digitalWrite(PIN_SD_CS, HIGH);
+  digitalWrite(PIN_TFT_CS, HIGH);
+  delay(2);
+  auto xfer = [&](uint8_t cmd, uint8_t val) {
+    SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
+    digitalWrite(csn, LOW);
+    SPI.transfer(cmd);
+    uint8_t r = SPI.transfer(val);
+    digitalWrite(csn, HIGH);
+    SPI.endTransaction();
+    return r;
+  };
+  const uint8_t SETUP_AW = 0x03, W_REG = 0x20, R_REG = 0x00;
+  xfer(W_REG | SETUP_AW, 0x01);
+  bool a = xfer(R_REG | SETUP_AW, 0xFF) == 0x01;
+  xfer(W_REG | SETUP_AW, 0x03);
+  bool b = xfer(R_REG | SETUP_AW, 0xFF) == 0x03;
+  return a && b;
+}
+
+bool i2cProbe(uint8_t addr) {
+  Wire.beginTransmission(addr);
+  return Wire.endTransmission() == 0;
+}
+
+void runBootChecks(bool firstBoot) {
   char buf[32];
-  snprintf(buf, sizeof buf, "%u MB", (unsigned)(ESP.getPsramSize() >> 20));
-  bootLine("PSRAM", buf, true);
-  delay(110);
-  bootLine("Display", "ST7796 320x480", true);
-  delay(110);
-  if (withInit) setupSD();
-  bootLine("SD card", sdDesc, sdMounted);
-  delay(110);
-  if (withInit) setupInput();
-  bootLine("Input", "knob + BOOT", true);
-  delay(110);
-  snprintf(buf, sizeof buf, "%s", THEMES[settings.theme].name);
-  bootLine("Theme", buf, true);
-  delay(700);
+  bootScreenBegin(13, settings.splash);
+
+  bootStep("Settings", "reading NVS");
+  bootStepDone(BootState::Ok, settingsFound ? "loaded" : "defaults (new)");
+
+  bootStep("PSRAM", "testing 256 KB");
+  bool ok = psramTest(buf, sizeof buf);
+  bootStepDone(ok ? BootState::Ok : BootState::Fail, buf);
+
+  bootStep("Display", "ST7796");
+  bootStepDone(BootState::Ok, "ST7796 320x480");
+
+  bootStep("Framebuffer", "allocating");
+  bootStepDone(BootState::Ok, "2 x 300 KB PSRAM");
+
+  bootStep("SD card", "mounting");
+  ok = storageMount();
+  bootStepDone(ok ? BootState::Ok : BootState::Fail, storageInfo().desc);
+
+  bootStep("Controls", "checking");
+  if (firstBoot) {
+    ESP32Encoder::useInternalWeakPullResistors = puType::up;
+    encoder.attachHalfQuad(PIN_ENC_A, PIN_ENC_B);
+    encoder.setFilter(500); // must come after attach
+    encoder.setCount(0);
+    pinMode(PIN_ENC_SW, INPUT_PULLUP);
+    pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
+    delay(5);
+  }
+  if (digitalRead(PIN_BOOT_BTN) == LOW) bootStepDone(BootState::Fail, "BOOT held/stuck");
+  else if (digitalRead(PIN_ENC_SW) == LOW) bootStepDone(BootState::Fail, "knob switch stuck");
+  else bootStepDone(BootState::Ok, "knob + BOOT");
+
+  bootStep("Status LED", "NeoPixel");
+  bootStepDone(BootState::Ok, settings.ledOn ? "GPIO48 on" : "GPIO48 off");
+
+  bootStep("WiFi radio", "starting");
+  ok = WiFi.mode(WIFI_STA);
+  if (ok) {
+    uint8_t mac[6] = {0};
+    esp_wifi_get_mac(WIFI_IF_STA, mac); // read from the running driver
+    snprintf(buf, sizeof buf, "MAC ..%02X:%02X:%02X", mac[3], mac[4], mac[5]);
+  }
+  WiFi.mode(WIFI_OFF); // ready, but off until a WiFi feature needs it
+  bootStepDone(ok ? BootState::Ok : BootState::Fail, ok ? buf : "init failed");
+
+  bootStep("Bluetooth", "starting");
+  ok = btStarted() || btStart();
+  if (ok) btStop();
+  bootStepDone(ok ? BootState::Ok : BootState::Fail, ok ? "controller ok" : "init failed");
+
+  const uint8_t csn[3] = {PIN_NRF1_CSN, PIN_NRF2_CSN, PIN_NRF3_CSN};
+  const uint8_t ce[3] = {PIN_NRF1_CE, PIN_NRF2_CE, PIN_NRF3_CE};
+  for (int i = 0; i < 3; i++) {
+    char label[12];
+    snprintf(label, sizeof label, "NRF24 #%d", i + 1);
+    bootStep(label, "probing");
+    bool found = nrfProbe(csn[i], ce[i]);
+    bootStepDone(found ? BootState::Ok : BootState::NotConnected, found ? "detected" : "not connected");
+  }
+
+  bootStep("Fuel gauge", "I2C 0x36");
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+  Wire.setTimeOut(20);
+  ok = i2cProbe(0x36);
+  bootStepDone(ok ? BootState::Ok : BootState::NotConnected, ok ? "MAX17048" : "not connected");
+
+  // A failure never stops the boot: it stays on screen a little longer so
+  // it can be read, then the menu starts.
+  delay(bootFinish() ? 2500 : 900);
+}
+
+void runIntro(bool firstBoot) {
+  if (settings.splash) splashPlay();
+  runBootChecks(firstBoot);
 }
 
 // ---- Serial debug ----
@@ -217,10 +307,11 @@ void setup() {
   delay(200);
   Serial.println("\nProject Skull Breaker v3");
 
-  settingsLoad();
+  settingsFound = settingsLoad();
   ledcAttach(PIN_TFT_BL, BL_PWM_FREQ_HZ, BL_PWM_RESOLUTION_BITS);
   ledcWrite(PIN_TFT_BL, 0); // dark until the first frame is ready
   onboardPixel.begin();
+  ledRefresh();
 
   if (!gfx->begin()) {
     Serial.println("Display init FAILED. Check SCL/SDA/CS/DC/RST wiring.");
@@ -229,15 +320,25 @@ void setup() {
   if (!psramFound() || !rd::begin(gfx)) fatal("PSRAM framebuffer alloc failed");
 
   rd::clear(rd::hex(0x0A0B0D));
-  rd::flushAll();
+  displayApply(); // invert / rotation, then pushes the first frame
   setBrightness(settings.brightness);
 
   runIntro(true);
 
-  uiSetSdInfo(sdMounted, sdDesc);
   uiBegin();
   uiTick();
+  lastInputMs = millis();
   Serial.println("Menu UI running.");
+}
+
+// Any input: wakes the screen (and is swallowed), or counts as activity.
+bool inputWake() {
+  lastInputMs = millis();
+  if (settings.ledEffect == LED_FLASH) ledFlashUntil = millis() + 90;
+  if (!screenAsleep) return false;
+  screenAsleep = false;
+  ledcWrite(PIN_TFT_BL, settings.brightness);
+  return true;
 }
 
 void loop() {
@@ -247,16 +348,24 @@ void loop() {
   if (steps) {
     lastEncoderCount += (int64_t)steps * ENC_COUNTS_PER_STEP;
     Serial.printf("knob: count %lld -> %d step(s)\n", count, steps);
-    uiMove(steps * ENC_DIRECTION);
+    if (!inputWake()) uiMove(steps * ENC_DIRECTION);
   }
   if (selectBtn.pressed()) {
     Serial.println("knob press: select");
-    uiSelect();
+    if (!inputWake()) uiSelect();
   }
   if (backBtn.pressed()) {
     Serial.println("BOOT: back");
-    uiBack();
+    if (!inputWake()) uiBack();
   }
   handleSerial();
-  uiTick();
+  if (storageCheckRemoved()) uiStorageChanged();
+
+  const uint16_t timeoutS = TIMEOUT_SECONDS[settings.timeout];
+  if (timeoutS && !screenAsleep && millis() - lastInputMs > timeoutS * 1000UL) {
+    screenAsleep = true;
+    ledcWrite(PIN_TFT_BL, 0);
+  }
+  ledTick();
+  if (!screenAsleep) uiTick();
 }
