@@ -14,3 +14,7 @@ any single AI's context window.
 - `git init`'d the folder so history itself becomes a durable record.
 - No firmware/application code written yet — this session was scaffolding
   only.
+- Pushed to GitHub as a **private** repo:
+  https://github.com/Arxhsz/ProjectSkullBreakerV3 — this is now the live
+  copy other AI tools (ChatGPT, etc.) can connect to via a GitHub
+  connector for real read access to current state.
