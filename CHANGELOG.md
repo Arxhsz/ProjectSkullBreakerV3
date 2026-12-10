@@ -50,3 +50,27 @@ any single AI's context window.
   ESP32-S3 (QFN56, rev v0.2), 8MB embedded PSRAM — matches the
   ordered N16R8. Boot message prints correctly.
 - Build stats: RAM 6.6% (21,600/327,680 B), Flash 8.1% (269,829/3,342,336 B).
+
+## 2026-12-10 — Claude (Sonnet 5)
+- Added real display init (Arduino_GFX, ST7796 driver, 320x480) with a
+  color-cycle + text test. First build used the raw `Arduino_ESP32SPI`
+  bus class — switched to `Arduino_HWSPI` instead (wraps the standard
+  Arduino `SPIClass` with `is_shared_interface=true`) because the raw
+  class owns the SPI peripheral directly and doesn't coordinate with
+  other devices on the same physical bus (SD card, radios). Important
+  detail: `Arduino_HWSPI::begin()` calls `SPI.begin(sck, miso, mosi)` on
+  the *shared* global SPI object, so the display's bus constructor must
+  be given the bus's real MISO pin even though the display itself has
+  no MISO wire — otherwise the shared bus's MISO would be left
+  unconfigured and the SD card couldn't read data back. See the comment
+  in `src/main.cpp`.
+- Added SD card init (`SD.begin(PIN_SD_CS, SPI)`, same shared bus) and
+  rotary encoder reading (`ESP32Encoder`, half-quad A/B + push-button on
+  `PIN_ENC_SW`).
+- Fixed a build error: Arduino_GFX's color constants are `RGB565_BLACK`,
+  `RGB565_RED`, etc. — not plain `BLACK`/`RED` like Adafruit_GFX.
+- Built and flashed to the real board (COM11). Result: display init
+  returns OK (software-level only — not yet visually confirmed by the
+  user), SD init FAILS as expected (no SD card/breakout physically wired
+  yet — only the screen is connected right now), encoder attached in
+  software (also not yet physically wired to test).

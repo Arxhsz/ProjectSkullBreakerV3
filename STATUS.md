@@ -39,7 +39,20 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
   Serial monitor confirmed the boot message prints. Build: RAM 6.6%,
   Flash 8.1% used.
 - `include/pins.h` now holds the real, confirmed pin map (see Decision
-  log below). Pins only, no driver code wired up yet.
+  log below).
+- `src/main.cpp` now initializes the display (Arduino_GFX, ST7796,
+  shared-bus `Arduino_HWSPI` class), attempts SD card init on the same
+  shared SPI bus, and attaches the rotary encoder (ESP32Encoder, A/B
+  quadrature + button). Built and flashed to the real board
+  successfully. On the last flash: display init reported OK, SD init
+  FAILED (expected — only the screen is physically wired right now, no
+  SD card/breakout connected yet), encoder attached in software but not
+  yet physically wired to test real turns/presses.
+- ⚠️ Screen visual confirmation still outstanding — asked the user
+  twice whether colors/text actually appeared on the physical panel;
+  no answer yet as of this entry. Software-level `gfx->begin()` returning
+  true does NOT prove the panel is actually displaying anything (no
+  MISO/readback wired from the panel) — only looking at it confirms that.
 
 ## Confirmed hardware (from user's AliExpress order history)
 - ESP32-S3-N16R8 dev board
