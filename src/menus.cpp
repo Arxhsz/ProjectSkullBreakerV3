@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include "settings.h"
 #include "storage.h"
+#include "apps.h"
 #include "saver.h"
 #include "ui.h"
 
@@ -201,6 +202,17 @@ static const MenuItem SYSTEM_ITEMS[] = {
 };
 static const Menu SYSTEM_MENU = {"System", "Device and firmware", SYSTEM_ITEMS, COUNT(SYSTEM_ITEMS)};
 
+// =================================================================== WiFi
+// Passive tools only (see AGENTS.md scope). Placeholders = next to build.
+static const MenuItem WIFI_ITEMS[] = {
+    {"Scan networks", "Nearby access points", ItemKind::App, &WIFI_SCAN_APP, ICON_WIFI},
+    {"Channels", "Channel use, best channel", ItemKind::App, &WIFI_CHANNELS_APP, ICON_RADIO},
+    {"Probe requests", "Devices looking for networks", ItemKind::Placeholder, nullptr, ICON_BLUETOOTH},
+    {"Deauth detector", "Spot deauth attacks nearby", ItemKind::Placeholder, nullptr, ICON_ABOUT},
+    {"Stations", "Clients seen on networks", ItemKind::Placeholder, nullptr, ICON_SYSTEM},
+};
+static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS)};
+
 // =============================================================== Settings
 static const MenuItem SETTINGS_ITEMS[] = {
     {"Display", "Brightness, theme, layout", ItemKind::Submenu, &DISPLAY_MENU, ICON_DISPLAY},
@@ -214,7 +226,7 @@ static const Menu SETTINGS_MENU = {"Settings", "Configure the device", SETTINGS_
 
 // ====================================== Main menu (first screen after boot)
 static const MenuItem MAIN_ITEMS[] = {
-    {"WiFi", "Wireless networks", ItemKind::Placeholder, nullptr, ICON_WIFI},
+    {"WiFi", "Wireless networks", ItemKind::Submenu, &WIFI_MENU, ICON_WIFI},
     {"Bluetooth", "BLE devices", ItemKind::Placeholder, nullptr, ICON_BLUETOOTH},
     {"2.4 GHz", "NRF24 radios", ItemKind::Placeholder, nullptr, ICON_RADIO},
     {"Tools", "Utilities", ItemKind::Placeholder, nullptr, ICON_TOOLS},

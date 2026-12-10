@@ -47,7 +47,7 @@ FONTS = [
     ("FONT_SMALL", F_CHAKRA_MED,   14, ASCII),
     ("FONT_MONO",  F_SHARE_MONO,   14, ASCII),
     ("FONT_BRAND", F_RUSSO,        19, UPPER),
-    ("FONT_BIG",   F_RUSSO,        52, " 0123456789%"),
+    ("FONT_BIG",   F_RUSSO,        52, " -0123456789%"),
 ]
 WORDMARK_H = 40  # "V3" traced from assets/v3_wordmark_reference.webp
 

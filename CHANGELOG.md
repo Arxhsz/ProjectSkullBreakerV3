@@ -297,3 +297,15 @@ any single AI's context window.
   Starfield 10 -> 41, Radar 5 -> 42, Matrix ~20 -> 61.
 - Build flag -O2 (was -Os).
 
+## 2026-12-10 (WiFi module, part 1) — Claude (Opus 5.5)
+- Hyperspace saver: removed the white centre flash; speed now eases to a
+  random new target (crawl .. full jump) every 1.5-4 s.
+- New app framework: ItemKind::App / AppSpec + include/ui_kit.h (public
+  drawing kit wrapping ui.cpp's row/header/footer/table code). Rows can
+  show signal bars. rd::line() (anti-aliased) added to the renderer.
+- WiFi: scan engine (src/wifi_scan.cpp), Scan networks (list, details,
+  live signal monitor, save CSV to SD) and Channels analyzer
+  (src/app_wifi.cpp). Passive only. FONT_BIG gained "-".
+- Main menu WiFi now opens a WiFi submenu (3 placeholders for the next
+  passive tools).
+

@@ -380,6 +380,7 @@ void loop() {
   handleSerial();
   if (storageCheckRemoved()) uiStorageChanged();
 
+  if (uiKeepAwake()) lastInputMs = millis(); // e.g. live signal monitor
   const uint32_t idle = millis() - lastInputMs;
   if (!saverActive() && !screenAsleep && settings.saver != SAVER_OFF &&
       idle > SAVER_WAIT_SECONDS[settings.saverWait] * 1000UL)

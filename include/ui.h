@@ -53,6 +53,23 @@ enum class ItemKind : uint8_t {
   About,       // device information
   StorageInfo, // SD card details
   Files,       // SD card file browser
+  App,         // ref = const AppSpec*: a feature screen with its own drawing
+};
+
+// A feature screen (WiFi scanner, ...). It draws with include/ui_kit.h.
+// The UI calls draw() whenever something changed; tick() runs every loop
+// and returns true when the app needs a redraw. move/select get the knob;
+// back() returns true if the app handled BOOT itself (e.g. went up one of
+// its own levels), false to close the app (exit() is then called).
+struct AppSpec {
+  void (*enter)();
+  void (*exit)();
+  void (*draw)();
+  bool (*tick)();
+  void (*move)(int steps);
+  void (*select)();
+  bool (*back)();
+  bool (*keepAwake)(); // optional: true = no screen saver / screen-off now
 };
 
 struct MenuItem {
@@ -83,6 +100,8 @@ void uiInvalidate();    // force a full redraw
 void uiToast(const char *msg, const AlphaMask *icon = nullptr);
 void uiStorageChanged();       // SD card pulled out: refresh + tell the user
 void uiBusy(const char *msg);  // full-screen "working" card, drawn and flushed now
+void uiAppRedraw();            // an app's state changed: redraw on the next tick
+bool uiKeepAwake();            // the open app wants the screen kept on
 
 // Provided by main.cpp
 int getBrightness();

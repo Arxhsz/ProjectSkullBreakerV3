@@ -45,6 +45,8 @@ void fillCircle(float cx, float cy, float r, uint16_t c, uint8_t opacity = 255);
 void arc(float cx, float cy, float r, float thick, float a0, float a1,
          uint16_t c, uint8_t opacity = 255);
 void mask(const AlphaMask &m, int x, int y, uint16_t c, uint8_t opacity = 255);
+// Anti-aliased 1 px line (Xiaolin Wu). thick=2 draws a second line beside it.
+void line(float x0, float y0, float x1, float y1, uint16_t c, uint8_t opacity = 255, int thick = 1);
 
 int textWidth(const AAFont &f, const char *s, int tracking = 0);
 // y = top of the text line (baseline = y + f.ascent). Returns end x.
