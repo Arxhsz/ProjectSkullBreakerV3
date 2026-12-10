@@ -10,6 +10,7 @@
 #include "storage.h"
 #include "ui_kit.h"
 #include "wifi_scan.h"
+#include "wifi_ssid_groups.h"
 
 namespace {
 using rd::hex;
@@ -37,8 +38,20 @@ enum class View : uint8_t { List, Detail, Monitor };
 View view = View::List;
 int sel = 0, top = 0;
 WifiAp detail; // copy: stays valid while a rescan replaces the list
+uint16_t detailChMask = 0; // channels of the selected SSID group
+int detailCount = 0;
 // Scan again / Save to SD are long-press actions, not list rows (knob held =
 // save, BOOT held = rescan), so the list is nothing but networks.
+
+// The scan returns one entry per BSSID. Fold entries that share a name into
+// one row that shows their channels. Keep unnamed entries separate.
+SsidGroup groups[WIFI_MAX_APS];
+int groupN = 0;
+
+void refreshGroups() {
+  groupN = groupWifiSsids(wifiAp, wifiApCount(), groups);
+  sel = constrain(sel, 0, max(0, groupN - 1));
+}
 
 // Signal monitor samples (dBm, 0 = not heard), newest at the end.
 constexpr int SAMPLES = 96;
@@ -49,6 +62,7 @@ int8_t lastRssi = 0;
 void scanEnter() {
   view = View::List;
   sel = top = 0;
+  refreshGroups();
   wifiRadioOn();
   wifiScanStart();
 }
@@ -56,23 +70,27 @@ void scanEnter() {
 void scanExit() { wifiRadioOff(); }
 
 void listRow(int i, kit::Row &r) {
-  static char sub[48], val[16];
-  const WifiAp &a = wifiAp(i);
+  static char sub[64], val[32];
+  const SsidGroup &group = groups[i];
+  const WifiAp &a = wifiAp(group.rep);
+  char channels[24];
+  formatWifiChannels(group.channels, channels);
   r.bars = (int8_t)wifiBars(a.rssi);
   r.label = ssidOr(a);
   r.trail = kit::TR_CHEVRON;
   if (kit::classic()) { // Classic rows have no 2nd line: value on the right
-    snprintf(val, sizeof val, "CH%u %d", a.channel, a.rssi);
+    snprintf(val, sizeof val, strlen(channels) > 17 ? "CH%s" : "CH%s %d", channels, a.rssi);
+    r.compactValue = group.channels & (group.channels - 1);
     r.value = val;
   } else {
-    snprintf(sub, sizeof sub, "%d dBm   Ch %u   %s", a.rssi, a.channel, wifiAuthName(a.auth));
+    snprintf(sub, sizeof sub, "Ch %s   %d dBm   %s", channels, a.rssi, wifiAuthName(a.auth));
     r.sub = sub;
   }
 }
 
 void drawList() {
   char sub[40];
-  if (wifiScanning() && wifiApCount() == 0) {
+  if (wifiScanning() && groupN == 0) {
     kit::header("Scan networks", "2.4 GHz access points");
     kit::message(ICON_WIFI, dotsText("Scanning"), kit::classic() ? "CHANNELS 1-13" : "Listening on channels 1-13",
                  kit::ink());
@@ -81,23 +99,34 @@ void drawList() {
   }
   snprintf(sub, sizeof sub,
            wifiScanning() ? "Scanning..." : (kit::classic() ? "%d NETS - HOLD SAVE/SCAN" : "%d nearby  -  hold: save / rescan"),
-           wifiApCount());
+           groupN);
   kit::header("Scan networks", sub);
-  kit::list(sel, top, wifiApCount(), listRow);
+  kit::list(sel, top, groupN, listRow);
   kit::footer(kit::classic() ? "MOVE" : "move", kit::classic() ? "OPEN" : "details", true);
 }
 
 void drawDetail() {
-  kit::header(ssidOr(detail), "Access point");
-  static const char *const k[6] = {"BSSID", "Channel", "Signal", "Quality", "Security", "Band"};
-  char v[6][28];
+  kit::header(ssidOr(detail), detailCount > 1 ? "Strongest access point" : "Access point");
+  const char *k[7] = {"BSSID", "Channels", "Signal", "Quality", "Security", "Band"};
+  char v[7][28];
+  char channels[24];
+  formatWifiChannels(detailChMask, channels);
   wifiFormatBssid(detail.bssid, v[0]);
-  snprintf(v[1], 28, "%u", detail.channel);
+  snprintf(v[1], 28, "%s", channels);
   snprintf(v[2], 28, "%d dBm", detail.rssi);
   snprintf(v[3], 28, "%d%%", wifiQuality(detail.rssi));
   snprintf(v[4], 28, "%s", wifiAuthName(detail.auth));
   snprintf(v[5], 28, "2.4 GHz");
-  const int y = kit::infoTable(kit::contentTop(), k, v, 6, 2);
+  int rows = 6;
+  if (kit::classic() && strlen(channels) > 14) {
+    char *split = channels + 14;
+    while (*split != ',') --split;
+    *split++ = '\0';
+    snprintf(v[1], 28, "%s", channels);
+    k[rows] = "More channels";
+    snprintf(v[rows++], 28, "%s", split);
+  }
+  const int y = kit::infoTable(kit::contentTop(), k, v, rows, 2);
   kit::Row r;
   r.icon = ICON_RADIO;
   r.label = "Signal monitor";
@@ -176,26 +205,25 @@ void pushSample(int8_t v) {
 }
 
 bool scanTick() {
+  const uint32_t previousScans = wifiScansDone();
   const WifiScanState st = wifiScanPoll();
+  const bool fullScanFinished = wifiScansDone() != previousScans;
+  if (fullScanFinished) refreshGroups();
   if (view == View::Monitor) {
-    if (st == WifiScanState::Done) { // failed quick scans are just retried
+    if (st == WifiScanState::Done && !fullScanFinished) {
       lastRssi = wifiTargetRssi();
       pushSample(lastRssi);
     }
     if (!wifiScanning()) wifiScanTarget(detail.bssid, detail.channel);
     return st == WifiScanState::Done || st == WifiScanState::Failed;
   }
-  if (st == WifiScanState::Done || st == WifiScanState::Failed) {
-    if (sel >= wifiApCount()) sel = wifiApCount() - 1;
-    if (sel < 0) sel = 0;
-    return true;
-  }
-  return st == WifiScanState::Running && wifiApCount() == 0 && animTick();
+  if (st == WifiScanState::Done || st == WifiScanState::Failed) return true;
+  return st == WifiScanState::Running && groupN == 0 && animTick();
 }
 
 void scanMove(int steps) {
-  if (view != View::List || wifiApCount() == 0) return;
-  sel = constrain(sel + steps, 0, wifiApCount() - 1);
+  if (view != View::List || groupN == 0) return;
+  sel = constrain(sel + steps, 0, groupN - 1);
 }
 
 void scanSelect() {
@@ -207,8 +235,11 @@ void scanSelect() {
     return;
   }
   if (view != View::List) return;
-  if (sel < wifiApCount()) {
-    detail = wifiAp(sel);
+  if (sel < groupN) {
+    const SsidGroup &group = groups[sel];
+    detail = wifiAp(group.rep);
+    detailChMask = group.channels;
+    detailCount = group.count;
     view = View::Detail;
   }
 }

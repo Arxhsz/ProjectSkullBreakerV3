@@ -36,6 +36,7 @@ struct Row {
   int32_t valueSwatch = -1;
   int toggle = -1;                 // -1 none, 0 off, 1 on
   Trail trail = TR_NONE;
+  bool compactValue = false;       // Classic: use the smaller font for a longer value
 };
 
 void header(const char *title, const char *sub);

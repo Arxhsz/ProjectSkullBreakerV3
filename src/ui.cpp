@@ -403,10 +403,12 @@ void rowClassic(int y, const Row &r, bool sel) {
     // The value keeps its full width; the label gets shortened instead
     // (but always keeps at least ~10 characters).
     const int labelW = min(rd::textWidth(FONT_PX2, r.label), 120);
-    const int room = right - (tx + labelW + 16) - (r.valueSwatch >= 0 ? 18 : 0);
-    const char *v = fit(FONT_PX2, r.value, room > 48 ? room : 48, buf, sizeof buf);
-    int vx = right - rd::textWidth(FONT_PX2, v);
-    rd::text(FONT_PX2, vx, ty, v, p.text2);
+    const int labelSpace = r.compactValue ? min(labelW + 16, 30) : labelW + 16;
+    const int room = right - (tx + labelSpace) - (r.valueSwatch >= 0 ? 18 : 0);
+    const AAFont &font = r.compactValue ? FONT_MONO : FONT_PX2;
+    const char *v = fit(font, r.value, room > 48 ? room : 48, buf, sizeof buf);
+    int vx = right - rd::textWidth(font, v);
+    rd::text(font, vx, ty + (FONT_PX2.ascent - font.ascent), v, p.text2);
     if (r.valueSwatch >= 0) rd::fillRect(vx - 18, ty + 2, 10, 10, hex(r.valueSwatch));
     right = vx - (r.valueSwatch >= 0 ? 26 : 12);
   }

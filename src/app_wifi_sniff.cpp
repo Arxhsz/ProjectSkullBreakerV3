@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "ui_kit.h"
 #include "wifi_sniff.h"
+#include "wifi_ssid_groups.h"
 
 namespace {
 using rd::hex;
@@ -23,12 +24,15 @@ enum View : uint8_t { V_PROBES, V_HIDDEN, V_BEACONS, V_STATIONS, V_DEAUTH,
 View view = V_PROBES;
 int sel = 0, top = 0;
 uint32_t lastDraw = 0;
+SsidGroup beaconGroups[SNIFF_MAX_APS];
+int beaconGroupCount = 0;
 
 const char *ssidOr(const char *s) { return s && s[0] ? s : "(hidden)"; }
 
 void startView(View v) {
   view = v;
   sel = top = 0;
+  beaconGroupCount = 0;
   sniffStart();
 }
 void stopView() { sniffStop(); }
@@ -90,14 +94,21 @@ void probeRow(int i, kit::Row &r) {
 }
 
 void beaconRow(int i, kit::Row &r) {
-  static char v[20];
-  const SniffAp &a = sniffApAt(i);
+  static char v[32];
+  const SsidGroup &group = beaconGroups[i];
+  const SniffAp &a = sniffApAt(group.rep);
+  char channels[24];
+  formatWifiChannels(group.channels, channels);
   r.label = ssidOr(a.ssid);
   r.bars = a.rssi >= -55 ? 4 : a.rssi >= -67 ? 3 : a.rssi >= -78 ? 2 : a.rssi >= -88 ? 1 : 0;
-  if (kit::classic()) { snprintf(v, sizeof v, "C%u %d", a.channel, a.rssi); r.value = v; }
+  if (kit::classic()) {
+    snprintf(v, sizeof v, strlen(channels) > 17 ? "CH%s" : "CH%s %d", channels, a.rssi);
+    r.compactValue = group.channels & (group.channels - 1);
+    r.value = v;
+  }
   else {
-    static char s[44];
-    snprintf(s, sizeof s, "Ch %u  -  %s  -  %d dBm", a.channel, sniffAuthName(a.auth), a.rssi);
+    static char s[64];
+    snprintf(s, sizeof s, "Ch %s   %d dBm   %s", channels, a.rssi, sniffAuthName(a.auth));
     r.sub = s;
   }
 }
@@ -334,7 +345,11 @@ void draw() {
   switch (view) {
     case V_PROBES: drawList("Probe requests", sniffProbeCount(), probeRow, ICON_WIFI); break;
     case V_HIDDEN: hidView = buildFiltered(keepHidden); drawList("Hidden SSIDs", hidView, hiddenRowF, ICON_THEME); break;
-    case V_BEACONS: drawList("Beacons", sniffApCount(), beaconRow, ICON_RADIO); break;
+    case V_BEACONS:
+      beaconGroupCount = groupWifiSsids(sniffApAt, sniffApCount(), beaconGroups);
+      sel = constrain(sel, 0, max(0, beaconGroupCount - 1));
+      drawList("Beacons", beaconGroupCount, beaconRow, ICON_RADIO);
+      break;
     case V_STATIONS: drawList("Stations", sniffStaCount(), staRow, ICON_SYSTEM); break;
     case V_DEAUTH: drawDeauth(); break;
     case V_PACKETS: drawPackets(); break;
@@ -349,7 +364,7 @@ int listCount() {
   switch (view) {
     case V_PROBES: return sniffProbeCount();
     case V_HIDDEN: return hidView;
-    case V_BEACONS: return sniffApCount();
+    case V_BEACONS: return beaconGroupCount;
     case V_STATIONS: return sniffStaCount();
     case V_EAPOL: return sniffEapolCount();
     case V_PWN: return pwnView;
