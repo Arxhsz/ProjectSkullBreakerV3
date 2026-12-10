@@ -14,6 +14,14 @@
 ## ⚠️ In-progress / unstable
 Nothing in progress. The project is freshly scaffolded and empty of code.
 
+## Decision log
+- **v3 starts fresh — not ported from v1/v2.** User decided 2026-12-09.
+  No code from the old trees (`OneDrive/Documents/ProjectSkullBreaker`,
+  the `Downloads/Project-Skull-Breaker-V2-*` folders, etc.) will be copied
+  in. `docs/PRIOR_VERSIONS.md` stays only as a reference for ideas, not a
+  source to port from. Build everything in this repo from scratch going
+  forward.
+
 ## What just happened
 - Created `ProjectSkullBreakerV3/` as a clean folder (not a branch of the
   old v1/v2 trees found elsewhere on this machine).
@@ -23,24 +31,26 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
 - No source code has been written or ported yet.
 
 ## Current state of the code
-- `src/` exists but is empty. Nothing builds yet because there is nothing
-  to build.
-- No `platformio.ini` / build config yet — needs to be created or copied
-  from an older version once the human decides what to carry over.
+- `src/main.cpp` exists with a minimal, from-scratch sketch (serial boot
+  message only — no radio/display/sensor code yet).
+- `platformio.ini` targets `esp32-s3-devkitc-1` (Arduino framework) as a
+  generic starting board config. Not yet built/flashed/verified on real
+  hardware by an AI session — treat as unverified until someone builds it.
 
 ## Next step (concrete)
-1. Ask the human which parts of the older v1/v2 project(s) should be
-   carried into v3 (see `docs/PRIOR_VERSIONS.md` for what's available).
-2. Once that's decided, bring over the relevant `platformio.ini` /
-   `include/` / `src/` structure and commit it as the v3 baseline.
-3. Make the first real commit and update this file + CHANGELOG.md.
+1. Verify the skeleton actually builds (`pio run`) on a machine with
+   PlatformIO installed — not yet done from this session.
+2. Decide the real pin map / board variant for the actual hardware (the
+   old v1/v2 READMEs have pin maps in `docs/PRIOR_VERSIONS.md` if useful
+   as reference only — not to be copied wholesale, per the fresh-start
+   decision above).
+3. Start adding modules one at a time (e.g. display driver first), each
+   as its own commit, each noted in CHANGELOG.md.
 
 ## Open questions / needs a human decision
-- Is v3 a fresh rewrite, or should it start from one of the existing
-  v1/v2 checkouts (e.g. `Downloads/Project-Skull-Breaker-V2-DRAM-fixed`,
-  `OneDrive/Documents/ProjectSkullBreaker`)? Not yet answered.
 - Where should this folder ultimately live permanently (it currently sits
-  in a temporary session workspace)? Not yet answered.
+  in a temporary session workspace, but the GitHub repo is the durable
+  backup regardless)? Not yet answered.
 - ✅ Pushed to GitHub as a **private** repo:
   https://github.com/Arxhsz/ProjectSkullBreakerV3 — connect ChatGPT (or
   any other AI) to it via its GitHub/repo connector for live read access,

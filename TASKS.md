@@ -4,11 +4,13 @@ Open task list for Project Skull Breaker v3. Any AI or human can add/check
 off items here. Keep it current — this is read alongside STATUS.md.
 
 ## Open
-- [ ] Decide: fresh rewrite vs. port code from v1/v2 (see
-      `docs/PRIOR_VERSIONS.md`)
-- [ ] Pick a permanent home folder for this project (currently in a
-      temporary session workspace — see note in README.md)
-- [ ] Set up `platformio.ini` / project skeleton once the above is decided
+- [ ] Verify the PlatformIO skeleton actually builds (`pio run`)
+- [ ] Decide real board variant / pin map for the actual hardware
+- [ ] Pick a permanent home folder for this project locally (currently in
+      a temporary session workspace — see note in README.md; the GitHub
+      repo is the durable copy regardless)
+- [ ] Start adding real modules (display, radios, etc.), one per commit
+
 ## Done
 - [x] Create `ProjectSkullBreakerV3` folder
 - [x] Set up cross-AI handoff system (AGENTS.md, STATUS.md, TASKS.md,
@@ -16,3 +18,5 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [x] `git init`
 - [x] Push to GitHub as a private repo:
       https://github.com/Arxhsz/ProjectSkullBreakerV3
+- [x] Decide fresh start (no port from v1/v2)
+- [x] Add minimal PlatformIO skeleton (platformio.ini + src/main.cpp)
