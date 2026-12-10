@@ -78,8 +78,11 @@ void uiSelect();
 void uiBack();
 void uiTick();          // redraws if something changed (and runs icon animations)
 void uiInvalidate();    // force a full redraw
-void uiToast(const char *msg); // short message at the bottom for ~2 s
+// Notification banner that slides in at the top for ~3 s. A leading '!'
+// marks an error (red banner). icon = 3-size icon set, or nullptr.
+void uiToast(const char *msg, const AlphaMask *icon = nullptr);
 void uiStorageChanged();       // SD card pulled out: refresh + tell the user
+void uiBusy(const char *msg);  // full-screen "working" card, drawn and flushed now
 
 // Provided by main.cpp
 int getBrightness();

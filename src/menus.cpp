@@ -14,6 +14,7 @@
 #include <Arduino.h>
 #include "settings.h"
 #include "storage.h"
+#include "saver.h"
 #include "ui.h"
 
 #define COUNT(a) (uint8_t)(sizeof(a) / sizeof((a)[0]))
@@ -52,6 +53,27 @@ static const OptionSpec TIMEOUT = {
     [](int i) { settings.timeout = i; },
     nullptr,
 };
+static const OptionSpec SAVER = {
+    SAVER_COUNT,
+    [](int i) { return SAVER_NAMES[i]; },
+    [] { return (int)settings.saver; },
+    [](int i) { settings.saver = i; },
+    nullptr,
+};
+static const OptionSpec SAVER_WAIT = {
+    SAVER_WAIT_COUNT,
+    [](int i) { return SAVER_WAIT_NAMES[i]; },
+    [] { return (int)settings.saverWait; },
+    [](int i) { settings.saverWait = i; },
+    nullptr,
+};
+static const ActionSpec SAVER_PREVIEW = {
+    nullptr,
+    [] {
+      saverStart(true);
+      return (const char *)nullptr;
+    },
+};
 static const ToggleSpec SPLASH = {
     [] { return (int)settings.splash; },
     [](int on) { settings.splash = on; },
@@ -69,7 +91,10 @@ static const MenuItem DISPLAY_ITEMS[] = {
     {"Theme", "Accent color", ItemKind::Option, &THEME, ICON_THEME},
     {"Mode", "Dark or light", ItemKind::Option, &MODE, ICON_MODE},
     {"Layout", "Menu style", ItemKind::Option, &LAYOUT, ICON_LAYOUT},
-    {"Screen timeout", "Turn the screen off when idle", ItemKind::Option, &TIMEOUT, ICON_CLOCK},
+    {"Screen saver", "Animation when idle", ItemKind::Option, &SAVER, ICON_PLAY},
+    {"Saver starts", "Idle time before the saver", ItemKind::Option, &SAVER_WAIT, ICON_CLOCK},
+    {"Preview saver", "Any input to exit", ItemKind::Action, &SAVER_PREVIEW, ICON_PLAY},
+    {"Screen off", "Backlight off when idle", ItemKind::Option, &TIMEOUT, ICON_POWER},
     {"Boot animation", "Skull splash at power on", ItemKind::Toggle, &SPLASH, ICON_PLAY},
     {"Invert colors", "If colors look inverted", ItemKind::Toggle, &INVERT, ICON_APPEARANCE},
     {"Rotate 180", "If the screen is upside down", ItemKind::Toggle, &ROTATE, ICON_ROTATE},
@@ -115,7 +140,28 @@ static const ActionSpec REMOUNT = {
     [] {
       static char msg[40];
       if (storageMount()) snprintf(msg, sizeof msg, "Mounted %s", storageInfo().desc);
-      else snprintf(msg, sizeof msg, "Failed: %s", storageInfo().desc);
+      else snprintf(msg, sizeof msg, "!Mount failed: %s", storageInfo().desc);
+      return (const char *)msg;
+    },
+};
+static const ActionSpec SETUP_FOLDERS = {
+    nullptr,
+    [] {
+      static char msg[40];
+      uiBusy("Creating folders");
+      int made = storageSetupFolders();
+      if (made < 0) return "!No SD card mounted";
+      if (made == 0) return "Folders already set up";
+      snprintf(msg, sizeof msg, "Created %d folders", made);
+      return (const char *)msg;
+    },
+};
+static const ActionSpec FORMAT = {
+    "Erase EVERYTHING on the card?",
+    [] {
+      static char msg[44];
+      uiBusy("Formatting card");
+      storageFormat(msg, sizeof msg);
       return (const char *)msg;
     },
 };
@@ -123,6 +169,8 @@ static const MenuItem STORAGE_ITEMS[] = {
     {"Card info", "Type, size and free space", ItemKind::StorageInfo, nullptr, ICON_SD},
     {"Browse files", "Folders and files on the card", ItemKind::Files, nullptr, ICON_FOLDER},
     {"Remount card", "After swapping cards", ItemKind::Action, &REMOUNT, ICON_RESTORE},
+    {"Set up folders", "wifi, bluetooth, nrf24, logs...", ItemKind::Action, &SETUP_FOLDERS, ICON_FOLDER},
+    {"Format card", "Erase + FAT32 + folders", ItemKind::Action, &FORMAT, ICON_SD},
 };
 static const Menu STORAGE_MENU = {"Storage", "microSD card", STORAGE_ITEMS, COUNT(STORAGE_ITEMS)};
 

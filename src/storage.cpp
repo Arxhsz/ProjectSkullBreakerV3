@@ -9,7 +9,9 @@
 #include <SD.h>
 #include <SPI.h>
 #include <string.h>
+#include "ff.h"
 #include "pins.h"
+#include "sd_diskio.h"
 
 static StorageInfo info;
 
@@ -123,4 +125,87 @@ int storageList(const char *path, DirEntry *out, int max) {
   dir.close();
   qsort(out, n, sizeof(DirEntry), compareEntries);
   return n;
+}
+
+// ------------------------------------------------------------ folder tree
+// One top folder per radio / feature area; results go in its subfolders.
+const char *const STORAGE_FOLDERS[] = {
+    "/wifi",      "/wifi/scans",      "/wifi/captures", "/wifi/lists",
+    "/bluetooth", "/bluetooth/scans", "/bluetooth/captures",
+    "/nrf24",     "/nrf24/scans",     "/nrf24/captures",
+    "/tools",     "/logs",
+    "/system",    "/system/config",   "/system/themes",
+};
+const int STORAGE_FOLDER_COUNT = sizeof(STORAGE_FOLDERS) / sizeof(STORAGE_FOLDERS[0]);
+
+static const char README[] =
+    "Project Skull Breaker v3 - SD card layout\r\n"
+    "\r\n"
+    "wifi/       WiFi scans, captures and lists (SSIDs etc.)\r\n"
+    "bluetooth/  BLE scans and captures\r\n"
+    "nrf24/      2.4 GHz (NRF24) scans and captures\r\n"
+    "tools/      Tool data\r\n"
+    "logs/       Device logs\r\n"
+    "system/     Config backups and themes\r\n"
+    "\r\n"
+    "Created by Settings > Storage. Safe to recreate: existing files are kept.\r\n";
+
+int storageSetupFolders() {
+  if (!info.mounted) return -1;
+  int made = 0;
+  for (int i = 0; i < STORAGE_FOLDER_COUNT; i++) {
+    if (SD.exists(STORAGE_FOLDERS[i])) continue;
+    if (SD.mkdir(STORAGE_FOLDERS[i])) made++;
+    else Serial.printf("SD: mkdir %s failed\n", STORAGE_FOLDERS[i]);
+  }
+  File f = SD.open("/README.txt", FILE_WRITE); // FILE_WRITE truncates: always current
+  if (f) {
+    f.write((const uint8_t *)README, sizeof README - 1);
+    f.close();
+  }
+  info.used = SD.usedBytes();
+  Serial.printf("SD: folders ready (%d created)\n", made);
+  return made;
+}
+
+// ----------------------------------------------------------------- format
+bool storageFormat(char *msg, int n) {
+  SD.end();
+  info = StorageInfo();
+  const uint8_t pdrv = sdcard_init(PIN_SD_CS, &SPI, 20000000);
+  if (pdrv == 0xFF) {
+    snprintf(msg, n, "!Format failed: no card");
+    storageMount();
+    return false;
+  }
+  const char drv[3] = {(char)('0' + pdrv), ':', 0};
+  const UINT WORK = 16 * 1024;
+  void *work = malloc(WORK);
+  FRESULT r = FR_NOT_ENOUGH_CORE;
+  const uint32_t t0 = millis();
+  if (work) {
+    // FAT32 with 32 KB clusters (what PCs use for SDHC); cards too small
+    // for that get whatever FAT type fits.
+    const MKFS_PARM fat32 = {FM_FAT32, 2, 0, 0, 32768};
+    r = f_mkfs(drv, &fat32, work, WORK);
+    if (r == FR_MKFS_ABORTED) {
+      const MKFS_PARM any = {FM_ANY, 2, 0, 0, 0};
+      r = f_mkfs(drv, &any, work, WORK);
+    }
+    free(work);
+  }
+  sdcard_uninit(pdrv);
+  Serial.printf("SD: f_mkfs -> %d (%lu ms)\n", (int)r, (unsigned long)(millis() - t0));
+  if (r != FR_OK) {
+    snprintf(msg, n, "!Format failed (error %d)", (int)r);
+    storageMount();
+    return false;
+  }
+  if (!storageMount()) {
+    snprintf(msg, n, "!Formatted, but mount failed");
+    return false;
+  }
+  storageSetupFolders();
+  snprintf(msg, n, "Formatted %s, folders ready", info.desc);
+  return true;
 }

@@ -21,6 +21,15 @@ const StorageInfo &storageInfo();
 // there. Returns true once when a mounted card has been pulled out (it is
 // then unmounted; the user remounts from Settings > Storage).
 bool storageCheckRemoved();
+// Erase the card and make a fresh FAT32 volume (FAT for tiny cards), then
+// remount and create the standard folders. Blocking: seconds. On return,
+// msg holds a one-line result; true on success.
+bool storageFormat(char *msg, int n);
+// Create the standard folder tree (keeps anything already there). Returns
+// the number of folders created, or -1 if the card isn't mounted.
+int storageSetupFolders();
+extern const char *const STORAGE_FOLDERS[];
+extern const int STORAGE_FOLDER_COUNT;
 void formatBytes(uint64_t bytes, char *out, int n); // "6.9 GB", "512 KB"
 
 struct DirEntry {
