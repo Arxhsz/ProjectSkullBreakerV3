@@ -44,7 +44,14 @@
 #define PIN_TFT_BL        47   // PWM backlight; tie to 3.3V instead if the adapter has no BL pin
 
 // ---- microSD (Adafruit 4682, SPI mode) ----
-#define PIN_SD_CS         48
+// NOTE: originally GPIO48, moved to GPIO9. GPIO48 is the onboard
+// NeoPixel (addressable RGB LED) data pin on this board -- confirmed
+// by the user. Testing showed SD still failed identically whether CS
+// was on 48 or a different free pin, so the NeoPixel wasn't the actual
+// cause of the SD failure (that's still being debugged separately) --
+// but there's no reason to keep SD's CS sharing a pin with an onboard
+// peripheral once we know about it, so it's been moved permanently.
+#define PIN_SD_CS          9
 
 // ---- Rotary encoder (EC11-style: A, B, push-button) ----
 #define PIN_ENC_A          1
@@ -65,4 +72,7 @@
 
 // ---- MAX17048 battery fuel gauge (I2C, STEMMA QT) ----
 #define PIN_I2C_SDA        8
-#define PIN_I2C_SCL        9
+#define PIN_I2C_SCL       18 // was GPIO9, freed for PIN_SD_CS above (I2C not wired yet)
+
+// ---- Onboard NeoPixel (addressable RGB LED, confirmed present on this board) ----
+#define PIN_NEOPIXEL      48
