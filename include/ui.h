@@ -97,6 +97,7 @@ void uiSelect();
 void uiBack();
 void uiHold(int which); // long-press: 0 = knob, 1 = BOOT (only apps use it)
 void uiTick();          // redraws if something changed (and runs icon animations)
+void uiTimeFrames();    // log the next 20 render and flush times
 void uiInvalidate();    // force a full redraw
 // Notification banner that slides in at the top for ~3 s. A leading '!'
 // marks an error (red banner). icon = 3-size icon set, or nullptr.

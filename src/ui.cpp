@@ -85,6 +85,7 @@ const MenuItem *openItem = nullptr;
 const AppSpec *app = nullptr; // open feature app (Screen::App)
 int pickSel = 0, pickTop = 0;
 bool dirty = true;
+int framesToTime = 4;
 
 // Notification banner: slides down over the status bar, holds, slides up.
 char toastMsg[48] = "";
@@ -1004,14 +1005,17 @@ void uiTick() {
   }
   if (!dirty) return;
   dirty = false;
-  static int timed = 0;
+  if (!framesToTime) {
+    render();
+    return;
+  }
   const uint32_t t0 = micros();
   render();
-  if (timed < 4) { // first few frames: full redraw cost, for tuning
-    timed++;
-    Serial.printf("ui: render + flush %lu us\n", (unsigned long)(micros() - t0));
-  }
+  --framesToTime;
+  Serial.printf("ui: render + flush %lu us\n", (unsigned long)(micros() - t0));
 }
+
+void uiTimeFrames() { framesToTime = 20; }
 
 void uiInvalidate() { dirty = true; }
 

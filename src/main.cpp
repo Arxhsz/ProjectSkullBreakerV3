@@ -285,6 +285,7 @@ void handleSerial() {
       case 'b': if (!inputWake()) uiBack(); break;
       case 'H': if (!inputWake()) uiHold(0); break; // simulate knob long-press
       case 'G': if (!inputWake()) uiHold(1); break; // simulate BOOT long-press
+      case 'T': uiTimeFrames(); break;
       case 'v': inputWake(); saverStart(true); break; // preview the screen saver
       case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8':
         inputWake(); saverStartStyle(c - '0'); break;
