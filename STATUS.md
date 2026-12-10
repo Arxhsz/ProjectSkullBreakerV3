@@ -32,12 +32,15 @@
   shows the theme color.
 - Theme, layout and brightness persist in NVS (`src/settings.cpp`,
   namespace `sb3`), written only when a value changes.
-- Boot: splash (2 full loops + final pass that stops on the cracked
-  skull) → boot screen with "PROJECT SKULL BREAKER / V3" and REAL init
-  results (PSRAM, display, SD, input, theme) → menu. ~6 s total.
-- Splash: skull fades in → crack grows down the forehead → 3 radio-wave
-  pulses (mirrored arcs above the head) → fade out. 1250 ms per loop,
-  first/last frame identical (empty), skull never moves, time-driven.
+- Boot: splash → boot screen with "PROJECT SKULL BREAKER / V3" and REAL
+  init results (PSRAM, display, SD, input, theme) → menu.
+- Splash (user-approved style, revised 2026-12-10): skull fades in ONCE,
+  crack grows ONCE, then 3 fixed signal bars per side light inner→outer
+  and go dark, 3 cycles; final cycle leaves them lit. Skull never moves
+  and never fades out. Bars never travel/overlap (user complaint). Whole
+  boot composition is centred. Total ~3.3 s.
+- Display: `ips=false` in main.cpp — with `ips=true` the user saw
+  inverted colors. If colors ever look inverted again, flip that flag.
 
 ### Code map (UI)
 - `src/menus.cpp` — menu content. Edit this to add/rename entries.

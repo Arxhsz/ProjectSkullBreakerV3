@@ -234,3 +234,12 @@ any single AI's context window.
   back; restored defaults after). Added serial logging for knob steps,
   knob press and BOOT so physical-control issues can be diagnosed. Splash
   measured live at ~23 fps. Cleaned stale lines out of STATUS.md.
+
+## 2026-12-10 (splash fixes from user feedback) - Claude (Opus 5.5)
+- Panel showed inverted colors: ST7796 now constructed with ips=false.
+- Splash waves overlapped each other: replaced with 3 fixed concentric
+  signal bars per side (13.5 px gaps) that light inner->outer and go dark.
+- Skull no longer fades out between loops: fades in and cracks once,
+  then only the bars cycle (3x); last cycle leaves the bars lit.
+- Boot composition (bars, skull, title, init lines, progress bar)
+  centred vertically and horizontally.
