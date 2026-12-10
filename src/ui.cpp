@@ -96,7 +96,7 @@ void drawList() {
   if (end > cur()->count) end = cur()->count;
   for (int i = top[depth]; i < end; i++) drawRow(i);
   drawScrollHints();
-  drawFooter(depth > 0 ? "turn: move   press: open   hold: back"
+  drawFooter(depth > 0 ? "turn: move   press: open   BOOT: back"
                        : "turn: move   press: open");
 }
 
@@ -133,7 +133,7 @@ void drawPlaceholder() {
   g->setTextColor(COL_DIM);
   g->setCursor(16, LIST_Y + 40);
   g->print("Not built yet.");
-  drawFooter("press or hold: back");
+  drawFooter("BOOT: back");
 }
 
 void drawBrightnessValue() {
@@ -157,7 +157,7 @@ void drawBrightnessScreen() {
   g->fillScreen(COL_BG);
   drawStatusBar(openItem->label);
   drawBrightnessValue();
-  drawFooter("turn: adjust   press or hold: back");
+  drawFooter("turn: adjust   BOOT: back");
 }
 
 void openSelected() {
