@@ -3,7 +3,7 @@
   "schema_version": 1,
   "last_updated": "2026-12-10",
   "last_updated_by": "Claude (Opus 5.5)",
-  "phase": "ui_shell_pass4",
+  "phase": "features_wifi_part1",
   "build_status": "builds_and_runs_on_hardware",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
@@ -28,9 +28,9 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "UI pass 4 (8 savers at 40-62 fps, V2-style SD icon) verified by device screenshots + serial fps"
+    "WiFi part 1 done and verified on device; part 2 = probe requests, deauth detector, stations (promiscuous, passive)"
   ],
-  "next_step": "User hand-tests savers, banner, Set up folders, and Format on a spare card; then real features.",
+  "next_step": "WiFi part 2 (passive sniffers), then Bluetooth.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"

@@ -21,7 +21,29 @@
   BOOT = back, live SD unplug detection (needs a real card pull), and
   which display fix they need (see open questions).
 
-## UI (shell only — module features are NOT implemented)
+## WiFi module (first real feature, 2026-12-10)
+- Passive tools only, per AGENTS.md scope (V2's attack tools — deauth
+  flood, beacon spam, evil portal, etc. — are deliberately NOT ported).
+- `src/wifi_scan.cpp` engine: radio off unless a WiFi screen is open;
+  async full scans (ch 1-13, hidden incl., ~1.6 s) and single-BSSID quick
+  scans for the monitor; CSV save to /wifi/scans/scan_NNNN.csv.
+- `src/app_wifi.cpp` screens (AppSpec, see "Apps" below):
+  - **Scan networks**: list (signal bars, dBm, channel, security), Scan
+    again, Save to SD → details (BSSID, channel, signal, quality,
+    security) → **Signal monitor** (live dBm, quality bar, graph; keeps
+    the screen awake).
+  - **Channels**: analyzer, one hump per AP, auto-rescan every 4 s,
+    least crowded of 1/6/11.
+  - Placeholders (next): Probe requests, Deauth detector, Stations.
+- Verified on the device: 7-10 networks found, monitor tracks live RSSI.
+
+## Apps (feature screens)
+- `ItemKind::App` + `AppSpec` (include/ui.h): enter/exit/draw/tick/move/
+  select/back/keepAwake. Apps draw with `include/ui_kit.h` (header, footer,
+  rows incl. signal bars, lists, info tables, message) so they match both
+  layouts automatically. Register in include/apps.h, link in menus.cpp.
+
+## UI (shell — modules other than WiFi are placeholders)
 - User's direction: build the UI to *enter* features, not the features.
   WiFi / Bluetooth / 2.4 GHz / Tools are `Placeholder` items. **Files**
   (SD browser) and Settings are real.
@@ -57,7 +79,7 @@
   Battery outline with "--%" placeholder.
 - **Screen savers** (`src/saver.cpp`, Display → Screen saver / Saver
   starts / Preview saver): Off, Skull, Matrix, Starfield, Radar,
-  Hyperspace (jump-to-lightspeed streaks), Pixel Drift, Bounce, Retro
+  Hyperspace (lightspeed streaks, speed changes randomly; no centre flash), Pixel Drift, Bounce, Retro
   Grid. All incremental (erase what was drawn, draw new) so only changed
   8x16 cells are sent: measured 40-62 fps (Skull/Matrix/Bounce/Drift ~60,
   Grid ~44, Radar/Starfield/Hyperspace ~41). The panel bus is 40 MHz, so

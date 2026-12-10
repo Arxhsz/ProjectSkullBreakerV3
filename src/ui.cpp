@@ -16,15 +16,19 @@
 #include "render.h"
 #include "settings.h"
 #include "storage.h"
+#include "ui_kit.h"
 
 namespace {
 using rd::hex;
 using rd::W;
+using kit::Pal;
+using kit::Row;
+using kit::Trail;
+using kit::TR_NONE;
+using kit::TR_CHEVRON;
+using kit::TR_CHECK;
 
 // ------------------------------------------------------------- palettes
-struct Pal {
-  uint16_t bg, surf, surfSel, border, line, text, label, text2, text3, bar;
-};
 // Modern: near-black or soft white base; accent on top.
 constexpr Pal MODERN_DARK = {hex(0x0A0B0D), hex(0x15171B), hex(0x1F2228), hex(0x272B32), hex(0x272B32),
                              hex(0xE8EAED), hex(0xE8EAED), hex(0x8B919A), hex(0x545A63), hex(0x0A0B0D)};
@@ -72,9 +76,10 @@ struct Level {
 Level stack[MAX_DEPTH];
 int depth = 0;
 
-enum class Screen : uint8_t { Menu, Placeholder, Option, Slider, Confirm, About, Storage, Files };
+enum class Screen : uint8_t { Menu, Placeholder, Option, Slider, Confirm, About, Storage, Files, App };
 Screen screen = Screen::Menu;
 const MenuItem *openItem = nullptr;
+const AppSpec *app = nullptr; // open feature app (Screen::App)
 int pickSel = 0, pickTop = 0;
 bool dirty = true;
 
@@ -130,17 +135,6 @@ const char *fit(const AAFont &f, const char *s, int maxW, char *buf, int n) {
 }
 
 // -------------------------------------------------------------- row model
-enum Trail : uint8_t { TR_NONE, TR_CHEVRON, TR_CHECK };
-struct Row {
-  const AlphaMask *icon = nullptr;
-  int32_t swatch = -1; // 0xRRGGBB color dot instead of an icon
-  const char *label = "";
-  const char *sub = nullptr;
-  const char *value = nullptr;
-  int32_t valueSwatch = -1;
-  int toggle = -1; // -1 = none, 0 = off, 1 = on
-  Trail trail = TR_NONE;
-};
 
 char *valueBuf() {
   static char bufs[12][24];
@@ -279,6 +273,15 @@ void switchModern(int rightX, int cy, bool on, bool onAccentRow) {
 }
 
 // ------------------------------------------------------------------ rows
+// 4 rising signal bars in a h x h box.
+void signalBarsAt(int x, int y, int h, int bars, uint16_t on, uint16_t off) {
+  const int bw = (h - 3 * 2) / 4; // 4 bars, 2 px gaps
+  for (int i = 0; i < 4; i++) {
+    const int bh = h * (i + 1) / 4;
+    rd::fillRoundRect(x + i * (bw + 2), y + h - bh, bw, bh, 1, i < bars ? on : off);
+  }
+}
+
 const AlphaMask *iconFrame(const AlphaMask *icon, int sizeIdx, bool sel) {
   if (!sel || !hoverAnim || hoverAnim->icon != icon) return &icon[sizeIdx];
   int f = ((millis() - animStart) / hoverAnim->frameMs) % hoverAnim->frames;
@@ -297,10 +300,13 @@ void rowModern(int y, const Row &r, bool sel) {
   if (!sel && settings.mode == MODE_LIGHT) rd::strokeRoundRect(M_X, y, M_W, h, 14, 1, p.border);
 
   int tx = M_X + 18;
-  if (r.icon || r.swatch >= 0) {
+  if (r.icon || r.swatch >= 0 || r.bars >= 0) {
     const int bx = M_X + 9, by = y + (h - 40) / 2;
     rd::fillRoundRect(bx, by, 40, 40, 11, sel ? rd::blend(onAccent(), a, 40) : rd::blend(a, p.surf, 30));
-    if (r.icon) rd::mask(*iconFrame(r.icon, I24, sel), bx + 8, by + 8, sel ? onAccent() : INK());
+    if (r.bars >= 0)
+      signalBarsAt(bx + 9, by + 10, 20, r.bars, sel ? onAccent() : INK(),
+                   sel ? rd::blend(onAccent(), a, 80) : rd::blend(INK(), p.surf, 60));
+    else if (r.icon) rd::mask(*iconFrame(r.icon, I24, sel), bx + 8, by + 8, sel ? onAccent() : INK());
     else swatch(bx + 20, by + 20, 11, r.swatch, sel ? a : p.surf);
     tx = bx + 40 + 13;
   }
@@ -362,6 +368,9 @@ void rowClassic(int y, const Row &r, bool sel) {
   int tx = x + 9;
   if (r.swatch >= 0) {
     rd::fillRect(tx, ty, 14, 14, hex(r.swatch));
+    tx += 24;
+  } else if (r.bars >= 0) {
+    signalBarsAt(tx, ty, 14, r.bars, sel ? INK() : p.text, p.text3);
     tx += 24;
   }
   int right = x + w - 8;
@@ -726,6 +735,7 @@ void render() {
     case Screen::About: drawAbout(); break;
     case Screen::Storage: drawStorage(); break;
     case Screen::Files: drawFiles(); break;
+    case Screen::App: app->draw(); break;
   }
   drawToast();
   rd::flush();
@@ -782,6 +792,12 @@ void openItemAt(const MenuItem &it) {
       snprintf(filePath, sizeof filePath, "/");
       loadFiles();
       return;
+    case ItemKind::App:
+      screen = Screen::App;
+      openItem = &it;
+      app = (const AppSpec *)it.ref;
+      if (app->enter) app->enter();
+      return;
     case ItemKind::Option:
       screen = Screen::Option;
       openItem = &it;
@@ -829,6 +845,9 @@ void uiMove(int steps) {
     case Screen::Files:
       if (fileCount > 0) fileSel = constrain(fileSel + steps, 0, fileCount - 1);
       break;
+    case Screen::App:
+      if (app->move) app->move(steps);
+      break;
     default:
       return;
   }
@@ -862,6 +881,9 @@ void uiSelect() {
         loadFiles();
       }
       break;
+    case Screen::App:
+      if (app->select) app->select();
+      break;
     default:
       return;
   }
@@ -870,6 +892,16 @@ void uiSelect() {
 }
 
 void uiBack() {
+  if (screen == Screen::App) {
+    if (!app->back || !app->back()) { // app didn't handle it: close the app
+      if (app->exit) app->exit();
+      app = nullptr;
+      screen = Screen::Menu;
+    }
+    updateHover();
+    dirty = true;
+    return;
+  }
   if (screen == Screen::Files && strcmp(filePath, "/") != 0) {
     char *slash = strrchr(filePath, '/');
     if (slash == filePath) filePath[1] = 0;
@@ -889,6 +921,7 @@ void uiBack() {
 
 void uiTick() {
   const uint32_t now = millis();
+  if (screen == Screen::App && app->tick && app->tick()) dirty = true;
   if (hoverAnim && (int32_t)(now - nextAnimAt) >= 0) {
     dirty = true;
     nextAnimAt = now + hoverAnim->frameMs - (now - animStart) % hoverAnim->frameMs;
@@ -941,3 +974,52 @@ void uiStorageChanged() {
   }
   uiToast(storageInfo().mounted ? "SD card mounted" : "!SD card removed", ICON_SD);
 }
+
+void uiAppRedraw() { dirty = true; }
+
+bool uiKeepAwake() { return screen == Screen::App && app && app->keepAwake && app->keepAwake(); }
+
+// ------------------------------------------------------------ kit (public)
+namespace kit {
+const Pal &pal() { return P(); }
+bool classic() { return ::classic(); }
+uint16_t accent() { return A(); }
+uint16_t ink() { return INK(); }
+uint16_t onAcc() { return onAccent(); }
+void header(const char *title, const char *sub) { ::header(title, sub); }
+void footer(const char *turn, const char *press, bool back) { ::footer(turn, press, back); }
+void row(int y, const Row &r, bool sel) { drawRow(y, r, sel); }
+int rowY(int k) { return ::rowY(k); }
+int rowHeight() { return ::classic() ? C_ROW_H : M_ROW_H; }
+int visibleRows() { return ::visibleRows(); }
+void keepVisible(int sel, int &top, int count) { ::keepVisible(sel, top, count); }
+void scrollbar(int top, int count) { ::scrollbar(top, count); }
+void list(int sel, int &top, int count, void (*rowAt)(int i, Row &r)) {
+  ::keepVisible(sel, top, count);
+  int end = top + ::visibleRows();
+  if (end > count) end = count;
+  for (int i = top; i < end; i++) {
+    Row r;
+    rowAt(i, r);
+    drawRow(::rowY(i - top), r, i == sel);
+  }
+  ::scrollbar(top, count);
+}
+void heroIcon(const AlphaMask *icon, int by, uint16_t tint) { ::heroIcon(icon, by, tint); }
+int infoTable(int y0, const char *const *k, char (*v)[28], int n, int accentRow) {
+  ::infoTable(y0, k, v, n, accentRow);
+  return ::classic() ? y0 + n * 34 : y0 + n * 34 + 8;
+}
+void message(const AlphaMask *icon, const char *title, const char *line, uint16_t tint) {
+  ::heroIcon(icon, 132, tint);
+  rd::textCentered(::classic() ? FONT_PX2 : FONT_TITLE, W / 2, 284, title, P().text);
+  if (line) rd::textCentered(::fSmall(), W / 2, 318, line, P().text2);
+}
+void signalBars(int x, int y, int h, int bars, uint16_t on, uint16_t off) { signalBarsAt(x, y, h, bars, on, off); }
+int contentTop() { return ::classic() ? 92 : 104; }
+int contentBottom() { return ::classic() ? C_FOOT_Y - 6 : 440; }
+const AAFont &fBody() { return ::classic() ? FONT_PX2 : FONT_LABEL; }
+const AAFont &fSmall() { return ::fSmall(); }
+const AAFont &fBig() { return ::classic() ? FONT_PX3 : FONT_BIG; }
+const char *fit(const AAFont &f, const char *s, int maxW, char *buf, int n) { return ::fit(f, s, maxW, buf, n); }
+} // namespace kit

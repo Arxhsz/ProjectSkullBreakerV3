@@ -8,7 +8,11 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [ ] Wire the 3 NRF24L01 radios, one per commit
 - [ ] Confirm exact rotary encoder model
 
+- [ ] WiFi part 2 (passive, promiscuous mode): probe requests, deauth
+      detector, stations list
+
 ## Done
+- [x] WiFi part 1: scanner, details, signal monitor, channel analyzer, CSV save (2026-12-10)
 - [x] Permanent Mac folder: ~/ProjectSkullBreakerV3, linked to GitHub (2026-12-10)
 - [x] Create `ProjectSkullBreakerV3` folder
 - [x] Set up cross-AI handoff system (AGENTS.md, STATUS.md, TASKS.md,

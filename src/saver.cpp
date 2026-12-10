@@ -377,25 +377,26 @@ void frameRadar(uint32_t t) {
 constexpr int HYPER = 85;
 Star hstars[HYPER];
 
-float hyperSpeed(float u) { // u = seconds into the 9 s loop -> streak factor
-  if (u < 3.f) return 0.05f;                                  // cruise
-  if (u < 4.5f) { float k = (u - 3.f) / 1.5f; return 0.05f + k * k * k * 1.2f; } // spool up
-  if (u < 7.f) return 1.25f;                                  // hyperspace
-  if (u < 7.6f) { float k = (u - 7.f) / 0.6f; return 1.25f - k * 1.2f; } // drop out
-  return 0.05f;
-}
+// Speed wanders: every 1.5-4 s a new random target (crawl .. full jump),
+// eased toward so speed-ups and slow-downs are smooth.
+float hyperV = 0.05f, hyperTarget = 0.05f;
+uint32_t hyperNextChange = 0;
 
 void frameHyper(uint32_t t) {
   if (fresh) rd::clear(BLACK);
   const float dt = frameDt(t);
   eraseBoxes();
   eraseSegs();
-  const float u = fmodf(t / 1000.f, 9.f);
-  const float v = hyperSpeed(u);
+  if (fresh || (int32_t)(t - hyperNextChange) >= 0) {
+    const float picks[] = {0.03f, 0.12f, 0.35f, 0.7f, 1.25f};
+    float next;
+    do next = picks[rnd() % 5]; while (next == hyperTarget);
+    hyperTarget = next;
+    hyperNextChange = t + 1500 + rnd() % 2500;
+  }
+  hyperV += (hyperTarget - hyperV) * clamp01(dt * 1.6f); // ease ~0.6 s
+  const float v = hyperV;
   const uint16_t acc = accent565();
-  // brief flash of the centre as we enter / leave the jump
-  const float flash = clamp01(1.f - fabsf(u - 4.5f) * 4.f) + clamp01(1.f - fabsf(u - 7.3f) * 5.f);
-  if (flash > 0.02f) dot(W / 2.f, H / 2.f, 10.f + 50.f * flash, WHITE, (uint8_t)(110 * flash));
   for (Star &s : hstars) {
     s.z -= dt * (0.18f + v * 0.9f);
     if (s.z <= 0.03f) { starReset(s, false); continue; }
@@ -591,6 +592,8 @@ void saverStartStyle(uint8_t st) {
   bounceColor = 0;
   bLastX = -1000;
   gridPhase = 0;
+  hyperV = hyperTarget = 0.05f;
+  hyperNextChange = 0;
   Serial.printf("saver: start (%s)\n", SAVER_NAMES[style]);
 }
 

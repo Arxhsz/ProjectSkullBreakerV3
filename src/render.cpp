@@ -4,6 +4,7 @@
 #include <esp_heap_caps.h>
 #include <math.h>
 #include <string.h>
+#include <utility>
 
 namespace rd {
 namespace {
@@ -194,6 +195,34 @@ void arc(float cx, float cy, float r, float thick, float a0, float a1, uint16_t 
     }
   }
   touch(x0, y0, x1 - x0, y1 - y0);
+}
+
+void line(float x0, float y0, float x1, float y1, uint16_t c, uint8_t opacity, int thick) {
+  for (int t = 0; t < thick; t++) {
+    float ax = x0, ay = y0, bx = x1, by = y1;
+    const bool steep = fabsf(by - ay) > fabsf(bx - ax);
+    if (steep) { std::swap(ax, ay); std::swap(bx, by); }
+    if (ax > bx) { std::swap(ax, bx); std::swap(ay, by); }
+    ay += t; by += t; // second pass: offset across the line
+    const float dx = bx - ax, grad = dx < 0.001f ? 0.f : (by - ay) / dx;
+    const int xs = (int)lroundf(ax), xe = (int)lroundf(bx);
+    float y = ay + grad * (xs - ax);
+    int minX = W, minY = H, maxX = -1, maxY = -1;
+    for (int x = xs; x <= xe; x++, y += grad) {
+      const int yi = (int)floorf(y);
+      const float f = y - yi;
+      for (int k = 0; k < 2; k++) {
+        const int px = steep ? yi + k : x, py = steep ? x : yi + k;
+        const float cv = (k ? f : 1.f - f) * (opacity + 1) / 256.f;
+        plot(px, py, c, (uint8_t)(cv * 255.f));
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+    }
+    if (maxX >= 0) touch(minX, minY, maxX - minX + 1, maxY - minY + 1);
+  }
 }
 
 void mask(const AlphaMask &m, int x, int y, uint16_t c, uint8_t opacity) {
