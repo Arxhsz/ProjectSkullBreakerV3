@@ -13,7 +13,7 @@ const Theme THEMES[THEME_COUNT] = {
     {"Ghost White", 0xEEEEEE},
 };
 
-const char *const LAYOUT_NAMES[LAYOUT_COUNT] = {"Modern List", "Classic V2"};
+const char *const LAYOUT_NAMES[LAYOUT_COUNT] = {"Modern List", "Classic V2", "Modern Compact"};
 const char *const MODE_NAMES[MODE_COUNT] = {"Dark", "Light"};
 // Index 0 must stay "Never" (stored values are indexes).
 const char *const TIMEOUT_NAMES[TIMEOUT_COUNT] = {"Never", "15 sec", "30 sec", "1 min", "2 min", "5 min"};
