@@ -3,7 +3,7 @@
   "schema_version": 1,
   "last_updated": "2026-12-10",
   "last_updated_by": "Claude (Opus 5.5)",
-  "phase": "core_peripherals_working",
+  "phase": "ui_shell_complete",
   "build_status": "builds_and_runs_on_hardware",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
@@ -12,7 +12,9 @@
     "decided_on": "2026-12-09",
     "decided_by": "user",
     "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h",
-    "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)"
+    "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)",
+    "psram": "enabled (qio_opi, BOARD_HAS_PSRAM); UI framebuffer lives there",
+    "fonts": "Inter + JetBrains Mono (SIL OFL 1.1), licenses in assets/fonts/"
   },
   "confirmed_hardware": {
     "mcu": "ESP32-S3-N16R8",
@@ -26,9 +28,9 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "Menu UI shell added; boots, not yet hand-tested with the knob"
+    "UI redesign verified via device screenshots; user has not yet hand-tested knob step size/direction or BOOT=back"
   ],
-  "next_step": "User tests menu with the knob; get the user's real feature list and put those labels into src/menus.cpp.",
+  "next_step": "User hand-tests knob/BOOT; then decide next (radios wiring or real module screens).",
   "open_questions": [
     "Permanent local folder location?",
     "Exact rotary encoder model?",
@@ -60,9 +62,24 @@
     "D1/DAT2/DET": "not connected"
   },
   "ui": {
-    "engine": "include/ui.h + src/ui.cpp",
-    "layout_file": "src/menus.cpp",
-    "controls": "turn=move, press=open, hold 600ms=back",
-    "scope": "UI to enter features only; features are placeholders, not implemented"
+    "layouts": [
+      "Modern List",
+      "Classic V2"
+    ],
+    "themes": {
+      "Toxic Yellow": "#F5FF00",
+      "Toxic Green": "#39FF14",
+      "Cosmic Purple": "#B66CFF",
+      "Arctic Blue": "#00D9FF",
+      "Crimson Red": "#FF304F"
+    },
+    "controls": "turn=move, knob press=select, BOOT(GPIO0)=back",
+    "menu_content_file": "src/menus.cpp",
+    "engine": "src/ui.cpp, src/render.cpp (PSRAM framebuffer, AA), src/splash.cpp",
+    "assets": "tools/gen_assets.py -> include/gen/assets.h + src/gen/assets.cpp",
+    "persistence": "NVS namespace sb3: theme, layout, bright",
+    "screenshots": "docs/ui/",
+    "debug_tool": "tools/devscreen.py COM11 shot|keys|anim",
+    "scope": "UI to enter features only; module features are placeholders"
   }
 }

@@ -4,13 +4,11 @@ Open task list for Project Skull Breaker v3. Any AI or human can add/check
 off items here. Keep it current — this is read alongside STATUS.md.
 
 ## Open
-- [ ] Hand-test the menu UI with the knob (direction, one row per click, hold = back)
-- [ ] Get the user's feature list and put those labels in `src/menus.cpp`
+- [ ] User hand-test: one row per knob click, direction, BOOT = back
 - [ ] Wire the 3 NRF24L01 radios, one per commit
 - [ ] Confirm exact rotary encoder model
 - [ ] Pick a permanent home folder for this project locally (GitHub repo
       is the durable copy regardless)
-- [ ] Decide NeoPixel color (fixed white for now)
 
 ## Done
 - [x] Create `ProjectSkullBreakerV3` folder
@@ -27,3 +25,6 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [x] SD card working: root cause was MOSI on the D1 pad instead of SI.
       Mount, type/size, write/read test all pass (2026-12-10)
 - [x] Menu UI shell (engine + editable layout + Brightness screen), boots on hardware
+- [x] UI redesign: AA fonts/icons, Modern List + Classic V2 layouts, 5 themes,
+      saved settings, splash loop + boot screen from the real logo (2026-12-10)
+- [x] NeoPixel follows the theme color
