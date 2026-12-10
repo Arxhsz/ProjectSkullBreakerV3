@@ -209,3 +209,24 @@ any single AI's context window.
   (min 8/255 so the UI stays visible). NeoPixel still follows it.
 - Boot shows the SD summary for 1.5 s, then the main menu.
 - Built, flashed, boots into the menu. Not yet hand-tested with the knob.
+
+## 2026-12-10 (UI redesign) - Claude (Opus 5.5)
+- Knob: 2 encoder counts per detent (it moved on half a click). BOOT
+  button (GPIO0) is now Back; knob press is Select only.
+- Enabled the 8 MB octal PSRAM (qio_opi). Full-frame SPI push = 79 ms, so
+  the new renderer diffs a PSRAM back buffer against a front copy and
+  pushes only changed 16-row bands.
+- Asset pipeline (tools/gen_assets.py): user's real logo PNG downsampled
+  to alpha masks; crack split out (nocrack - crack reproduces the logo
+  within 1/255); icons drawn in code at 4x; Inter + JetBrains Mono fonts
+  (OFL, licenses committed).
+- New UI per the user's spec: Modern List + Classic V2 layouts, 5 themes,
+  near-black background, Settings > Appearance (theme, layout), saved in
+  NVS. About screen. NeoPixel shows the theme color.
+- Splash: clean re-do of the user's reference GIF without the drifting:
+  fade in, crack grows, 3 mirrored wave pulses, fade out; 1250 ms loop,
+  seamless. 2 loops + final pass, then boot screen with real init lines.
+- Fixed: last wave pulse froze on the boot screen (now ends by the hold
+  point, enforced with a static_assert).
+- Verified with screenshots captured from the board over serial
+  (docs/ui/). Not yet hand-tested by the user.

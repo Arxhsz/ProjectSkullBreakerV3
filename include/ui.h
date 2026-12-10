@@ -1,46 +1,53 @@
-// Project Skull Breaker v3 — menu UI engine.
+// Project Skull Breaker v3 — menu UI.
 //
-// The UI is a stack of menus driven by the rotary encoder:
-//   turn       -> move the highlight up/down
-//   short press -> open the highlighted item
-//   long press  -> go back one level
+// Controls: turn = move, encoder press = select, BOOT button = back.
+// Two layouts (Settings > Appearance > Layout): Modern List and Classic V2.
+// Five color themes (Settings > Appearance > Theme). Both are saved.
 //
-// Menu CONTENT (labels, which items exist) lives in src/menus.cpp — edit
-// that file to add/rename/remove entries. This header + src/ui.cpp are the
-// generic engine and shouldn't need changing to add a menu entry.
+// Menu CONTENT lives in src/menus.cpp — edit that file to add/rename items.
+// Rendering goes through include/render.h (anti-aliased, PSRAM framebuffer).
 
 #pragma once
-#include <Arduino_GFX_Library.h>
-
-enum class InputEvent : uint8_t { None, Next, Prev, Select, Back };
+#include <stdint.h>
+#include "gen/assets.h"
 
 struct Menu;
 
-// What happens when an item is opened.
 enum class ItemKind : uint8_t {
-  Submenu,     // opens another Menu (set `submenu`)
-  Placeholder, // opens a "not built yet" screen — feature slot for later
-  Brightness,  // built-in screen: knob adjusts backlight + NeoPixel
+  Submenu,      // opens another Menu (set `submenu`)
+  Placeholder,  // feature slot: "Not built yet" screen
+  Brightness,   // backlight + LED level
+  ThemePicker,  // choose color theme
+  LayoutPicker, // choose Modern List / Classic V2
+  About,        // device info
 };
 
 struct MenuItem {
   const char *label;
+  const char *subtitle;   // shown under the label in Modern List (may be nullptr)
   ItemKind kind;
-  const Menu *submenu; // only used when kind == Submenu, else nullptr
+  const Menu *submenu;    // only for ItemKind::Submenu
+  const AlphaMask *icon;  // ICON_xxx array from gen/assets.h, or nullptr
 };
 
 struct Menu {
   const char *title;
+  const char *subtitle;
   const MenuItem *items;
   uint8_t count;
 };
 
-extern const Menu MAIN_MENU; // defined in src/menus.cpp
+extern const Menu MAIN_MENU; // src/menus.cpp
 
-void uiBegin(Arduino_GFX *gfx);
-void uiHandle(InputEvent ev);
-void uiSetSdStatus(bool mounted);
+void uiBegin();
+void uiMove(int steps); // + = down / right
+void uiSelect();
+void uiBack();
+void uiTick();          // redraws if something changed
+void uiInvalidate();    // force a redraw (e.g. after a debug capture)
+void uiSetSdInfo(bool mounted, const char *desc);
 
-// Provided by main.cpp (hardware side of the Brightness screen).
+// Provided by main.cpp
 int getBrightness();
 void setBrightness(int value);
+void ledRefresh(); // re-apply theme color to the onboard NeoPixel

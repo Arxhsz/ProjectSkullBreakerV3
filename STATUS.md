@@ -6,30 +6,51 @@
 
 **Last updated:** 2026-12-10
 **Last updated by:** Claude (Opus 5.5), pushed to GitHub
-**Project phase:** 🟢 Core peripherals working on real hardware (display, SD, encoder, backlight, NeoPixel)
+**Project phase:** 🟢 Core peripherals + full UI shell working on real hardware
 **Repo:** https://github.com/Arxhsz/ProjectSkullBreakerV3 (private)
 
 ---
 
 ## ⚠️ In-progress / unstable
-- **Menu UI just added (2026-12-10), not yet tested by hand.** It builds,
-  flashes and boots into the menu, but nobody has turned the knob through
-  it yet. Unverified: knob direction (`ENC_DIRECTION` in main.cpp), one
-  row per click (`ENC_COUNTS_PER_STEP`), long-press back.
+- **UI redesign (2026-12-10) verified by device screenshots, not yet by
+  the user's hands.** Unconfirmed by a human: knob = exactly one row per
+  click (`ENC_COUNTS_PER_STEP = 2` in main.cpp; serial no longer logs
+  counts), knob direction (`ENC_DIRECTION`), BOOT button as Back.
 
-## Menu UI (UI shell only — features are NOT implemented)
-- User's direction: build the UI to *enter* features, not the features
-  themselves. Every feature is a `Placeholder` item ("Not built yet").
-- Engine: `include/ui.h` + `src/ui.cpp` (generic, menu stack, partial
-  redraw on move, scroll arrows). Layout/labels: `src/menus.cpp` — edit
-  only that file to add, rename or remove entries.
-- Controls: turn = move, short press = open, hold 600 ms = back.
-- Only working screen: Settings → Brightness (backlight + NeoPixel,
-  min 8/255 so the screen never goes fully black). The knob no longer
-  changes brightness directly.
-- Current menu: Radios (Radio 1/2/3), SD Card (Browse Files, Card Info),
-  Tools, Settings (Brightness, LED Color, About). Placeholder names —
-  waiting on the user's real list.
+## UI (shell only — module features are NOT implemented)
+- User's direction: build the UI to *enter* features, not the features.
+  WiFi / Bluetooth / 2.4 GHz / Tools are `Placeholder` items.
+- Screenshots of every screen: `docs/ui/` (captured from the real board).
+- Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
+- Two layouts (Settings → Appearance → Layout): **Modern List** (rounded
+  cards with icons + subtitles, filled accent highlight) and **Classic V2**
+  (V2's 2-column tile home + icon/divider rows, scaled to 320x480, written
+  fresh — no V2 code ported).
+- Five themes (Settings → Appearance → Theme): Toxic Yellow #F5FF00,
+  Toxic Green #39FF14, Cosmic Purple #B66CFF, Arctic Blue #00D9FF,
+  Crimson Red #FF304F. Near-black background. The onboard NeoPixel
+  shows the theme color.
+- Theme, layout and brightness persist in NVS (`src/settings.cpp`,
+  namespace `sb3`), written only when a value changes.
+- Boot: splash (2 full loops + final pass that stops on the cracked
+  skull) → boot screen with "PROJECT SKULL BREAKER / V3" and REAL init
+  results (PSRAM, display, SD, input, theme) → menu. ~6 s total.
+- Splash: skull fades in → crack grows down the forehead → 3 radio-wave
+  pulses (mirrored arcs above the head) → fade out. 1250 ms per loop,
+  first/last frame identical (empty), skull never moves, time-driven.
+
+### Code map (UI)
+- `src/menus.cpp` — menu content. Edit this to add/rename entries.
+- `src/ui.cpp` / `include/ui.h` — screens, both layouts, input handling.
+- `src/render.cpp` / `include/render.h` — PSRAM framebuffer, anti-aliased
+  shapes/text, `flush()` pushes only changed pixels (16-row bands).
+- `src/splash.cpp` — splash + boot screen.
+- `tools/gen_assets.py` → `include/gen/assets.h` + `src/gen/assets.cpp`
+  (logo from `assets/logo.png`, icons drawn in code, Inter + JetBrains
+  Mono fonts, OFL). Re-run after changing assets. Never hand-edit gen/.
+- `tools/devscreen.py COM11 shot|keys|anim` — screenshots, remote key
+  presses, splash capture over serial (firmware debug commands n/p/e/b/s/a/r/B).
+- PSRAM enabled in platformio.ini (`qio_opi` + `BOARD_HAS_PSRAM`).
 
 ## Current state of the firmware (`src/main.cpp`), all verified on hardware
 - **Display**: ST7796 320x480 via Arduino_GFX `Arduino_HWSPI` (shared bus
