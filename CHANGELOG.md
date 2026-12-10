@@ -18,3 +18,10 @@ any single AI's context window.
   https://github.com/Arxhsz/ProjectSkullBreakerV3 — this is now the live
   copy other AI tools (ChatGPT, etc.) can connect to via a GitHub
   connector for real read access to current state.
+
+## 2026-12-09 (later) — Claude (Sonnet 5)
+- User decided: **v3 starts fresh**, nothing ported from v1/v2.
+- Added a minimal PlatformIO skeleton to prove the toolchain: `platformio.ini`
+  (`esp32-s3-devkitc-1`, Arduino framework, placeholder board/pins) and
+  `src/main.cpp` (serial boot message + heartbeat, no feature code).
+  Not yet build-verified (`pio run` hasn't been run from this session).

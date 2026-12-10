@@ -4,14 +4,18 @@
   "last_updated": "2026-12-09",
   "last_updated_by": "Claude (Sonnet 5)",
   "phase": "bootstrapping",
-  "build_status": "no_code_yet",
+  "build_status": "skeleton_unverified",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
+  "decisions": {
+    "start_approach": "fresh_rewrite_not_ported_from_v1_v2",
+    "decided_on": "2026-12-09",
+    "decided_by": "user"
+  },
   "in_progress": [],
-  "next_step": "Decide whether v3 starts fresh or ports files from the existing v1/v2 project folders, then bring over platformio.ini/src/include accordingly.",
+  "next_step": "Verify the PlatformIO skeleton builds (pio run), then decide real board/pin map and start adding modules one at a time.",
   "open_questions": [
-    "Fresh rewrite vs. port from an existing v1/v2 checkout?",
-    "Permanent local folder location for this project (currently a session scratch workspace, now also backed by the GitHub repo)?"
+    "Permanent local folder location for this project (GitHub repo is the durable backup regardless)?"
   ],
   "blockers": [],
   "related_prior_projects": [
