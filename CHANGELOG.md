@@ -199,3 +199,13 @@ any single AI's context window.
 - Verified on hardware: SDHC 7680 MB, mount OK, write/read PASS, root
   listing shows the card's existing files.
 - Rewrote STATUS.md and TASKS.md (they were stale), updated state.json.
+
+## 2026-12-10 (menu UI shell) - Claude (Opus 5.5)
+- User asked for the UI to enter features, not the features themselves.
+- Added menu engine (include/ui.h, src/ui.cpp) and an editable layout
+  file (src/menus.cpp). Turn = move, press = open, hold = back. Features
+  are placeholder screens ("Not built yet").
+- Brightness moved from "knob always dims" to Settings -> Brightness
+  (min 8/255 so the UI stays visible). NeoPixel still follows it.
+- Boot shows the SD summary for 1.5 s, then the main menu.
+- Built, flashed, boots into the menu. Not yet hand-tested with the knob.

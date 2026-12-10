@@ -18,6 +18,7 @@
 #include <ESP32Encoder.h>
 #include <Adafruit_NeoPixel.h>
 #include "pins.h"
+#include "ui.h"
 
 // ---- Display (ST7796 family, 320x480), shared SPI bus ----
 // NOTE: Arduino_HWSPI::begin() calls SPI.begin(sck, miso, mosi) on the
@@ -33,10 +34,14 @@ Arduino_DataBus *bus = new Arduino_HWSPI(
 Arduino_GFX *gfx = new Arduino_ST7796(
     bus, PIN_TFT_RST, /*rotation*/ 0, /*ips*/ true, /*width*/ 320, /*height*/ 480);
 
-// ---- Rotary encoder ----
+// ---- Rotary encoder -> UI input events ----
 ESP32Encoder encoder;
 int64_t lastEncoderCount = 0;
-bool lastButtonState = HIGH;
+constexpr int ENC_COUNTS_PER_STEP = 1; // counts per detent (raise if one click moves 2 rows)
+constexpr int ENC_DIRECTION = 1;       // set to -1 if turning right moves UP the list
+constexpr uint32_t BTN_DEBOUNCE_MS = 30;
+constexpr uint32_t BTN_LONG_PRESS_MS = 600;
+bool displayOk = false;
 
 // ---- Backlight dimming (PWM on PIN_TFT_BL) ----
 constexpr int BL_PWM_FREQ_HZ = 5000;
@@ -53,6 +58,17 @@ void updateOnboardPixel() {
   onboardPixel.setBrightness(brightness); // 0-255, same scale as backlight
   onboardPixel.setPixelColor(0, onboardPixel.Color(255, 255, 255));
   onboardPixel.show();
+}
+
+// Used by the UI's Brightness screen (declared in ui.h).
+constexpr int BRIGHTNESS_MIN = 8; // never fully black, or the menu can't be seen
+int getBrightness() { return brightness; }
+void setBrightness(int value) {
+  if (value < BRIGHTNESS_MIN) value = BRIGHTNESS_MIN;
+  if (value > 255) value = 255;
+  brightness = value;
+  ledcWrite(PIN_TFT_BL, brightness);
+  updateOnboardPixel();
 }
 
 // ---- SD card state ----
@@ -75,6 +91,7 @@ void setupDisplay() {
     return;
   }
   Serial.println("OK.");
+  displayOk = true;
 
   gfx->fillScreen(RGB565_BLACK);
   gfx->setCursor(10, 10);
@@ -226,33 +243,66 @@ void setup() {
     }
   }
 
-  Serial.println("Setup complete. Turn the encoder / press its button; watch Serial.");
+  // Leave the boot/SD summary up briefly, then hand the screen to the menu UI.
+  if (displayOk) {
+    delay(1500);
+    uiSetSdStatus(sdMounted);
+    uiBegin(gfx);
+  }
+  Serial.println("Setup complete. Menu UI running.");
+}
+
+// Turn knob counts into one Next/Prev event per detent.
+InputEvent pollEncoder() {
+  int64_t diff = encoder.getCount() - lastEncoderCount;
+  if (diff >= ENC_COUNTS_PER_STEP) {
+    lastEncoderCount += ENC_COUNTS_PER_STEP;
+    return ENC_DIRECTION > 0 ? InputEvent::Next : InputEvent::Prev;
+  }
+  if (diff <= -ENC_COUNTS_PER_STEP) {
+    lastEncoderCount -= ENC_COUNTS_PER_STEP;
+    return ENC_DIRECTION > 0 ? InputEvent::Prev : InputEvent::Next;
+  }
+  return InputEvent::None;
+}
+
+// Short press (released before 600 ms) = Select; hold 600 ms = Back.
+InputEvent pollButton() {
+  static bool lastRaw = HIGH;
+  static uint32_t lastChange = 0;
+  static bool down = false;
+  static bool longFired = false;
+  static uint32_t downAt = 0;
+
+  bool raw = digitalRead(PIN_ENC_SW);
+  uint32_t now = millis();
+  if (raw != lastRaw) {
+    lastRaw = raw;
+    lastChange = now;
+  }
+  if (now - lastChange < BTN_DEBOUNCE_MS) return InputEvent::None;
+
+  bool pressed = (raw == LOW);
+  if (pressed && !down) {
+    down = true;
+    downAt = now;
+    longFired = false;
+  } else if (pressed && down && !longFired && now - downAt >= BTN_LONG_PRESS_MS) {
+    longFired = true;
+    return InputEvent::Back;
+  } else if (!pressed && down) {
+    down = false;
+    if (!longFired) return InputEvent::Select;
+  }
+  return InputEvent::None;
 }
 
 void loop() {
-  int64_t count = encoder.getCount();
-  if (count != lastEncoderCount) {
-    int64_t delta = count - lastEncoderCount;
-    if (delta > 8) delta = 8;
-    if (delta < -8) delta = -8;
-    brightness += (int)delta;
-    if (brightness < 0) brightness = 0;
-    if (brightness > 255) brightness = 255;
-    ledcWrite(PIN_TFT_BL, brightness);
-    updateOnboardPixel();
-    Serial.printf("Backlight + NeoPixel brightness: %d/255\n", brightness);
-    lastEncoderCount = count;
-  }
-
-  bool buttonState = digitalRead(PIN_ENC_SW);
-  if (buttonState != lastButtonState) {
-    Serial.println(buttonState == LOW ? "Encoder button: PRESSED" : "Encoder button: released");
-    lastButtonState = buttonState;
-  }
-
-  static uint32_t lastBeat = 0;
-  if (millis() - lastBeat >= 5000) {
-    lastBeat = millis();
-    Serial.println("alive...");
+  InputEvent ev = pollEncoder();
+  if (ev == InputEvent::None) ev = pollButton();
+  if (ev != InputEvent::None) {
+    static const char *names[] = {"None", "Next", "Prev", "Select", "Back"};
+    Serial.printf("UI: %s\n", names[(int)ev]);
+    uiHandle(ev);
   }
 }

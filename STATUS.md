@@ -12,7 +12,24 @@
 ---
 
 ## ⚠️ In-progress / unstable
-Nothing in progress. Everything wired so far works on the real board.
+- **Menu UI just added (2026-12-10), not yet tested by hand.** It builds,
+  flashes and boots into the menu, but nobody has turned the knob through
+  it yet. Unverified: knob direction (`ENC_DIRECTION` in main.cpp), one
+  row per click (`ENC_COUNTS_PER_STEP`), long-press back.
+
+## Menu UI (UI shell only — features are NOT implemented)
+- User's direction: build the UI to *enter* features, not the features
+  themselves. Every feature is a `Placeholder` item ("Not built yet").
+- Engine: `include/ui.h` + `src/ui.cpp` (generic, menu stack, partial
+  redraw on move, scroll arrows). Layout/labels: `src/menus.cpp` — edit
+  only that file to add, rename or remove entries.
+- Controls: turn = move, short press = open, hold 600 ms = back.
+- Only working screen: Settings → Brightness (backlight + NeoPixel,
+  min 8/255 so the screen never goes fully black). The knob no longer
+  changes brightness directly.
+- Current menu: Radios (Radio 1/2/3), SD Card (Browse Files, Card Info),
+  Tools, Settings (Brightness, LED Color, About). Placeholder names —
+  waiting on the user's real list.
 
 ## Current state of the firmware (`src/main.cpp`), all verified on hardware
 - **Display**: ST7796 320x480 via Arduino_GFX `Arduino_HWSPI` (shared bus
