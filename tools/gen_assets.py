@@ -326,55 +326,26 @@ def icon_chevron_thin(pen):
     pen.line([(38, 22), (62, 50), (38, 78)], w=6)
 
 
-# microSD icon in Project-SKULLBREAKER-v2's style (MainMenu.cpp
-# drawStatusBar): outlined card, clipped top-left corner, four contacts,
-# "SD" lettering. Redrawn for V3 at 22 x 20 with 2 px strokes so it has
-# the same weight as V3's other icons. "#" = ink.
-SD_ART = [
-    "......##############..",
-    ".....################.",
-    "....##..............##",
-    "...##...##.##.##.##.##",
-    "..##....##.##.##.##.##",
-    ".##.....##.##.##.##.##",
-    "##......##.##.##.##.##",
-    "##..................##",
-    "##..................##",
-    "##..######..#####...##",
-    "##..######..######..##",
-    "##..##......##..##..##",
-    "##..######..##..##..##",
-    "##..######..##..##..##",
-    "##......##..##..##..##",
-    "##..######..######..##",
-    "##..######..#####...##",
-    "##..................##",
-    "######################",
-    "######################",
-]
-SD_W, SD_H = len(SD_ART[0]), len(SD_ART)
-assert all(len(r) == SD_W for r in SD_ART)
-
-
+# microSD card icon, drawn smooth (anti-aliased stroke) to match the rest
+# of the firmware's icons: outlined card with a clipped top-left corner and
+# four contact pads. Used for ICON_SD and, downscaled, the status bar.
 def icon_sd(pen):
-    # The pixel art scaled into the icon box (crisp blocks, V2 look).
-    u = 84.0 / SD_W
-    ox, oy = (100 - SD_W * u) / 2, (100 - SD_H * u) / 2
-    for y, row in enumerate(SD_ART):
-        for x, ch in enumerate(row):
-            if ch == "#":
-                a, b = pen.p(ox + x * u, oy + y * u), pen.p(ox + (x + 1) * u, oy + (y + 1) * u)
-                pen.d.rectangle((a[0], a[1], b[0] - 1, b[1] - 1), fill=255)
+    body = [(39, 13), (84, 13), (84, 89), (23, 89), (23, 31), (39, 13)]
+    pen.line(body)                       # closed card outline
+    for cx in (45, 54, 63, 72):          # top contact pads
+        pen.line([(cx, 24), (cx, 36)], w=5)
 
 
 def sd_status_mask(scale=1):
-    """Status-bar SD icon: the pixel art at 1:1 (22 x 20)."""
-    img = Image.new("L", (SD_W, SD_H), 0)
-    for y, row in enumerate(SD_ART):
-        for x, ch in enumerate(row):
-            if ch == "#":
-                img.putpixel((x, y), 255)
-    return img
+    """Status-bar SD icon: the smooth icon cropped and fit to 18 px tall."""
+    pen = Pen(72)
+    icon_sd(pen)
+    img = pen.done(72)
+    bb = img.getbbox()
+    img = img.crop(bb)
+    h = 18
+    w = max(1, round(img.width * h / img.height))
+    return img.resize((w, h), Image.LANCZOS).point(lambda v: min(255, int(v * 1.15)))
 
 
 def icon_display(pen):

@@ -184,33 +184,45 @@ void swatch(float cx, float cy, float r, uint32_t rgb, uint16_t ringBg) {
 }
 
 // --------------------------------------------------------- chrome: status
-void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
-  // Placeholder: no fuel gauge wired yet, so no level and "--%".
-  const int bw = classic() ? 26 : 24, bh = classic() ? 13 : 12;
-  const int bx = rightX - bw - 3, by = cy - bh / 2;
-  rd::strokeRoundRect(bx, by, bw, bh, 3, classic() ? 1 : 2, c);
-  rd::fillRoundRect(bx + bw, cy - 3, 3, 6, 1, c);
+int battery(int rightX, int cy, uint16_t c, const AAFont &f) {
+  // Placeholder: no fuel gauge wired yet, so an empty cell and "--%".
+  const int bw = classic() ? 24 : 22, bh = classic() ? 12 : 11;
+  const int bx = rightX - bw - 2, by = cy - bh / 2;
+  rd::strokeRoundRect(bx, by, bw, bh, 2, classic() ? 1 : 2, c);
+  rd::fillRoundRect(bx + bw, cy - 2, 2, 4, 1, c);
+  const int tx = bx - 6 - rd::textWidth(f, "--%");
   rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2 + (classic() ? 2 : 0), "--%", c);
+  return tx; // left edge of the whole battery group
 }
 
 // V2-style SD card glyph (22x20 pixel art). Dim = no card, red = pulled.
 void sdStatus(int x, int y, uint16_t c) { rd::mask(SD_STATUS, x, y, c); }
 
+constexpr int BAR_H = 32; // Modern top bar height
 void statusBar() {
   const Pal &p = P();
   const bool sd = storageInfo().mounted;
-  const uint16_t sdOff = storageInfo().removed ? hex(0xFF4D5E) : p.text3;
+  const bool light = settings.mode == MODE_LIGHT;
+  const uint16_t sdCol = storageInfo().removed ? hex(0xFF4D5E) : (sd ? p.text : p.text3);
   if (classic()) {
     rd::fillRect(0, 0, W, C_BAR_H, p.bar);
     rd::fillRect(0, C_BAR_H - 1, W, 1, p.line);
-    sdStatus(8, (C_BAR_H - SD_STATUS.h) / 2, sd ? p.text : sdOff);
-    battery(W - 8, 14, p.text2, FONT_PX2);
+    const int cy = C_BAR_H / 2;
+    sdStatus(9, cy - SD_STATUS.h / 2, sdCol);
+    battery(W - 9, cy, p.text2, FONT_PX2);
     return;
   }
-  rd::mask(LOGO_SMALL, 14, 8, A() == p.bg ? p.text : INK());
-  rd::text(FONT_SMALL, 14 + LOGO_SMALL.w + 9, 11, "SKULL BREAKER", p.text2, 1);
-  battery(W - 14, 19, p.text3, FONT_SMALL);
-  sdStatus(W - 104, 19 - SD_STATUS.h / 2, sd ? INK() : sdOff);
+  // Modern: a defined bar (subtle fill + hairline) so it doesn't float.
+  const int cy = BAR_H / 2 - 1;
+  rd::fillRect(0, 0, W, BAR_H, rd::blend(p.surf, p.bg, 120));
+  rd::fillRect(0, BAR_H - 1, W, 1, p.line);
+  // left: brand
+  rd::mask(LOGO_SMALL, 14, cy - LOGO_SMALL.h / 2, light ? INK() : A());
+  rd::text(FONT_SMALL, 14 + LOGO_SMALL.w + 9, cy - rd::lineHeight(FONT_SMALL) / 2, "SKULL BREAKER",
+           p.text2, 2);
+  // right: SD icon grouped with the battery
+  const int bx = battery(W - 14, cy, p.text2, FONT_SMALL);
+  sdStatus(bx - 13 - SD_STATUS.w, cy - SD_STATUS.h / 2, sdCol);
 }
 
 void header(const char *title, const char *sub) {
