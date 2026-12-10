@@ -50,6 +50,7 @@ void keepVisible(int sel, int &top, int count);
 void scrollbar(int top, int count);
 // Draws a scrolling list of `count` rows; rowAt(i, row) fills row i.
 void list(int sel, int &top, int count, void (*rowAt)(int i, Row &r));
+void moveList(int steps, int &sel, int top, int count, void (*rowAt)(int i, Row &r));
 void heroIcon(const AlphaMask *icon, int by, uint16_t tint); // icon: 3-size set
 // Label/value card (Modern) or V2 info rows (Classic). Returns bottom y.
 int infoTable(int y0, const char *const *keys, char (*vals)[28], int n, int accentRow);

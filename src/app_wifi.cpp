@@ -222,8 +222,7 @@ bool scanTick() {
 }
 
 void scanMove(int steps) {
-  if (view != View::List || groupN == 0) return;
-  sel = constrain(sel + steps, 0, groupN - 1);
+  if (view == View::List) kit::moveList(steps, sel, top, groupN, listRow);
 }
 
 void scanSelect() {
