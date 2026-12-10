@@ -37,10 +37,9 @@ Arduino_GFX *gfx = new Arduino_ST7796(
 // ---- Rotary encoder -> UI input events ----
 ESP32Encoder encoder;
 int64_t lastEncoderCount = 0;
-constexpr int ENC_COUNTS_PER_STEP = 1; // counts per detent (raise if one click moves 2 rows)
+constexpr int ENC_COUNTS_PER_STEP = 2; // half-quad = 2 counts per detent; was 1 (moved on half a click)
 constexpr int ENC_DIRECTION = 1;       // set to -1 if turning right moves UP the list
 constexpr uint32_t BTN_DEBOUNCE_MS = 30;
-constexpr uint32_t BTN_LONG_PRESS_MS = 600;
 bool displayOk = false;
 
 // ---- Backlight dimming (PWM on PIN_TFT_BL) ----
@@ -202,6 +201,7 @@ void setupEncoder() {
   encoder.setFilter(500); // must come after attach, see note in history
   encoder.setCount(0);
   pinMode(PIN_ENC_SW, INPUT_PULLUP);
+  pinMode(PIN_BOOT_BTN, INPUT_PULLUP);
   Serial.println("Encoder: attached (A/B quadrature + push button, filtered).");
 }
 
@@ -266,43 +266,37 @@ InputEvent pollEncoder() {
   return InputEvent::None;
 }
 
-// Short press (released before 600 ms) = Select; hold 600 ms = Back.
-InputEvent pollButton() {
-  static bool lastRaw = HIGH;
-  static uint32_t lastChange = 0;
-  static bool down = false;
-  static bool longFired = false;
-  static uint32_t downAt = 0;
-
-  bool raw = digitalRead(PIN_ENC_SW);
-  uint32_t now = millis();
-  if (raw != lastRaw) {
-    lastRaw = raw;
-    lastChange = now;
+// Debounced active-low button: returns true once per press.
+struct Button {
+  uint8_t pin;
+  bool lastRaw = HIGH;
+  bool stable = HIGH;
+  uint32_t lastChange = 0;
+  explicit Button(uint8_t p) : pin(p) {}
+  bool pressed() {
+    bool raw = digitalRead(pin);
+    uint32_t now = millis();
+    if (raw != lastRaw) {
+      lastRaw = raw;
+      lastChange = now;
+    }
+    if (now - lastChange >= BTN_DEBOUNCE_MS && raw != stable) {
+      stable = raw;
+      return stable == LOW;
+    }
+    return false;
   }
-  if (now - lastChange < BTN_DEBOUNCE_MS) return InputEvent::None;
-
-  bool pressed = (raw == LOW);
-  if (pressed && !down) {
-    down = true;
-    downAt = now;
-    longFired = false;
-  } else if (pressed && down && !longFired && now - downAt >= BTN_LONG_PRESS_MS) {
-    longFired = true;
-    return InputEvent::Back;
-  } else if (!pressed && down) {
-    down = false;
-    if (!longFired) return InputEvent::Select;
-  }
-  return InputEvent::None;
-}
+};
+Button selectBtn(PIN_ENC_SW); // encoder push = Select
+Button backBtn(PIN_BOOT_BTN); // onboard BOOT = Back
 
 void loop() {
   InputEvent ev = pollEncoder();
-  if (ev == InputEvent::None) ev = pollButton();
+  if (ev == InputEvent::None && selectBtn.pressed()) ev = InputEvent::Select;
+  if (ev == InputEvent::None && backBtn.pressed()) ev = InputEvent::Back;
   if (ev != InputEvent::None) {
     static const char *names[] = {"None", "Next", "Prev", "Select", "Back"};
-    Serial.printf("UI: %s\n", names[(int)ev]);
+    Serial.printf("UI: %s (encoder count %lld)\n", names[(int)ev], encoder.getCount());
     uiHandle(ev);
   }
 }

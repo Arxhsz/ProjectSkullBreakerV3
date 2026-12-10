@@ -56,7 +56,12 @@
 // ---- Rotary encoder (EC11-style: A, B, push-button) ----
 #define PIN_ENC_A          1
 #define PIN_ENC_B          2
-#define PIN_ENC_SW        17   // INPUT_PULLUP, active low
+#define PIN_ENC_SW        17   // INPUT_PULLUP, active low — UI "select"
+
+// ---- Onboard BOOT button — UI "back" ----
+// GPIO0 is a strapping pin: holding it during reset enters download mode,
+// which is normal. After boot it's a plain input (board has a pull-up).
+#define PIN_BOOT_BTN       0
 
 // ---- NRF24L01+ PA/LNA radio #1 ----
 #define PIN_NRF1_CE        4
