@@ -10,7 +10,9 @@ off items here. Keep it current — this is read alongside STATUS.md.
 
 - [x] WiFi passive sniffers (promiscuous): probe/beacon/station/deauth/
       packet/EAPOL/pwnagotchi/hidden/security/vendor (2026-12-10)
-- [ ] Optional 3rd layout: v2 dense structure with the modern look
+- [x] Group matching SSIDs and show their channels in Scan Networks and Beacons
+- [x] Add Modern Compact as the third layout option
+- [ ] Check physical panel quality at 60 MHz while scrolling
 - [ ] (attacks stay UI-only unless the user scopes an authorized lab build)
 
 ## Done
