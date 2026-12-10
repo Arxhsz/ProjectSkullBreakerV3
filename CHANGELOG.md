@@ -25,3 +25,21 @@ any single AI's context window.
   (`esp32-s3-devkitc-1`, Arduino framework, placeholder board/pins) and
   `src/main.cpp` (serial boot message + heartbeat, no feature code).
   Not yet build-verified (`pio run` hasn't been run from this session).
+
+## 2026-12-09 (later still) — Claude (Sonnet 5)
+- Read the user's actual AliExpress order history (via computer-use,
+  screen-reading only) to confirm real hardware instead of guessing:
+  ESP32-S3-N16R8, a 3.5" SPI TFT (ST7789V/ST7796S driver family,
+  320x480), a MAX17048 battery fuel-gauge module (easy to mistake for a
+  rotary encoder from thumbnails alone — it is not one), 3x EByte
+  E01-2G4M27D NRF24L01+ PA/LNA radios, an Adafruit 4682 microSD
+  breakout, and 2x TPS63802 buck-boost modules. No rotary encoder
+  appears in the visible order history; user says they already have one,
+  exact model unconfirmed.
+- Added `include/pins.h` with the full pin map for the above, plus a
+  standard EC11-style rotary encoder (A/B/SW) pending model confirmation.
+- Decision: TFT + microSD + all 3 NRF24L01 radios share one physical SPI
+  bus (SCK/MOSI/MISO) with individual CS/CE pins per device — standard
+  practice, not a conflict. Recorded in STATUS.md and in the pins.h
+  header comment.
+- Wired `#include "pins.h"` into `src/main.cpp` (still no driver code).

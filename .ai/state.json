@@ -10,12 +10,24 @@
   "decisions": {
     "start_approach": "fresh_rewrite_not_ported_from_v1_v2",
     "decided_on": "2026-12-09",
-    "decided_by": "user"
+    "decided_by": "user",
+    "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h"
   },
+  "confirmed_hardware": {
+    "mcu": "ESP32-S3-N16R8",
+    "display": "3.5in SPI TFT, ST7789V/ST7796S driver family, 320x480",
+    "battery_monitor": "MAX17048 fuel gauge, I2C/STEMMA QT",
+    "radios": "3x EByte E01-2G4M27D (NRF24L01+ PA/LNA)",
+    "storage": "Adafruit 4682 microSD breakout, SPI",
+    "power": "2x TPS63802 buck-boost modules",
+    "rotary_encoder": "user has one already; exact model unconfirmed, pin map assumes standard EC11-style A/B+SW"
+  },
+  "pin_map_file": "include/pins.h",
   "in_progress": [],
-  "next_step": "Verify the PlatformIO skeleton builds (pio run), then decide real board/pin map and start adding modules one at a time.",
+  "next_step": "Confirm exact rotary encoder part, verify platformio build, then wire display driver code against include/pins.h.",
   "open_questions": [
-    "Permanent local folder location for this project (GitHub repo is the durable backup regardless)?"
+    "Permanent local folder location for this project (GitHub repo is the durable backup regardless)?",
+    "Exact rotary encoder model/pinout?"
   ],
   "blockers": [],
   "related_prior_projects": [

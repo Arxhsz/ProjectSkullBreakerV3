@@ -4,12 +4,14 @@
 // features on top of this, one module/commit at a time.
 
 #include <Arduino.h>
+#include "pins.h"
 
 void setup() {
   Serial.begin(115200);
   delay(500);
   Serial.println();
   Serial.println("Project Skull Breaker v3 — boot OK (fresh start, no modules yet)");
+  Serial.println("Pin map loaded from include/pins.h — see that file for the full wiring list.");
 }
 
 void loop() {
