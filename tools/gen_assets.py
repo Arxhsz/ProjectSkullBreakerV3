@@ -25,8 +25,11 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "assets")
-FONT_INTER = os.path.join(ASSETS, "fonts", "InterVariable.ttf")
-FONT_MONO = os.path.join(ASSETS, "fonts", "JetBrainsMono-Variable.ttf")
+FONTS_DIR = os.path.join(ASSETS, "fonts")
+F_RUSSO = os.path.join(FONTS_DIR, "RussoOne-Regular.ttf")         # logo / headings
+F_CHAKRA_MED = os.path.join(FONTS_DIR, "ChakraPetch-Medium.ttf")   # small text
+F_CHAKRA_SEMI = os.path.join(FONTS_DIR, "ChakraPetch-SemiBold.ttf")  # labels
+F_SHARE_MONO = os.path.join(FONTS_DIR, "ShareTechMono-Regular.ttf")  # boot log / values
 
 PREVIEW = sys.argv[1] if len(sys.argv) > 1 else None
 
@@ -36,15 +39,54 @@ SMALL_LOGO_H = 22       # status-bar logo height (px)
 ICON_SIZES = (20, 24, 40, 72)
 ASCII = "".join(chr(c) for c in range(32, 127))
 
+UPPER = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 FONTS = [
-    # name,        file,       size, weight, charset
-    ("FONT_TITLE", FONT_INTER, 22, 700, ASCII),
-    ("FONT_LABEL", FONT_INTER, 17, 600, ASCII),
-    ("FONT_SMALL", FONT_INTER, 13, 500, ASCII),
-    ("FONT_MONO",  FONT_MONO,  12, 600, ASCII),
-    ("FONT_BRAND", FONT_INTER, 19, 800, " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"),
-    ("FONT_BIG",   FONT_INTER, 48, 700, " 0123456789%"),
+    # name,        file,           size, charset
+    ("FONT_TITLE", F_RUSSO,        23, ASCII),
+    ("FONT_LABEL", F_CHAKRA_SEMI,  18, ASCII),
+    ("FONT_SMALL", F_CHAKRA_MED,   14, ASCII),
+    ("FONT_MONO",  F_SHARE_MONO,   14, ASCII),
+    ("FONT_BRAND", F_RUSSO,        19, UPPER),
+    ("FONT_BIG",   F_RUSSO,        52, " 0123456789%"),
 ]
+WORDMARK_H = 34  # "V3" traced from assets/v3_wordmark_reference.webp
+
+# V2's native 5x7 display font (from Project-SKULLBREAKER-v2, src/ui/MainMenu.cpp),
+# used by the Classic V2 layout. Rows use the low 5 bits. Lowercase = uppercase.
+PIXEL_GLYPHS = {
+    'A': (0x0E,0x11,0x11,0x1F,0x11,0x11,0x11), 'B': (0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E),
+    'C': (0x0F,0x10,0x10,0x10,0x10,0x10,0x0F), 'D': (0x1E,0x11,0x11,0x11,0x11,0x11,0x1E),
+    'E': (0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F), 'F': (0x1F,0x10,0x10,0x1E,0x10,0x10,0x10),
+    'G': (0x0F,0x10,0x10,0x17,0x11,0x11,0x0E), 'H': (0x11,0x11,0x11,0x1F,0x11,0x11,0x11),
+    'I': (0x1F,0x04,0x04,0x04,0x04,0x04,0x1F), 'J': (0x07,0x02,0x02,0x02,0x12,0x12,0x0C),
+    'K': (0x11,0x12,0x14,0x18,0x14,0x12,0x11), 'L': (0x10,0x10,0x10,0x10,0x10,0x10,0x1F),
+    'M': (0x11,0x1B,0x15,0x15,0x11,0x11,0x11), 'N': (0x11,0x19,0x15,0x13,0x11,0x11,0x11),
+    'O': (0x0E,0x11,0x11,0x11,0x11,0x11,0x0E), 'P': (0x1E,0x11,0x11,0x1E,0x10,0x10,0x10),
+    'Q': (0x0E,0x11,0x11,0x11,0x15,0x12,0x0D), 'R': (0x1E,0x11,0x11,0x1E,0x14,0x12,0x11),
+    'S': (0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E), 'T': (0x1F,0x04,0x04,0x04,0x04,0x04,0x04),
+    'U': (0x11,0x11,0x11,0x11,0x11,0x11,0x0E), 'V': (0x11,0x11,0x11,0x11,0x11,0x0A,0x04),
+    'W': (0x11,0x11,0x11,0x15,0x15,0x1B,0x11), 'X': (0x11,0x11,0x0A,0x04,0x0A,0x11,0x11),
+    'Y': (0x11,0x11,0x0A,0x04,0x04,0x04,0x04), 'Z': (0x1F,0x01,0x02,0x04,0x08,0x10,0x1F),
+    '0': (0x0E,0x11,0x13,0x15,0x19,0x11,0x0E), '1': (0x04,0x0C,0x04,0x04,0x04,0x04,0x0E),
+    '2': (0x0E,0x11,0x01,0x02,0x04,0x08,0x1F), '3': (0x1E,0x01,0x01,0x0E,0x01,0x01,0x1E),
+    '4': (0x02,0x06,0x0A,0x12,0x1F,0x02,0x02), '5': (0x1F,0x10,0x10,0x1E,0x01,0x01,0x1E),
+    '6': (0x0E,0x10,0x10,0x1E,0x11,0x11,0x0E), '7': (0x1F,0x01,0x02,0x04,0x08,0x08,0x08),
+    '8': (0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E), '9': (0x0E,0x11,0x11,0x0F,0x01,0x01,0x0E),
+    '-': (0x00,0x00,0x00,0x1F,0x00,0x00,0x00), '.': (0x00,0x00,0x00,0x00,0x00,0x06,0x06),
+    '/': (0x01,0x02,0x04,0x08,0x10,0x00,0x00), ':': (0x00,0x04,0x04,0x00,0x04,0x04,0x00),
+    '%': (0x19,0x1A,0x04,0x08,0x16,0x06,0x00), '_': (0x00,0x00,0x00,0x00,0x00,0x00,0x1F),
+    '?': (0x0E,0x11,0x01,0x02,0x04,0x00,0x04), '+': (0x00,0x04,0x04,0x1F,0x04,0x04,0x00),
+    '>': (0x10,0x08,0x04,0x02,0x04,0x08,0x10), '<': (0x01,0x02,0x04,0x08,0x04,0x02,0x01),
+    '=': (0x00,0x1F,0x00,0x1F,0x00,0x00,0x00),
+    # Added for v3 (not in V2's table):
+    '#': (0x0A,0x1F,0x0A,0x0A,0x1F,0x0A,0x00), '(': (0x02,0x04,0x08,0x08,0x08,0x04,0x02),
+    ')': (0x08,0x04,0x02,0x02,0x02,0x04,0x08), ',': (0x00,0x00,0x00,0x00,0x06,0x02,0x04),
+    '!': (0x04,0x04,0x04,0x04,0x04,0x00,0x04), "'": (0x04,0x04,0x08,0x00,0x00,0x00,0x00),
+    '[': (0x0E,0x08,0x08,0x08,0x08,0x08,0x0E), ']': (0x0E,0x02,0x02,0x02,0x02,0x02,0x0E),
+    '*': (0x00,0x15,0x0E,0x1F,0x0E,0x15,0x00), '"': (0x0A,0x0A,0x00,0x00,0x00,0x00,0x00),
+    '|': (0x04,0x04,0x04,0x04,0x04,0x04,0x04), '&': (0x0C,0x12,0x14,0x08,0x15,0x12,0x0D),
+}
+PIXEL_FONTS = [("FONT_PX2", 2), ("FONT_PX3", 3)]
 
 
 # ================================================================= logo
@@ -163,6 +205,10 @@ class Pen:
     def poly(self, pts, fill=255):
         self.d.polygon([self.p(*q) for q in pts], fill=fill)
 
+    def rotate(self, deg):
+        self.img = self.img.rotate(deg, resample=Image.BICUBIC, center=(self.S / 2, self.S / 2))
+        self.d = ImageDraw.Draw(self.img)
+
     def done(self, size):
         return self.img.resize((size, size), Image.BOX)
 
@@ -187,11 +233,26 @@ def icon_radio(pen):
         pen.arc(50, 38, r, -40, 40)
 
 
+def wrench_shape(pen, fill=255):
+    """Open-end wrench on a 45 degree diagonal: jaw top-right, handle to bottom-left."""
+    d = 1 / math.sqrt(2)
+    hx, hy = 64, 36           # head centre
+    pen.line([(hx - 8, hy + 8), (24, 76)], w=13, fill=fill)
+    pen.dot(hx, hy, 20, fill=fill)
+    # Jaw slot, opening away from the handle (towards top-right).
+    ux, uy = d, -d            # along the slot
+    vx, vy = d, d             # across the slot
+    hw, depth = 7.5, 26
+    pts = [(hx - vx * hw, hy - vy * hw), (hx + vx * hw, hy + vy * hw),
+           (hx + vx * hw + ux * depth, hy + vy * hw + uy * depth),
+           (hx - vx * hw + ux * depth, hy - vy * hw + uy * depth)]
+    pen.poly(pts, fill=0)
+    pen.dot(hx, hy, hw, fill=0)      # round bottom of the slot
+    pen.dot(24, 76, 3.4, fill=0)     # hanging hole
+
+
 def icon_tools(pen):
-    pen.line([(24, 76), (56, 44)], w=14)
-    pen.dot(63, 37, 21)
-    pen.dot(76, 24, 11, fill=0)   # open jaw
-    pen.dot(24, 76, 3.2, fill=0)  # hanging hole
+    wrench_shape(pen)
 
 
 def icon_settings(pen):
@@ -267,31 +328,177 @@ def icon_sd(pen):
         pen.poly([(x - 4, 16), (x + 4, 16), (x + 4, 32), (x - 4, 32)], fill=0)
 
 
+def icon_display(pen):
+    a, b = pen.p(12, 18), pen.p(88, 68)
+    pen.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=8 * pen.u, outline=255,
+                            width=round(STROKE * pen.u))
+    pen.line([(50, 70), (50, 82)])
+    pen.line([(32, 84), (68, 84)])
+
+
+def icon_led(pen):
+    # LED: dome + two legs, with three light rays
+    pen.arc(50, 46, 16, 180, 360)
+    pen.line([(34, 46), (34, 64), (66, 64), (66, 46)])
+    pen.line([(42, 66), (42, 88)])
+    pen.line([(58, 66), (58, 80)])
+    for ang in (-150, -90, -30):
+        t = math.radians(ang)
+        pen.line([(50 + 27 * math.cos(t), 46 + 27 * math.sin(t)),
+                  (50 + 36 * math.cos(t), 46 + 36 * math.sin(t))])
+
+
+def icon_battery(pen):
+    a, b = pen.p(10, 30), pen.p(82, 70)
+    pen.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=8 * pen.u, outline=255,
+                            width=round(STROKE * pen.u))
+    a, b = pen.p(86, 42), pen.p(93, 58)
+    pen.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=2 * pen.u, fill=255)
+    a, b = pen.p(21, 41), pen.p(48, 59)
+    pen.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=3 * pen.u, fill=255)
+
+
+def icon_system(pen):
+    a, b = pen.p(26, 26), pen.p(74, 74)
+    pen.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=8 * pen.u, outline=255,
+                            width=round(STROKE * pen.u))
+    a, b = pen.p(40, 40), pen.p(60, 60)
+    pen.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=3 * pen.u, fill=255)
+    for k in (38, 50, 62):
+        pen.line([(k, 10), (k, 20)], w=6.5)
+        pen.line([(k, 80), (k, 90)], w=6.5)
+        pen.line([(10, k), (20, k)], w=6.5)
+        pen.line([(80, k), (90, k)], w=6.5)
+
+
+def icon_folder(pen):
+    pen.poly([(10, 24), (40, 24), (48, 33), (90, 33), (90, 80), (10, 80)])
+    pen.poly([(17, 42), (83, 42), (83, 73), (17, 73)], fill=0)
+
+
+def icon_file(pen):
+    pen.poly([(22, 10), (60, 10), (78, 28), (78, 90), (22, 90)])
+    pen.poly([(29, 17), (56, 17), (56, 32), (71, 32), (71, 83), (29, 83)], fill=0)
+    for y in (46, 58, 70):
+        pen.line([(37, y), (63, y)], w=5.5)
+
+
+def icon_restore(pen):
+    pen.arc(50, 52, 30, 200, 470)
+    # arrow head at the arc start (angle 200 deg)
+    t = math.radians(200)
+    x0, y0 = 50 + 30 * math.cos(t), 52 + 30 * math.sin(t)
+    pen.poly([(x0 - 14, y0 - 4), (x0 + 10, y0 - 12), (x0 + 2, y0 + 12)])
+
+
+def icon_clock(pen):
+    pen.ring(50, 50, 36)
+    pen.line([(50, 50), (50, 28)])
+    pen.line([(50, 50), (66, 60)])
+
+
+def icon_mode(pen):
+    # crescent moon
+    pen.dot(50, 50, 36)
+    pen.dot(66, 38, 30, fill=0)
+
+
+def icon_rotate(pen):
+    pen.arc(50, 50, 32, -60, 200)
+    t = math.radians(-60)
+    x0, y0 = 50 + 32 * math.cos(t), 50 + 32 * math.sin(t)
+    pen.poly([(x0 - 12, y0 - 10), (x0 + 14, y0 - 6), (x0 + 2, y0 + 14)])
+
+
+def icon_play(pen):
+    pen.poly([(30, 18), (80, 50), (30, 82)])
+
+
+def icon_power(pen):
+    pen.arc(50, 54, 32, -60, 240)
+    pen.line([(50, 12), (50, 48)])
+
+
 ICONS = [
     ("wifi", icon_wifi), ("bluetooth", icon_bluetooth), ("radio", icon_radio),
     ("tools", icon_tools), ("settings", icon_settings),
     ("appearance", icon_appearance), ("layout", icon_layout), ("theme", icon_theme),
     ("brightness", icon_brightness), ("about", icon_about),
     ("check", icon_check), ("chevron", icon_chevron), ("sd", icon_sd),
+    ("display", icon_display), ("led", icon_led), ("battery", icon_battery),
+    ("system", icon_system), ("folder", icon_folder), ("file", icon_file),
+    ("restore", icon_restore), ("clock", icon_clock), ("mode", icon_mode),
+    ("rotate", icon_rotate), ("play", icon_play), ("power", icon_power),
 ]
 
 
+# ------------------------------------------------ hover animations (main menu)
+def poly_partial(pen, pts, frac):
+    """Draw only the first `frac` of a polyline's length."""
+    segs = list(zip(pts, pts[1:]))
+    lens = [math.dist(a, b) for a, b in segs]
+    left = sum(lens) * frac
+    out = [pts[0]]
+    for (a, b), L in zip(segs, lens):
+        if left <= 0:
+            break
+        t = min(1, left / L)
+        out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+        left -= L
+    if len(out) >= 2:
+        pen.line(out)
+
+
+def anim_wifi(pen, f):
+    # dot -> +inner -> +middle -> +outer -> hold
+    pen.dot(50, 78, 7)
+    for k, r in enumerate((21, 37, 53)):
+        if f > k:
+            pen.arc(50, 78, r, 225, 315)
+
+
+def anim_bluetooth(pen, f):
+    poly_partial(pen, [(32, 31), (68, 66), (50, 84), (50, 16), (68, 34), (32, 69)],
+                 min(1.0, (f + 1) / 6))
+
+
+def anim_radio(pen, f):
+    pen.line([(50, 46), (50, 86)])
+    pen.line([(38, 86), (62, 86)])
+    pen.dot(50, 38, 8)
+    for k, r in enumerate((19, 33)):
+        if f > k:
+            pen.arc(50, 38, r, 140, 220)
+            pen.arc(50, 38, r, -40, 40)
+
+
+WRENCH_ANGLES = (0, 9, 16, 9, 0, -9, -16, -9)
+
+
+def anim_tools(pen, f):
+    wrench_shape(pen)
+    pen.rotate(WRENCH_ANGLES[f])
+
+
+def anim_settings(pen, f):
+    icon_settings(pen)
+    pen.rotate(-45 * f / 8)  # 8 teeth: 45 deg is one full period -> seamless
+
+
+ANIMS = [
+    # icon name, frames, ms per frame, frame painter
+    ("wifi", 5, 200, anim_wifi),
+    ("bluetooth", 7, 110, anim_bluetooth),
+    ("radio", 4, 240, anim_radio),
+    ("tools", 8, 85, anim_tools),
+    ("settings", 8, 70, anim_settings),
+]
+ANIM_SIZES = (24, 40)
+
+
 # ================================================================ fonts
-def build_font(path, size, weight, charset):
+def build_font(path, size, charset):
     f = ImageFont.truetype(path, size)
-    axes = f.get_variation_axes()
-    values = []
-    for ax in axes:
-        name = ax["name"]
-        name = name.decode() if isinstance(name, bytes) else name
-        if name.lower().startswith("weight"):
-            values.append(weight)
-        elif name.lower().startswith("optical"):
-            values.append(max(ax["minimum"], min(ax["maximum"], size)))
-        else:
-            values.append(ax["default"])
-    if values:
-        f.set_variation_by_axes(values)
     ascent, descent = f.getmetrics()
     glyphs = []
     for ch in charset:
@@ -305,6 +512,37 @@ def build_font(path, size, weight, charset):
         ImageDraw.Draw(img).text((-x0, -y0), ch, font=f, fill=255, anchor="ls")
         glyphs.append((ch, adv, w, h, x0, y0, img.tobytes()))
     return ascent, descent, glyphs
+
+
+def build_pixel_font(scale):
+    """V2 5x7 font as an AAFont (crisp: coverage is 0 or 255)."""
+    glyphs = []
+    for c in ASCII:
+        rows = PIXEL_GLYPHS.get(c.upper())
+        adv = 6 * scale  # 5 px glyph + 1 px gap, like V2
+        if rows is None or not any(rows):
+            glyphs.append((c, adv, 0, 0, 0, 0, b""))
+            continue
+        img = Image.new("L", (5 * scale, 7 * scale), 0)
+        d = ImageDraw.Draw(img)
+        for r, bits in enumerate(rows):
+            for col in range(5):
+                if bits & (1 << (4 - col)):
+                    d.rectangle((col * scale, r * scale, col * scale + scale - 1,
+                                 r * scale + scale - 1), fill=255)
+        glyphs.append((c, adv, 5 * scale, 7 * scale, 0, -7 * scale, img.tobytes()))
+    return 7 * scale, 2 * scale, glyphs
+
+
+def load_wordmark():
+    """The 'V3' under the skull in the user's reference image, as ink coverage."""
+    im = Image.open(os.path.join(ASSETS, "v3_wordmark_reference.webp")).convert("L")
+    region = im.crop((0, 880, im.size[0], im.size[1]))
+    # Yellow background reads ~226, ink ~0: map 40..200 darkness to 0..255.
+    ink = region.point(lambda v: max(0, min(255, round((215 - v) * 255 / 175))))
+    bbox = ink.point(lambda v: 255 if v > 128 else 0).getbbox()
+    pad = 3
+    return ink.crop((bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad))
 
 
 # ============================================================== emitters
@@ -405,11 +643,47 @@ def main():
         h_lines.append(f"extern const AlphaMask ICON_{name.upper()}[ICON_SIZE_COUNT];")
     previews["icons"] = icon_prev
 
+    # ---- hover animations
+    h_lines += ["", "// Hover animations for main-menu icons (frames at 24 and 40 px).",
+                "struct IconAnim { const AlphaMask *icon; const AlphaMask *f24; const AlphaMask *f40;",
+                "                  uint8_t frames; uint16_t frameMs; };"]
+    anim_prev = []
+    refs_all = []
+    for name, frames, ms, fn in ANIMS:
+        per = {}
+        for sz in ANIM_SIZES:
+            refs = []
+            for f in range(frames):
+                pen = Pen(sz)
+                fn(pen, f)
+                img = pen.done(sz)
+                var = f"ANIM_{name.upper()}_{sz}_{f}"
+                c_lines.append(f"static const uint8_t {var}[] = {{\n{c_bytes(img.tobytes())}\n}};")
+                refs.append(f"{{{var}, {sz}, {sz}}}")
+                if sz == 40:
+                    anim_prev.append((name, f, img))
+            c_lines.append(f"static const AlphaMask ANIM_{name.upper()}_{sz}[] = {{{', '.join(refs)}}};")
+        refs_all.append(f"{{ICON_{name.upper()}, ANIM_{name.upper()}_24, ANIM_{name.upper()}_40, {frames}, {ms}}}")
+    c_lines.append("const IconAnim ICON_ANIMS[] = {\n  " + ",\n  ".join(refs_all) + "\n};")
+    h_lines.append(f"constexpr int ICON_ANIM_COUNT = {len(ANIMS)};")
+    h_lines.append("extern const IconAnim ICON_ANIMS[ICON_ANIM_COUNT];")
+    previews["anims"] = anim_prev
+
+    # ---- V3 wordmark
+    wm_src = load_wordmark()
+    wm = wm_src.resize((round(wm_src.size[0] * WORDMARK_H / wm_src.size[1]), WORDMARK_H), Image.BOX)
+    c_lines.append(f"static const uint8_t WORDMARK_V3_DATA[] = {{\n{c_bytes(wm.tobytes())}\n}};")
+    c_lines.append(f"const AlphaMask WORDMARK_V3 = {{WORDMARK_V3_DATA, {wm.size[0]}, {wm.size[1]}}};")
+    h_lines.append("extern const AlphaMask WORDMARK_V3;")
+    previews["logo"].append(wm)
+
     # ---- fonts
     h_lines.append("")
     font_prev = []
-    for name, path, size, weight, charset in FONTS:
-        ascent, descent, glyphs = build_font(path, size, weight, charset)
+    all_fonts = [(n, build_font(path, size, cs)) for n, path, size, cs in FONTS]
+    all_fonts += [(n, build_pixel_font(sc)) for n, sc in PIXEL_FONTS]
+    for name, (ascent, descent, glyphs) in all_fonts:
+        charset = "".join(g[0] for g in glyphs)
         blob = bytearray()
         infos = []
         for ch, adv, w, h, x0, y0, data in glyphs:
@@ -459,13 +733,15 @@ def write_previews(pv):
         sheet.paste(tint(icons[2 * k + 1]), (10 + k * 84, 40))
     sheet.save(os.path.join(PREVIEW, "icons.png"))
 
-    lines = ["Skull Breaker  WiFi Bluetooth 2.4 GHz Tools Settings",
-             "Appearance  Theme  Layout  Brightness  About 0123",
+    lines = ["Skull Breaker  Settings  Display",
+             "WiFi  Bluetooth  2.4 GHz  Tools  Storage  LED",
+             "Wireless networks  Accent color  SDHC 7.5 GB",
              "[ OK ] SD card   SDHC 7.5 GB   gjpqy",
-             "PROJECT SKULL BREAKER V3", "75%"]
-    sheet = Image.new("RGB", (330 * 2, 60 * len(pv["fonts"])), bg)
+             "PROJECT SKULL BREAKER V3", "75%",
+             "SKULLBREAKER V3 // SELECT MODULE", "SETTINGS  WIFI 2.4GHZ"]
+    sheet = Image.new("RGB", (330 * 2, 75 * len(pv["fonts"])), bg)
     y = 10
-    for (name, ascent, descent, glyphs), text in zip(pv["fonts"], lines + [lines[-1]]):
+    for (name, ascent, descent, glyphs), text in zip(pv["fonts"], lines):
         gmap = {g[0]: g for g in glyphs}
         x = 10
         base = y + ascent
@@ -480,6 +756,14 @@ def write_previews(pv):
             x += adv
         y += ascent + descent + 10
     sheet.save(os.path.join(PREVIEW, "fonts.png"))
+
+    an = pv["anims"]
+    sheet = Image.new("RGB", (10 + 8 * 50, 10 + 5 * 50), bg)
+    row = {}
+    for name, f, img in an:
+        r = row.setdefault(name, len(row))
+        sheet.paste(tint(img), (10 + f * 50, 10 + r * 50))
+    sheet.save(os.path.join(PREVIEW, "anims.png"))
     print("previews in", PREVIEW)
 
 
