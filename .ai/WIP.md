@@ -5,6 +5,37 @@ This file is the step-by-step record the user asked for so a different AI can
 pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
+
+### Codex continuation
+
+- Started from `f87f588` and Claude's unfinished grouping helper in
+  `src/app_wifi.cpp`. Wired grouping into the Scan Networks and Beacons lists.
+- Groups use exact SSID names. Empty SSIDs stay separate. Each group shows
+  its observed 2.4 GHz channels. Scan details and the signal monitor use the
+  strongest AP in the group. The CSV and channel analyzer still use per-AP data.
+- Tested the shared helper with duplicate channels, stronger representatives,
+  distinct case and hidden names, invalid channels, and every channel mask.
+- Added Modern Compact under Settings → Display → Layout after SSID grouping.
+  It uses V2's home grid and eight-row lists with V3's modern theme and fonts.
+- Built and flashed these changes to the ESP32-S3 on COM11. Serial captures
+  confirmed the grid, the denser menus, all three scan layouts, scan details
+  and signal monitor, and a real grouped beacon with two channels.
+- Measured the baseline with serial `T`: scan selection changes were 52.3 ms
+  median in Modern List and 46.2 ms in Modern Compact. Modern Compact
+  Beacons was 46.0 ms median.
+- Changed Scan Networks and Beacons to redraw the previous and new selected
+  rows when both are already visible. A changed viewport, live refresh, or
+  notification still triggers a full draw. Own the live beacon data for the
+  duration of a frame so its partial redraw matches the visible list.
+- Rebuilt and flashed the faster scrolling firmware. A one-row move and
+  return reproduced the original framebuffer in all three layouts. After
+  31 seconds of idling on Scan Networks, a single input still moved the
+  selection. Updated medians: Modern List scan 17.6 ms, Modern Compact scan
+  17.6 ms, and Modern Compact Beacons 17.7 ms.
+- Ran all eight saver previews on hardware. Sampled 30–62.5 fps, with
+  Hyperspace at 30 and the other seven at 42.1–62.5. Restored the original
+  Modern List setting and brightness after the serial pass.
+
 User, in order, asked for:
 1. DONE — Build out ALL passive WiFi sniffers (promiscuous mode). No GPS /
    wardrive (we don't have the hardware). Engine: `src/wifi_sniff.cpp` +
@@ -36,7 +67,7 @@ User, in order, asked for:
    Proposed: long-press encoder = Save to SD, long-press BOOT = Scan again;
    footer shows "HOLD save / rescan". Needs long-press detection in
    main.cpp input + a new AppSpec hook (e.g. void (*hold)(int which)).
-8. TODO (LAST, user said finish everything else first) — New layout OPTION:
+8. Implemented by Codex after SSID grouping — New layout OPTION:
    v2's information-dense layout STRUCTURE but with the modern (not the
    "old Watch Dogs") look. Add as a 3rd layout mode alongside Classic/Modern,
    selectable in Settings. settings.mode currently MODE_* ; layout is a

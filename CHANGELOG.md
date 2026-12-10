@@ -330,3 +330,15 @@ any single AI's context window.
 - Scan + sniffer lists keep the screen awake (no timeout/saver while open).
 - Display SPI 40->60 MHz for faster full-screen flush / snappier scrolling.
 
+## 2026-12-10 (SSID grouping and Modern Compact) — Codex
+
+- Completed Claude's SSID grouping in Scan Networks and Beacons. Named
+  groups show their observed channels and strongest AP. Hidden APs get
+  individual rows, and the CSV retains a record for each AP.
+- Added Modern Compact, which combines the V2 home grid and eight visible
+  list rows with the modern accent colors and fonts.
+- Scan and beacon selection changes repaint two rows when the viewport
+  stays put. Added serial command `T` to time the next 20 UI frames.
+- Built and flashed the ESP32-S3 on COM11. See `.ai/WIP.md` for the
+  source and on-device verification.
+

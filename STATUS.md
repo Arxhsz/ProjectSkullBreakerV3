@@ -5,13 +5,15 @@
 > on right now" — more current than anyone's chat history.
 
 **Last updated:** 2026-12-10
-**Last updated by:** Claude (Opus 5.5), pushed to GitHub
-**Project phase:** 🟢 Core peripherals + full UI shell working on real hardware
+**Last updated by:** Codex
+**Project phase:** Core peripherals, UI and WiFi diagnostics running on real hardware
 **Repo:** https://github.com/Arxhsz/ProjectSkullBreakerV3 (private)
 
 ---
 
 ## ⚠️ In-progress / unstable
+- Physical panel quality at 60 MHz and encoder/BOOT feel still need an
+  on-device check. Serial screenshots come from the framebuffer.
 - **UI pass 3 (2026-12-10): screen savers, SD formatter, notification
   banner.** Verified by device screenshots. **"Format card" was NOT run on
   hardware by Claude**; the user has since formatted their card on the
@@ -22,8 +24,8 @@
   which display fix they need (see open questions).
 
 ## WiFi module (first real feature, 2026-12-10)
-- Passive tools only, per AGENTS.md scope (V2's attack tools — deauth
-  flood, beacon spam, evil portal, etc. — are deliberately NOT ported).
+- WiFi diagnostics use standard network discovery and receive-only
+  monitoring. The Attacks menu contains interface stubs.
 - `src/wifi_scan.cpp` engine: radio off unless a WiFi screen is open;
   async full scans (ch 1-13, hidden incl., ~1.6 s) and single-BSSID quick
   scans for the monitor; CSV save to /wifi/scans/scan_NNNN.csv.
@@ -35,15 +37,17 @@
   - **Channels**: analyzer, one hump per AP, auto-rescan every 4 s,
     least crowded of 1/6/11.
   - Split into two sections (like Marauder / ESP32-DIV / SB v1-v2):
-    - **Sniffers** (passive, listen-only): Scan networks + Channels are
-      built; placeholders for Probe requests, Beacons, Stations, Deauth
-      detector, Packet monitor, EAPOL/PMKID, Pwnagotchi detect, Hidden
-      SSIDs, Security overview, Vendor summary, Wardrive.
+    - **Sniffers**: Scan networks and Channels, plus the ten receive-only
+      views committed in `f87f588`. See `.ai/WIP.md` for the screen list.
     - **Attacks**: `ItemKind::AttackStub` — menu + a red "Interface only -
       does not transmit anything" screen. NO transmit code exists (beacon
       spam, rickroll, deauth flood, probe flood, evil twin, evil portal,
       karma, channel switch). UI mockups only, per AGENTS.md scope.
 - Verified on the device: 7-10 networks found, monitor tracks live RSSI.
+- Scan Networks and Beacons group exact matching SSIDs into one row and
+  show observed 2.4 GHz channels. Hidden APs get separate rows. Scan
+  details and live signal use the group's strongest AP. The CSV and
+  channel analyzer operate on the individual AP records.
 
 ## Input & performance (2026-12-10)
 - Long-press: Button::poll() (src/main.cpp) distinguishes short (on release)
@@ -53,6 +57,10 @@
   rescan (no action rows). Scan + all sniffer lists keep the screen awake.
 - Display SPI raised to 60 MHz (gfx->begin) for faster flush / scrolling.
   If the panel shows noise, lower it in src/main.cpp.
+- Scan and beacon selection redraws now repaint two rows when the viewport
+  stays in place. Measured render and flush on COM11 before and after:
+  Modern List scan 52.3 → 17.6 ms, Modern Compact scan 46.2 → 17.6 ms,
+  and Modern Compact Beacons 46.0 → 17.7 ms (median).
 
 ## Apps (feature screens)
 - `ItemKind::App` + `AppSpec` (include/ui.h): enter/exit/draw/tick/move/
@@ -61,9 +69,8 @@
   layouts automatically. Register in include/apps.h, link in menus.cpp.
 
 ## UI (shell — modules other than WiFi are placeholders)
-- User's direction: build the UI to *enter* features, not the features.
-  WiFi / Bluetooth / 2.4 GHz / Tools are `Placeholder` items. **Files**
-  (SD browser) and Settings are real.
+- WiFi, Files (SD browser) and Settings work. Bluetooth, 2.4 GHz and
+  Tools are `Placeholder` items.
 - Screenshots: `docs/ui/` (captured from the real board).
 - Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
 - Fonts (user asked for "scary and upbeat, not goofy"): Russo One
@@ -73,6 +80,8 @@
 - Layouts (Settings → Display → Layout):
   - **Modern List**: rounded cards, icon tiles, two-line rows (value on
     the 2nd line), pill switches.
+  - **Modern Compact**: the V2 home grid and eight visible list rows with
+    the modern fonts, accent colors, icons, and rounded selection.
   - **Classic V2**: rebuilt to match the user's real V2 repo
     (github.com/Arxhsz/Project-SKULLBREAKER-v2, src/ui/MainMenu.cpp and its
     GitHub Pages menu preview): V2's 5x7 pixel font (FONT_PX2/PX3), V2 grey
@@ -113,7 +122,8 @@
   remount → folders. Folder tree: /wifi/{scans,captures,lists},
   /bluetooth/{scans,captures}, /nrf24/{scans,captures}, /tools, /logs,
   /system/{config,themes} + README.txt (`STORAGE_FOLDERS` in storage.cpp).
-- Serial debug extras: `v` preview saver, `1`-`8` preview a style, `h` home.
+- Serial debug extras: `v` preview saver, `1`-`8` preview a style, `h` home,
+  `T` log render and flush times for the next 20 UI frames.
 - Renderer flush now sends each changed 8x16 cell run separately (was one
   full-width strip per 16 rows); build uses -O2.
 - Hover animations on main-menu icons (wifi reveal, bluetooth trace,
@@ -202,13 +212,16 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## Next step (concrete)
-1. User hand-tests the knob (one row per click, direction) and BOOT = back.
+1. Review V2 radio graphs and the ESP32-DIV visual reference. Then refine
+   the modern layouts, update the fonts, retire Classic V2, and center
+   the animated splash and its transition to the stationary logo.
+2. User hand-tests the knob (one row per click, direction) and BOOT = back.
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
-2. Then, as the user decides: wire the NRF24L01 radios (one per commit,
+3. Then, as the user decides: wire the NRF24L01 radios (one per commit,
    shared SPI bus, check bulk capacitor needs for PA/LNA modules), or
    build real screens behind the module placeholders.
-3. Confirm the exact rotary encoder model.
+4. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision
 - User said "the screen is inverted" (2026-12-10). ips was flipped to

@@ -2,9 +2,9 @@
   "project": "Project Skull Breaker v3",
   "schema_version": 1,
   "last_updated": "2026-12-10",
-  "last_updated_by": "Claude (Opus 5.5)",
-  "phase": "features_wifi_sniffers",
-  "build_status": "builds_and_runs_on_hardware",
+  "last_updated_by": "Codex",
+  "phase": "wifi_diagnostics_and_ui",
+  "build_status": "firmware_build_and_serial_hardware_checks",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {
@@ -28,9 +28,9 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "WiFi passive sniffers all built + verified. Long-press controls, scan-list redesign, 60MHz SPI done. NEXT: optional 3rd layout (v2 structure, modern look). See .ai/WIP.md."
+    "Physical panel quality at 60 MHz and rotary/BOOT feel still need hands-on verification."
   ],
-  "next_step": "Add a 3rd layout option: v2 dense structure with the modern look.",
+  "next_step": "Review V2 radio graphs and ESP32-DIV styling, then refine the modern layouts and centered splash transition.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"
@@ -63,7 +63,8 @@
   "ui": {
     "layouts": [
       "Modern List",
-      "Classic V2 (matches V2 repo)"
+      "Classic V2 (matches V2 repo)",
+      "Modern Compact"
     ],
     "themes": {
       "Toxic Yellow": "#F5FF00",
@@ -80,7 +81,7 @@
     "persistence": "NVS namespace sb3: theme, layout, bright",
     "screenshots": "docs/ui/",
     "debug_tool": "tools/devscreen.py COM11 shot|keys|anim",
-    "scope": "UI to enter features only; module features are placeholders",
+    "scope": "WiFi diagnostics, SD files and settings work. The other top-level radio/tools modules are placeholders.",
     "settings_persistence": "verified across hard reset 2026-12-10",
     "splash_fps_live": 23,
     "modes": [
