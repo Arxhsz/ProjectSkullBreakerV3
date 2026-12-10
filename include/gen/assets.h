@@ -35,6 +35,25 @@ extern const AlphaMask ICON_ABOUT[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHECK[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHEVRON[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_SD[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_DISPLAY[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_LED[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_BATTERY[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_SYSTEM[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_FOLDER[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_FILE[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_RESTORE[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_CLOCK[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_MODE[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_ROTATE[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_PLAY[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_POWER[ICON_SIZE_COUNT];
+
+// Hover animations for main-menu icons (frames at 24 and 40 px).
+struct IconAnim { const AlphaMask *icon; const AlphaMask *f24; const AlphaMask *f40;
+                  uint8_t frames; uint16_t frameMs; };
+constexpr int ICON_ANIM_COUNT = 5;
+extern const IconAnim ICON_ANIMS[ICON_ANIM_COUNT];
+extern const AlphaMask WORDMARK_V3;
 
 extern const AAFont FONT_TITLE;
 extern const AAFont FONT_LABEL;
@@ -42,3 +61,5 @@ extern const AAFont FONT_SMALL;
 extern const AAFont FONT_MONO;
 extern const AAFont FONT_BRAND;
 extern const AAFont FONT_BIG;
+extern const AAFont FONT_PX2;
+extern const AAFont FONT_PX3;
