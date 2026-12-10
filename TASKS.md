@@ -6,9 +6,10 @@ off items here. Keep it current — this is read alongside STATUS.md.
 ## Open
 - [ ] Confirm whether the screen physically shows anything (colors/text) —
       asked the user, no answer yet
-- [ ] Physically wire the rotary encoder and confirm turns/button work
-      in Serial output
-- [ ] Physically wire the SD card/breakout and confirm it mounts
+- [ ] SD card still fails at both default and 400kHz speeds despite
+      confirmed physical wiring + card inserted. Next things to try:
+      swap in a known-good/different card, verify CS/DI/DO pins with a
+      meter aren't swapped, check 3V/GND continuity on the breadboard
 - [ ] Confirm exact rotary encoder model (not found in order history yet)
 - [ ] Pick a permanent home folder for this project locally (currently in
       a temporary session workspace — see note in README.md; the GitHub
@@ -29,3 +30,4 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [x] Add display init code, SD card init code, rotary encoder reading
       code; built and flashed to real hardware
 - [x] Add PWM backlight dimming (LEDC), wired to encoder count as a test
+- [x] Encoder physically wired and confirmed working on real hardware

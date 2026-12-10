@@ -86,3 +86,24 @@ any single AI's context window.
 - Built and flashed to the real board. Boots clean, backlight PWM
   attaches successfully. (Board briefly dropped off COM11 mid-session -
   user reconnected it, reappeared fine, no firmware issue.)
+
+## 2026-12-10 (encoder/SD debug) - Claude (Sonnet 5)
+- Fixed encoder brightness bug: one physical click was jumping straight
+  to full black. Root cause: brightness was computed as `count * 4`
+  (absolute, scaled) instead of incrementally; a single click's contact-
+  bounce burst, multiplied by 4, swung past 0 and clamped to black on
+  the first turn. Switched to incremental, clamped-step brightness
+  (delta per loop, capped at +/-8). Confirmed on real hardware: clean
+  -1/+1 per click now.
+- Fixed a PCNT driver error ("_pcnt_set_filter_value... driver error"):
+  was calling encoder.setFilter() BEFORE attachHalfQuad(), but the PCNT
+  hardware unit doesn't exist until attach() runs (attach() already
+  applies its own default filter internally). Moved setFilter() to after
+  attachHalfQuad() and bumped it to 500 for extra bounce margin on this
+  specific EC11-style encoder.
+- SD card: added CS/SCK/MOSI/MISO pin printout and a 400kHz fallback
+  retry (long breadboard leads are a common cause of init failure at
+  full speed). User confirmed physical wiring + card inserted, but it
+  still fails at both speeds. Not resolved yet - see STATUS.md/TASKS.md
+  for the next things to check (different card, meter-check CS/DI/DO
+  aren't swapped, 3V/GND continuity on the breadboard).
