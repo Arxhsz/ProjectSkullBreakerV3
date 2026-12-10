@@ -7,10 +7,9 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [ ] User hand-test: one row per knob click, direction, BOOT = back
 - [ ] Wire the 3 NRF24L01 radios, one per commit
 - [ ] Confirm exact rotary encoder model
-- [ ] Pick a permanent home folder for this project locally (GitHub repo
-      is the durable copy regardless)
 
 ## Done
+- [x] Permanent Mac folder: ~/ProjectSkullBreakerV3, linked to GitHub (2026-12-10)
 - [x] Create `ProjectSkullBreakerV3` folder
 - [x] Set up cross-AI handoff system (AGENTS.md, STATUS.md, TASKS.md,
       CHANGELOG.md, .ai/state.json)

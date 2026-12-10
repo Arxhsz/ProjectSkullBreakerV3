@@ -144,6 +144,8 @@ silkscreen labels of the specific board.
 - Rotary encoder: EC11-style, exact model unconfirmed
 
 ## Decision log
+- **Mac working copy: `~/ProjectSkullBreakerV3`** (2026-12-10). Clone of
+  the GitHub repo; other machines stay in sync via `git pull` / `git push`.
 - **v3 starts fresh — not ported from v1/v2.** User decided 2026-12-09.
   `docs/PRIOR_VERSIONS.md` is reference only.
 - **TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus**
@@ -165,8 +167,6 @@ silkscreen labels of the specific board.
 - User said "the screen is inverted" (2026-12-10). ips was flipped to
   false; unconfirmed whether that fixed it or they meant upside down.
   Both are now toggles in Settings → Display.
-- Where should this folder live permanently on the user's machine? (It
-  currently sits in a temporary session folder; GitHub is the durable copy.)
 
 ## How to resume if you are a different AI than last time
 Read `AGENTS.md`, then this file, then `.ai/state.json`. Do not assume you
