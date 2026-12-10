@@ -78,8 +78,14 @@ const MenuItem *openItem = nullptr;
 int pickSel = 0, pickTop = 0;
 bool dirty = true;
 
+// Notification banner: slides down over the status bar, holds, slides up.
 char toastMsg[48] = "";
-uint32_t toastUntil = 0;
+uint32_t toastStart = 0;
+bool toastErr = false;
+const AlphaMask *toastIcon = nullptr;
+constexpr uint32_t T_SLIDE = 200, T_HOLD = 2600;
+constexpr uint32_t T_TOAST = T_SLIDE + T_HOLD + T_SLIDE;
+constexpr uint16_t ERR_RED = hex(0xE5374A);
 
 // File browser
 char filePath[128] = "/";
@@ -193,6 +199,15 @@ void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
   rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2 + (classic() ? 2 : 0), "--%", c);
 }
 
+// Pixel-exact SD card glyph (18x22). Removed: a red slash across it.
+void sdStatus(int x, int y, uint16_t c, uint16_t bg) {
+  rd::mask(SD_STATUS, x, y, c);
+  if (storageInfo().removed) { // diagonal slash with a background halo
+    for (int i = 0; i <= 12; i++) rd::fillCircle(x - 1 + i * 1.7f, y + 21 - i * 1.7f, 2.6f, bg);
+    for (int i = 0; i <= 24; i++) rd::fillCircle(x - 1 + i * 0.85f, y + 21 - i * 0.85f, 1.15f, c);
+  }
+}
+
 void statusBar() {
   const Pal &p = P();
   const bool sd = storageInfo().mounted;
@@ -200,14 +215,14 @@ void statusBar() {
   if (classic()) {
     rd::fillRect(0, 0, W, C_BAR_H, p.bar);
     rd::fillRect(0, C_BAR_H - 1, W, 1, p.line);
-    rd::mask(ICON_SD[I20], 8, 4, sd ? p.text : sdOff);
+    sdStatus(8, 3, sd ? p.text : sdOff, p.bar);
     battery(W - 8, 14, p.text2, FONT_PX2);
     return;
   }
   rd::mask(LOGO_SMALL, 14, 8, A() == p.bg ? p.text : INK());
   rd::text(FONT_SMALL, 14 + LOGO_SMALL.w + 9, 11, "SKULL BREAKER", p.text2, 1);
   battery(W - 14, 19, p.text3, FONT_SMALL);
-  rd::mask(ICON_SD[I20], W - 104, 9, sd ? INK() : sdOff);
+  sdStatus(W - 102, 8, sd ? INK() : sdOff, p.bg);
 }
 
 void header(const char *title, const char *sub) {
@@ -674,18 +689,35 @@ void drawFiles() {
 }
 
 void drawToast() {
-  if (!toastMsg[0] || (int32_t)(millis() - toastUntil) >= 0) return;
-  const Pal &p = P();
-  const AAFont &f = classic() ? FONT_PX2 : FONT_SMALL;
-  const int w = rd::textWidth(f, toastMsg) + 32, h = 34, x = (W - w) / 2, y = 396;
+  if (!toastMsg[0]) return;
+  const uint32_t t = millis() - toastStart;
+  if (t >= T_TOAST) return;
+  // 0..1 slide-in, eased; mirrored on the way out.
+  float k = t < T_SLIDE ? (float)t / T_SLIDE : (t > T_SLIDE + T_HOLD ? (float)(T_TOAST - t) / T_SLIDE : 1.f);
+  k = 1.f - (1.f - k) * (1.f - k) * (1.f - k);
+  const uint16_t fill = toastErr ? ERR_RED : A();
+  const uint16_t ink = toastErr ? hex(0xFFFFFF) : onAccent();
+  const AlphaMask *icon = toastIcon ? toastIcon : (toastErr ? ICON_ABOUT : ICON_CHECK);
   if (classic()) {
-    rd::fillRect(x, y, w, h, p.surfSel);
-    rd::strokeRoundRect(x, y, w, h, 2, 1, INK());
-  } else {
-    rd::fillRoundRect(x, y, w, h, h / 2, p.text);
+    // Full-width bar replacing V2's status bar, plus a 2 px edge.
+    const int h = C_BAR_H + 6, y = (int)(-h + k * h);
+    rd::fillRect(0, y, W, h, fill);
+    rd::fillRect(0, y + h - 2, W, 2, P().bg);
+    rd::mask(icon[I20], 10, y + (h - 2 - icon[I20].h) / 2, ink);
+    char buf[48];
+    rd::text(FONT_PX2, 38, y + (h - 2 - rd::lineHeight(FONT_PX2)) / 2 + 2,
+             fit(FONT_PX2, toastMsg, W - 48, buf, sizeof buf), ink);
+    return;
   }
-  rd::textCentered(f, W / 2, y + (h - rd::lineHeight(f)) / 2 + (classic() ? 3 : 0), toastMsg,
-                   classic() ? p.text : p.bg);
+  const int h = 44, x = 8, w = W - 16;
+  const int y = (int)(-h - 4 + k * (h + 10));
+  rd::fillRoundRect(x - 1, y - 1, w + 2, h + 2, 13, P().bg); // separation ring
+  rd::fillRoundRect(x, y, w, h, 12, fill);
+  rd::fillCircle(x + 24, y + h / 2.f, 15, ink, 40);
+  rd::mask(icon[I20], x + 24 - icon[I20].w / 2, y + (h - icon[I20].h) / 2, ink);
+  char buf[48];
+  rd::text(FONT_LABEL, x + 48, y + (h - rd::lineHeight(FONT_LABEL)) / 2,
+           fit(FONT_LABEL, toastMsg, w - 60, buf, sizeof buf), ink);
 }
 
 void render() {
@@ -776,9 +808,11 @@ void uiBegin() {
   dirty = true;
 }
 
-void uiToast(const char *msg) {
-  snprintf(toastMsg, sizeof toastMsg, "%s", msg);
-  toastUntil = millis() + 2200;
+void uiToast(const char *msg, const AlphaMask *icon) {
+  toastErr = msg[0] == '!';
+  snprintf(toastMsg, sizeof toastMsg, "%s", msg + (toastErr ? 1 : 0));
+  toastIcon = icon;
+  toastStart = millis();
   dirty = true;
 }
 
@@ -865,8 +899,13 @@ void uiTick() {
     dirty = true;
     nextAnimAt = now + hoverAnim->frameMs - (now - animStart) % hoverAnim->frameMs;
   }
-  if (toastMsg[0] && (int32_t)(now - toastUntil) >= 0) {
-    toastMsg[0] = 0;
+  if (toastMsg[0]) { // animate the banner; one last frame to clear it
+    if (now - toastStart >= T_TOAST) toastMsg[0] = 0;
+    else if (now - toastStart < T_SLIDE + 20 || now - toastStart > T_SLIDE + T_HOLD - 20) {
+      // sliding: redraw every frame (hold phase needs no redraws)
+    } else if (!dirty) {
+      return;
+    }
     dirty = true;
   }
   if (!dirty) return;
@@ -882,10 +921,29 @@ void uiTick() {
 
 void uiInvalidate() { dirty = true; }
 
+void uiBusy(const char *msg) {
+  const Pal &p = P();
+  const int w = W - 64, h = 120, x = 32, y = (rd::H - h) / 2;
+  if (classic()) {
+    rd::fillRect(x, y, w, h, p.bg);
+    rd::strokeRoundRect(x, y, w, h, 2, 1, INK());
+    rd::textCentered(FONT_PX2, W / 2, y + 36, msg, p.text);
+    rd::textCentered(FONT_PX2, W / 2, y + 70, "PLEASE WAIT", p.text2);
+  } else {
+    rd::fillRoundRect(x - 2, y - 2, w + 4, h + 4, 18, p.border);
+    rd::fillRoundRect(x, y, w, h, 16, p.surf);
+    rd::mask(ICON_SD[I40], W / 2 - ICON_SD[I40].w / 2, y + 16, INK());
+    rd::textCentered(FONT_LABEL, W / 2, y + 66, msg, p.text);
+    rd::textCentered(FONT_SMALL, W / 2, y + 92, "Don't remove the card", p.text2);
+  }
+  rd::flush();
+  dirty = true;
+}
+
 void uiStorageChanged() {
   if (screen == Screen::Files) {
     snprintf(filePath, sizeof filePath, "/");
     loadFiles();
   }
-  uiToast("SD card removed");
+  uiToast(storageInfo().mounted ? "SD card mounted" : "!SD card removed", ICON_SD);
 }

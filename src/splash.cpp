@@ -21,13 +21,13 @@ constexpr uint16_t BAD = hex(0xFF4D5E);
 // LOGO_Y centres the whole composition: outer bar top ~23 px from the top
 // edge, progress bar ~23 px from the bottom.
 constexpr int LOGO_X = (rd::W - 180) / 2;
-constexpr int LOGO_Y = 71;
-constexpr int TITLE_Y = LOGO_Y + 208;    // 8 px under the skull
-constexpr int WORDMARK_Y = LOGO_Y + 234; // V3 sits right under the title
-constexpr int LINES_Y = LOGO_Y + 286;    // 12 px under the V3
+constexpr int LOGO_Y_BASE = 71;
+constexpr int TITLE_Y = LOGO_Y_BASE + 208;    // 8 px under the skull
+constexpr int WORDMARK_Y = LOGO_Y_BASE + 234; // V3 sits right under the title
+constexpr int LINES_Y = LOGO_Y_BASE + 286;    // 12 px under the V3
 constexpr int LINE_PITCH = 17;
 constexpr int LOG_ROWS = 5;     // visible log lines (older ones scroll away)
-constexpr int PROGRESS_Y = LOGO_Y + 379;
+constexpr int PROGRESS_Y = LOGO_Y_BASE + 379;
 constexpr int BLOCK_CHARS = 32; // width of the log block, in mono chars
 constexpr uint16_t WARN = hex(0xFFB020);
 
@@ -60,6 +60,8 @@ uint32_t stepStart = 0;
 bool finished = false;
 char summary[40] = "";
 
+int logoDy = 0; // vertical offset for drawSkull/drawBars (screen saver)
+
 float clamp01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 float easeOut(float t) { t = 1.f - t; return 1.f - t * t * t; }
 float easeIn(float t) { return t * t * t; }
@@ -71,6 +73,7 @@ void drawSkull(float alpha, float crack, uint16_t col) {
   // Rows above yT show the crack; 1 px soft leading edge.
   const float yT = LOGO_CRACK_TOP + crack * (LOGO_CRACK_BOTTOM - LOGO_CRACK_TOP + 1);
   uint16_t *fb = rd::buffer();
+  const int LOGO_Y = LOGO_Y_BASE + logoDy;
   rd::touch(LOGO_X, LOGO_Y, nc.w, nc.h);
   for (int y = 0; y < nc.h; y++) {
     const int reveal = (int)(clamp01(yT - y) * 256.f);
@@ -87,6 +90,7 @@ void drawSkull(float alpha, float crack, uint16_t col) {
 }
 
 void drawBars(float level[BARS], uint16_t col) {
+  const int LOGO_Y = LOGO_Y_BASE + logoDy;
   const float cx = LOGO_X + LOGO_HEAD_CX, cy = LOGO_Y + LOGO_HEAD_CY;
   const float right = -BAR_ANGLE, left = -(float)M_PI + BAR_ANGLE;
   for (int k = 0; k < BARS; k++) {
@@ -175,6 +179,18 @@ void splashRender(uint32_t tms) {
   drawBars(level, accent565());
 }
 
+void splashSaverRender(uint32_t tms, int dy, uint16_t col) {
+  // Skull held, signal bars cycling forever. Centred on the screen + dy.
+  logoDy = (rd::H - LOGO_NOCRACK.h) / 2 - LOGO_Y_BASE + dy;
+  float level[BARS];
+  const uint32_t cyc = (uint32_t)SPLASH_CYCLE_MS + 500; // a slower, calmer loop
+  barLevels((float)(tms % cyc), false, level);
+  rd::clear(BG);
+  drawSkull(1.f, 1.f, col);
+  drawBars(level, col);
+  logoDy = 0;
+}
+
 void splashPlay() {
   const uint32_t t0 = millis();
   int frames = 0;
@@ -236,7 +252,7 @@ void bootStepDone(BootState s, const char *value, uint32_t minMs) {
 int bootFinish() {
   finished = true;
   stepsDone = stepsTotal;
-  if (failures) snprintf(summary, sizeof summary, "%d FAILED - press to continue", failures);
+  if (failures) snprintf(summary, sizeof summary, "%d FAILED - continuing", failures);
   else if (notConnected) snprintf(summary, sizeof summary, "READY  (%d not connected)", notConnected);
   else snprintf(summary, sizeof summary, "READY  all systems go");
   drawLog(millis());

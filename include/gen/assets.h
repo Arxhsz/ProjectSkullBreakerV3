@@ -54,6 +54,7 @@ struct IconAnim { const AlphaMask *icon; const AlphaMask *f24; const AlphaMask *
                   uint8_t frames; uint16_t frameMs; };
 constexpr int ICON_ANIM_COUNT = 5;
 extern const IconAnim ICON_ANIMS[ICON_ANIM_COUNT];
+extern const AlphaMask SD_STATUS;
 extern const AlphaMask WORDMARK_V3;
 
 extern const AAFont FONT_TITLE;

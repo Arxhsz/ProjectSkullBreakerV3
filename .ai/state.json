@@ -3,7 +3,7 @@
   "schema_version": 1,
   "last_updated": "2026-12-10",
   "last_updated_by": "Claude (Opus 5.5)",
-  "phase": "ui_shell_v2_pass",
+  "phase": "ui_shell_pass3",
   "build_status": "builds_and_runs_on_hardware",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
@@ -28,9 +28,9 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "UI pass 2 verified by device screenshots; user to hand-test knob, BOOT, SD unplug, display invert/rotate"
+    "UI pass 3 (savers, formatter, banner) verified by screenshots; Format card not run on hardware; user to hand-test"
   ],
-  "next_step": "User hand-tests; then start real features (user said: 'then we can start with the real features').",
+  "next_step": "User hand-tests savers, banner, Set up folders, and Format on a spare card; then real features.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Permanent local folder location?",

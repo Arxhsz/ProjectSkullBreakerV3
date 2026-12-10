@@ -259,3 +259,22 @@ any single AI's context window.
   outside the log column when it scrolled.
 - New SD and tools icons, hover animations, battery placeholder.
 - Display toggles: invert colors, rotate 180. Screen timeout. LED effects.
+
+## 2026-12-10 (UI pass 3) — Claude (Opus 5.5)
+- Screen savers: new `saver.h/.cpp` with Skull / Matrix / Starfield / Radar,
+  settings `saver` + `saverWait` (15 s default), Display menu items incl.
+  "Preview saver". Skull saver reuses the splash renderer
+  (`splashSaverRender`).
+- Screen-off timeout gained "15 sec"; NVS key renamed `timeout` → `tmo`
+  with migration so existing values keep their meaning.
+- New pixel-exact SD status icon (`SD_STATUS`, 18x22, from gen_assets.py)
+  with a red slash when the card is pulled.
+- Notification banner replaces the bottom toast (slide-in, error = red).
+- Storage: "Set up folders" and "Format card" (FatFS f_mkfs via
+  `sdcard_init`, then remount + folder tree + README.txt). Busy card
+  (`uiBusy`) while blocking. Format not exercised on hardware yet.
+- Boot summary on failure now says "n FAILED - continuing" (boot never
+  waits for a press).
+- Serial debug: `v`, `1`-`4`, `h`; key commands now go through
+  `inputWake()` like real input.
+

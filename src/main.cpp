@@ -29,6 +29,7 @@
 #include "pins.h"
 #include "render.h"
 #include "settings.h"
+#include "saver.h"
 #include "splash.h"
 #include "storage.h"
 #include "ui.h"
@@ -256,17 +257,23 @@ void runIntro(bool firstBoot) {
   runBootChecks(firstBoot);
 }
 
+bool inputWake();
+
 // ---- Serial debug ----
 void handleSerial() {
   while (Serial.available()) {
     char c = Serial.read();
     switch (c) {
-      case 'n': uiMove(1); break;
-      case 'p': uiMove(-1); break;
-      case 'e': uiSelect(); break;
-      case 'b': uiBack(); break;
+      case 'n': if (!inputWake()) uiMove(1); break;
+      case 'p': if (!inputWake()) uiMove(-1); break;
+      case 'e': if (!inputWake()) uiSelect(); break;
+      case 'b': if (!inputWake()) uiBack(); break;
+      case 'v': inputWake(); saverStart(true); break; // preview the screen saver
+      case '1': case '2': case '3': case '4': inputWake(); saverStartStyle(c - '0'); break;
+      case 'h': saverStop(); uiBegin(); break; // back to the home menu
       case 's':
-        uiTick();
+        if (saverActive()) saverTick();
+        else uiTick();
         rd::dump(Serial, false, 0, 0, rd::W, rd::H);
         break;
       case 'a':
@@ -331,14 +338,25 @@ void setup() {
   Serial.println("Menu UI running.");
 }
 
-// Any input: wakes the screen (and is swallowed), or counts as activity.
+// Any input: wakes the screen / ends the screen saver (and is swallowed),
+// or else counts as activity.
 bool inputWake() {
   lastInputMs = millis();
   if (settings.ledEffect == LED_FLASH) ledFlashUntil = millis() + 90;
-  if (!screenAsleep) return false;
-  screenAsleep = false;
-  ledcWrite(PIN_TFT_BL, settings.brightness);
-  return true;
+  bool swallowed = false;
+  if (saverActive()) {
+    saverStop();
+    uiInvalidate();
+    swallowed = true;
+  }
+  if (screenAsleep) {
+    screenAsleep = false;
+    uiInvalidate();
+    uiTick(); // frame ready before the light comes on
+    ledcWrite(PIN_TFT_BL, settings.brightness);
+    swallowed = true;
+  }
+  return swallowed;
 }
 
 void loop() {
@@ -361,11 +379,18 @@ void loop() {
   handleSerial();
   if (storageCheckRemoved()) uiStorageChanged();
 
+  const uint32_t idle = millis() - lastInputMs;
+  if (!saverActive() && !screenAsleep && settings.saver != SAVER_OFF &&
+      idle > SAVER_WAIT_SECONDS[settings.saverWait] * 1000UL)
+    saverStart(false);
   const uint16_t timeoutS = TIMEOUT_SECONDS[settings.timeout];
-  if (timeoutS && !screenAsleep && millis() - lastInputMs > timeoutS * 1000UL) {
+  if (timeoutS && !screenAsleep && idle > timeoutS * 1000UL) {
     screenAsleep = true;
+    saverStop();
     ledcWrite(PIN_TFT_BL, 0);
   }
   ledTick();
-  if (!screenAsleep) uiTick();
+  if (screenAsleep) return;
+  if (saverActive()) saverTick();
+  else uiTick();
 }

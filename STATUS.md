@@ -12,6 +12,10 @@
 ---
 
 ## ⚠️ In-progress / unstable
+- **UI pass 3 (2026-12-10): screen savers, SD formatter, notification
+  banner.** Verified by device screenshots. **"Format card" was NOT run on
+  hardware** (it would have erased the user's card); "Set up folders" was
+  run and works. User should try Format on a spare card first.
 - **Big UI update (2026-12-10, 2nd pass) verified by device screenshots
   only.** Not yet confirmed by the user's hands: knob one-row-per-click,
   BOOT = back, live SD unplug detection (needs a real card pull), and
@@ -47,8 +51,24 @@
   remount), **Battery** (placeholder, gauge not wired), **System** (about,
   restart, restore defaults — both confirm first).
 - All settings persist in NVS (`src/settings.cpp`, table of fields).
-- Status bar: SD icon (red when the card was pulled), battery outline
-  with "--%" placeholder.
+- Status bar: pixel-exact 18x22 SD glyph (`SD_STATUS`); pulled card = red
+  with a slash. Battery outline with "--%" placeholder.
+- **Screen savers** (`src/saver.cpp`, Display → Screen saver / Saver
+  starts / Preview saver): Off, Skull (boot logo, bars pulsing, drifts
+  ±36 px for burn-in), Matrix rain, Starfield (streaks), Radar (sweep +
+  blips). Default Skull after 15 s. Any input exits (swallowed). "Screen
+  off" (backlight) is separate and now offers 15 sec; old stored values
+  are migrated (NVS key `timeout` → `tmo`).
+- **Notifications**: banner slides in at the top (200 ms), holds 2.6 s,
+  slides out. Accent fill = info/success, red = error (messages starting
+  with `!`). Modern: rounded card with icon; Classic: full-width bar over
+  V2's status bar.
+- **Storage → Set up folders / Format card**: Format = confirm → FatFS
+  `f_mkfs` FAT32 32 KB clusters (falls back to any FAT for tiny cards) →
+  remount → folders. Folder tree: /wifi/{scans,captures,lists},
+  /bluetooth/{scans,captures}, /nrf24/{scans,captures}, /tools, /logs,
+  /system/{config,themes} + README.txt (`STORAGE_FOLDERS` in storage.cpp).
+- Serial debug extras: `v` preview saver, `1`-`4` preview a style, `h` home.
 - Hover animations on main-menu icons (wifi reveal, bluetooth trace,
   radio waves, wrench rock, gear spin). ~32 ms per animated frame.
 - Boot: splash (~4.3 s, slower per user) → boot screen runs REAL steps

@@ -327,12 +327,36 @@ def icon_chevron_thin(pen):
 
 
 def icon_sd(pen):
-    # microSD outline: clipped top-left corner, four contacts, like V2's status icon.
-    pts = [(38, 10), (76, 10), (80, 14), (80, 86), (76, 90), (24, 90), (20, 86),
-           (20, 40), (26, 34), (26, 22)]
-    pen.line(pts + [pts[0]], w=8)
-    for x in (42, 52, 62, 71):
-        pen.line([(x, 20), (x, 30)], w=5.5)
+    # Solid microSD silhouette: notched left edge, clipped top-left corner,
+    # four contact slots cut out of the top. Same proportions as SD_STATUS.
+    sd_shape(pen.img, pen.S, pen.S)
+
+
+def sd_shape(img, w, h):
+    """Draw the microSD silhouette filling a w x h canvas (any scale).
+    Geometry is on an 18 x 22 grid so that at 1x every straight edge lands
+    on a pixel boundary (crisp at status-bar size)."""
+    d = ImageDraw.Draw(img)
+    gx, gy = w / 18.0, h / 22.0
+    ox = 0
+    P = lambda x, y: (ox + x * gx, y * gy)
+    # Outline: clipped top-left corner, notch on the left edge, small
+    # chamfers at the bottom corners.
+    body = [P(6, 0), P(17, 0), P(18, 1), P(18, 21), P(17, 22), P(1, 22), P(0, 21),
+            P(0, 10), P(2, 8), P(2, 4)]
+    d.polygon(body, fill=255)
+    # contacts: 4 slots, 2 px wide, 1 px apart, 5 px tall, 1 px from the right
+    for k in range(4):
+        x0 = 6 + k * 3
+        d.rectangle([P(x0, 2), (ox + (x0 + 2) * gx - 1, 7 * gy - 1)], fill=0)
+
+
+def sd_status_mask(scale=1):
+    """Status-bar SD icon at its exact pixel size (18 x 22)."""
+    S = 8
+    big = Image.new("L", (18 * S, 22 * S), 0)
+    sd_shape(big, 18 * S, 22 * S)
+    return big.resize((18 * scale, 22 * scale), Image.BOX)
 
 
 def icon_display(pen):
@@ -677,6 +701,13 @@ def main():
     h_lines.append("extern const IconAnim ICON_ANIMS[ICON_ANIM_COUNT];")
     previews["anims"] = anim_prev
 
+    # ---- status-bar SD icon (pixel-exact)
+    sdm = sd_status_mask()
+    c_lines.append(f"static const uint8_t SD_STATUS_DATA[] = {{\n{c_bytes(sdm.tobytes())}\n}};")
+    c_lines.append(f"const AlphaMask SD_STATUS = {{SD_STATUS_DATA, {sdm.size[0]}, {sdm.size[1]}}};")
+    h_lines.append("extern const AlphaMask SD_STATUS;")
+    previews["sd"] = sdm
+
     # ---- V3 wordmark
     wm_src = load_wordmark()
     wm = wm_src.resize((round(wm_src.size[0] * WORDMARK_H / wm_src.size[1]), WORDMARK_H), Image.BOX)
@@ -764,6 +795,9 @@ def write_previews(pv):
             x += adv
         y += ascent + descent + 10
     sheet.save(os.path.join(PREVIEW, "fonts.png"))
+
+    sdm = pv["sd"]
+    tint(sdm).resize((sdm.size[0] * 8, sdm.size[1] * 8), Image.NEAREST).save(os.path.join(PREVIEW, "sd_status.png"))
 
     an = pv["anims"]
     sheet = Image.new("RGB", (10 + 8 * 50, 10 + 5 * 50), bg)

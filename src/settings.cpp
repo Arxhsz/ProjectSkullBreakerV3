@@ -15,14 +15,19 @@ const Theme THEMES[THEME_COUNT] = {
 
 const char *const LAYOUT_NAMES[LAYOUT_COUNT] = {"Modern List", "Classic V2"};
 const char *const MODE_NAMES[MODE_COUNT] = {"Dark", "Light"};
-const char *const TIMEOUT_NAMES[TIMEOUT_COUNT] = {"Never", "30 sec", "1 min", "2 min", "5 min"};
-const uint16_t TIMEOUT_SECONDS[TIMEOUT_COUNT] = {0, 30, 60, 120, 300};
+// Index 0 must stay "Never" (stored values are indexes).
+const char *const TIMEOUT_NAMES[TIMEOUT_COUNT] = {"Never", "15 sec", "30 sec", "1 min", "2 min", "5 min"};
+const uint16_t TIMEOUT_SECONDS[TIMEOUT_COUNT] = {0, 15, 30, 60, 120, 300};
+const char *const SAVER_NAMES[SAVER_COUNT] = {"Off", "Skull", "Matrix", "Starfield", "Radar"};
+const char *const SAVER_WAIT_NAMES[SAVER_WAIT_COUNT] = {"15 sec", "30 sec", "1 min", "2 min", "5 min"};
+const uint16_t SAVER_WAIT_SECONDS[SAVER_WAIT_COUNT] = {15, 30, 60, 120, 300};
 const char *const LED_EFFECT_NAMES[LED_EFFECT_COUNT] = {"Solid", "Breathe", "Flash on input"};
 
 const Settings SETTINGS_DEFAULTS = {
     /*theme*/ 0, /*layout*/ LAYOUT_MODERN, /*mode*/ MODE_DARK, /*brightness*/ 200,
     /*timeout*/ 0, /*splash*/ 1, /*invert*/ 0, /*rotate*/ 0,
     /*ledOn*/ 1, /*ledColor*/ 0, /*ledBright*/ 120, /*ledEffect*/ LED_SOLID,
+    /*saver*/ SAVER_SKULL, /*saverWait*/ 0, // 15 s
 };
 
 Settings settings = SETTINGS_DEFAULTS;
@@ -41,7 +46,7 @@ static const Field FIELDS[] = {
     {"layout", &Settings::layout, LAYOUT_COUNT},
     {"mode", &Settings::mode, MODE_COUNT},
     {"bright", &Settings::brightness, 0},
-    {"timeout", &Settings::timeout, TIMEOUT_COUNT},
+    {"tmo", &Settings::timeout, TIMEOUT_COUNT}, // "timeout" = old list, see settingsLoad
     {"splash", &Settings::splash, 2},
     {"invert", &Settings::invert, 2},
     {"rotate", &Settings::rotate, 2},
@@ -49,6 +54,8 @@ static const Field FIELDS[] = {
     {"ledColor", &Settings::ledColor, LED_COLOR_COUNT},
     {"ledBright", &Settings::ledBright, 0},
     {"ledFx", &Settings::ledEffect, LED_EFFECT_COUNT},
+    {"saver", &Settings::saver, SAVER_COUNT},
+    {"saverWait", &Settings::saverWait, SAVER_WAIT_COUNT},
 };
 
 bool settingsLoad() {
@@ -59,6 +66,12 @@ bool settingsLoad() {
     for (const Field &f : FIELDS) {
       uint8_t v = p.getUChar(f.key, settings.*f.ptr);
       if (f.max == 0 || v < f.max) settings.*f.ptr = v;
+    }
+    // Older firmware stored the screen-off timeout as "timeout" in a list
+    // without "15 sec" (Never, 30s, 1m, 2m, 5m): shift it to the new list.
+    if (!p.isKey("tmo") && p.isKey("timeout")) {
+      uint8_t old = p.getUChar("timeout", 0);
+      settings.timeout = old == 0 ? 0 : (old + 1 < TIMEOUT_COUNT ? old + 1 : TIMEOUT_COUNT - 1);
     }
     p.end();
   }
