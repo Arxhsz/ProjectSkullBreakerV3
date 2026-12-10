@@ -213,6 +213,8 @@ void setup() {
 
   setupBacklight();
   setupDisplay();
+
+  Serial.printf("PSRAM: found=%d size=%u\n", psramFound(), (unsigned)ESP.getPsramSize());
   setupSD();
   setupEncoder();
 
