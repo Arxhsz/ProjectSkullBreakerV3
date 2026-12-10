@@ -83,7 +83,7 @@ def main():
             full = Image.new("RGB", boot.size, f.getpixel((0, 0)))
             full.paste(f, (0, 0))
             canvas.append(full)
-        seq = canvas * 2 + canvas[: int(1060 / 40) + 1] + [boot]
+        seq = canvas + [boot]
         durations = [40] * (len(seq) - 1) + [2500]
         seq[0].save(sys.argv[3], save_all=True, append_images=seq[1:], duration=durations, loop=0)
         boot.save(sys.argv[3].rsplit(".", 1)[0] + "_boot.png")

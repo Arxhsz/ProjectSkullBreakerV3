@@ -38,7 +38,8 @@ Arduino_DataBus *bus = new Arduino_HWSPI(
     PIN_SPI_SCK, PIN_SPI_MOSI, PIN_SPI_MISO,
     &SPI, true /* is_shared_interface */);
 Arduino_GFX *gfx = new Arduino_ST7796(
-    bus, PIN_TFT_RST, /*rotation*/ 0, /*ips*/ true, /*width*/ 320, /*height*/ 480);
+    // ips=false: with ips=true the user's panel showed inverted colors (2026-12-10).
+    bus, PIN_TFT_RST, /*rotation*/ 0, /*ips*/ false, /*width*/ 320, /*height*/ 480);
 
 // ---- Input ----
 ESP32Encoder encoder;
@@ -146,7 +147,7 @@ void setupInput() {
 
 // ---- Intro ----
 void runIntro(bool withInit) {
-  splashPlay(2);
+  splashPlay();
   bootScreenBegin();
   char buf[32];
   snprintf(buf, sizeof buf, "%u MB", (unsigned)(ESP.getPsramSize() >> 20));
@@ -179,9 +180,9 @@ void handleSerial() {
         rd::dump(Serial, false, 0, 0, rd::W, rd::H);
         break;
       case 'a':
-        for (uint32_t t = 0; t <= SPLASH_LOOP_MS; t += 40) {
-          splashRender(t, false);
-          rd::dump(Serial, true, 0, 0, rd::W, 300);
+        for (uint32_t t = 0; t <= SPLASH_TOTAL_MS; t += 40) {
+          splashRender(t);
+          rd::dump(Serial, true, 0, 0, rd::W, rd::H);
         }
         bootRenderAll();
         rd::dump(Serial, true, 0, 0, rd::W, rd::H);

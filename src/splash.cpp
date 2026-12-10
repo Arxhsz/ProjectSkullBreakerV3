@@ -17,24 +17,32 @@ constexpr uint16_t TRACK = hex(0x1F2228);
 constexpr uint16_t BAD = hex(0xFF4D5E);
 
 // Skull position: fixed for splash AND boot screen (it never moves).
+// LOGO_Y centres the whole composition: outer bar top ~26 px from the top
+// edge, progress bar ~26 px from the bottom.
 constexpr int LOGO_X = (rd::W - 180) / 2;
-constexpr int LOGO_Y = 86;
+constexpr int LOGO_Y = 71;
+constexpr int TITLE_Y = LOGO_Y + 218;
+constexpr int LINES_Y = LOGO_Y + 280;
+constexpr int LINE_PITCH = 18;
+constexpr int PROGRESS_Y = LOGO_Y + 380;
+constexpr int BLOCK_CHARS = 30; // width of the init-line block, in mono chars
 
 // ---- Timeline (ms) ----
-constexpr float T_APPEAR = 200;               // fade in
-constexpr float T_CRACK0 = 200, T_CRACK1 = 420; // crack grows top -> bottom
-constexpr float T_WAVE0 = 380, WAVE_GAP = 130, WAVE_LIFE = 400;
-constexpr int WAVES = 3;
-// The last pulse must be gone by the hold point, or it freezes on the boot screen.
-static_assert(T_WAVE0 + (WAVES - 1) * WAVE_GAP + WAVE_LIFE <= SPLASH_HOLD_MS, "waves overrun hold");
-constexpr float T_FADE0 = SPLASH_HOLD_MS;      // fade out to empty
-constexpr float T_END = SPLASH_LOOP_MS;
+constexpr float T_APPEAR = 200;                 // fade in (once)
+constexpr float T_CRACK0 = 200, T_CRACK1 = 420; // crack grows top -> bottom (once)
+// Within each bar cycle: bar k lights at k*BAR_STEP over BAR_ON ms; all go
+// dark together from BAR_OFF0 to BAR_OFF1.
+constexpr float BAR_STEP = 110, BAR_ON = 90, BAR_OFF0 = 560, BAR_OFF1 = 720;
+static_assert(BAR_OFF1 <= SPLASH_CYCLE_MS, "bars must be dark before the next cycle");
+static_assert(2 * BAR_STEP + BAR_ON <= SPLASH_FINAL_MS, "final light-up must finish");
 
-// ---- Waves: two arcs per pulse, mirrored, above the head ----
-constexpr float WAVE_ANGLE = 48.f * (float)M_PI / 180.f;     // from horizontal
-constexpr float WAVE_HALF_SPAN = 19.f * (float)M_PI / 180.f; // at full size
-constexpr float WAVE_THICK = 6.5f;
-constexpr float WAVE_GROW = 58.f; // px travelled outward
+// ---- Signal bars: 3 fixed concentric arcs per side, above the head ----
+constexpr int BARS = 3;
+constexpr float BAR_ANGLE = 48.f * (float)M_PI / 180.f;     // from horizontal
+constexpr float BAR_HALF_SPAN = 19.f * (float)M_PI / 180.f;
+constexpr float BAR_THICK = 6.5f;
+constexpr float BAR_R0 = 14.f;   // inner bar: head radius + this
+constexpr float BAR_PITCH = 20.f; // radius step -> 13.5 px clear gap
 
 constexpr int BOOT_STEPS = 5;
 struct BootLine {
@@ -71,35 +79,35 @@ void drawSkull(float alpha, float crack, uint16_t col) {
   }
 }
 
-void drawWaves(float t, float alpha, uint16_t col) {
+void drawBars(float level[BARS], uint16_t col) {
   const float cx = LOGO_X + LOGO_HEAD_CX, cy = LOGO_Y + LOGO_HEAD_CY;
-  const float r0 = LOGO_HEAD_R + 12.f;
-  for (int k = 0; k < WAVES; k++) {
-    const float u = (t - (T_WAVE0 + k * WAVE_GAP)) / WAVE_LIFE;
-    if (u <= 0.f || u >= 1.f) continue;
-    const float r = r0 + WAVE_GROW * easeOut(u);
-    // Span opens, holds, then closes back to its centre (no fading).
-    float env = u < 0.3f ? u / 0.3f : (u > 0.7f ? (1.f - u) / 0.3f : 1.f);
-    env = easeOut(clamp01(env));
-    const float half = WAVE_HALF_SPAN * env;
-    if (half * r < 0.75f) continue;
-    const uint8_t op = (uint8_t)(alpha * 255.f);
-    const float right = -WAVE_ANGLE, left = -(float)M_PI + WAVE_ANGLE;
-    rd::arc(cx, cy, r, WAVE_THICK, right - half, right + half, col, op);
-    rd::arc(cx, cy, r, WAVE_THICK, left - half, left + half, col, op);
+  const float right = -BAR_ANGLE, left = -(float)M_PI + BAR_ANGLE;
+  for (int k = 0; k < BARS; k++) {
+    if (level[k] <= 0.f) continue;
+    const float r = LOGO_HEAD_R + BAR_R0 + k * BAR_PITCH;
+    const uint8_t op = (uint8_t)(level[k] * 255.f);
+    rd::arc(cx, cy, r, BAR_THICK, right - BAR_HALF_SPAN, right + BAR_HALF_SPAN, col, op);
+    rd::arc(cx, cy, r, BAR_THICK, left - BAR_HALF_SPAN, left + BAR_HALF_SPAN, col, op);
   }
+}
+
+// Bar brightness at time u inside one cycle; `stayOn` for the final cycle.
+void barLevels(float u, bool stayOn, float level[BARS]) {
+  const float off = stayOn ? 1.f : 1.f - easeIn(clamp01((u - BAR_OFF0) / (BAR_OFF1 - BAR_OFF0)));
+  for (int k = 0; k < BARS; k++)
+    level[k] = easeOut(clamp01((u - k * BAR_STEP) / BAR_ON)) * off;
 }
 
 int monoAdvance() { return FONT_MONO.glyphs['M' - 32].advance; }
 
 void drawBootText() {
-  rd::textCentered(FONT_BRAND, rd::W / 2, 304, "PROJECT SKULL BREAKER", TEXT, 2);
-  rd::textCentered(FONT_BRAND, rd::W / 2, 330, "V3", accent565(), 2);
+  rd::textCentered(FONT_BRAND, rd::W / 2, TITLE_Y, "PROJECT SKULL BREAKER", TEXT, 2);
+  rd::textCentered(FONT_BRAND, rd::W / 2, TITLE_Y + 26, "V3", accent565(), 2);
 }
 
 void drawBootLine(int i) {
   const int cw = monoAdvance();
-  const int x = 24, y = 366 + i * 18;
+  const int x = (rd::W - BLOCK_CHARS * cw) / 2, y = LINES_Y + i * LINE_PITCH;
   const BootLine &L = lines[i];
   rd::text(FONT_MONO, x, y, L.ok ? "[ OK ]" : "[FAIL]", L.ok ? accent565() : BAD);
   rd::text(FONT_MONO, x + 7 * cw, y, L.label, TEXT);
@@ -107,40 +115,42 @@ void drawBootLine(int i) {
 }
 
 void drawProgress() {
-  const int x = 24, w = rd::W - 48, y = 466;
+  const int w = BLOCK_CHARS * monoAdvance(), x = (rd::W - w) / 2, y = PROGRESS_Y;
   rd::fillRoundRect(x, y, w, 3, 1, TRACK);
   if (lineCount) rd::fillRoundRect(x, y, w * lineCount / BOOT_STEPS, 3, 1, accent565());
 }
 
 } // namespace
 
-void splashRender(uint32_t tms, bool finalPass) {
+void splashRender(uint32_t tms) {
   const float t = (float)tms;
-  float alpha = easeOut(clamp01(t / T_APPEAR));
-  if (!finalPass && t > T_FADE0) alpha *= 1.f - easeIn(clamp01((t - T_FADE0) / (T_END - T_FADE0)));
+  const float alpha = easeOut(clamp01(t / T_APPEAR));
   const float crack = easeOut(clamp01((t - T_CRACK0) / (T_CRACK1 - T_CRACK0)));
+  float level[BARS] = {0, 0, 0};
+  if (t >= SPLASH_INTRO_MS) {
+    const float u = t - SPLASH_INTRO_MS;
+    const int cycle = (int)(u / SPLASH_CYCLE_MS);
+    barLevels(u - cycle * SPLASH_CYCLE_MS, cycle >= SPLASH_CYCLES, level);
+  }
   rd::clear(BG);
   drawSkull(alpha, crack, accent565());
-  drawWaves(t, alpha, accent565());
+  drawBars(level, accent565());
 }
 
-void splashPlay(int loops) {
-  for (int l = 0; l <= loops; l++) {
-    const bool finalPass = (l == loops);
-    const uint32_t end = finalPass ? SPLASH_HOLD_MS : SPLASH_LOOP_MS;
-    const uint32_t t0 = millis();
-    int frames = 0;
-    for (;;) {
-      uint32_t t = millis() - t0;
-      if (t > end) t = end;
-      splashRender(t, finalPass);
-      rd::flush();
-      frames++;
-      if (t >= end) break;
-    }
-    Serial.printf("splash pass %d: %d frames in %lu ms (%.1f fps)\n", l, frames,
-                  (unsigned long)(millis() - t0), frames * 1000.f / (millis() - t0));
+void splashPlay() {
+  const uint32_t t0 = millis();
+  int frames = 0;
+  for (;;) {
+    uint32_t t = millis() - t0;
+    if (t > SPLASH_TOTAL_MS) t = SPLASH_TOTAL_MS;
+    splashRender(t);
+    rd::flush();
+    frames++;
+    if (t >= SPLASH_TOTAL_MS) break;
   }
+  const uint32_t dt = millis() - t0;
+  Serial.printf("splash: %d frames in %lu ms (%.1f fps)\n", frames, (unsigned long)dt,
+                frames * 1000.f / dt);
 }
 
 void bootScreenBegin() {
@@ -163,7 +173,7 @@ void bootLine(const char *label, const char *value, bool ok) {
 }
 
 void bootRenderAll() {
-  splashRender(SPLASH_HOLD_MS, true);
+  splashRender(SPLASH_TOTAL_MS);
   drawBootText();
   for (int i = 0; i < lineCount; i++) drawBootLine(i);
   drawProgress();
