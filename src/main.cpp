@@ -245,10 +245,17 @@ void loop() {
   int steps = (int)((count - lastEncoderCount) / ENC_COUNTS_PER_STEP);
   if (steps) {
     lastEncoderCount += (int64_t)steps * ENC_COUNTS_PER_STEP;
+    Serial.printf("knob: count %lld -> %d step(s)\n", count, steps);
     uiMove(steps * ENC_DIRECTION);
   }
-  if (selectBtn.pressed()) uiSelect();
-  if (backBtn.pressed()) uiBack();
+  if (selectBtn.pressed()) {
+    Serial.println("knob press: select");
+    uiSelect();
+  }
+  if (backBtn.pressed()) {
+    Serial.println("BOOT: back");
+    uiBack();
+  }
   handleSerial();
   uiTick();
 }

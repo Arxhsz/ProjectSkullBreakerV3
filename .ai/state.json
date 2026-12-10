@@ -33,8 +33,7 @@
   "next_step": "User hand-tests knob/BOOT; then decide next (radios wiring or real module screens).",
   "open_questions": [
     "Permanent local folder location?",
-    "Exact rotary encoder model?",
-    "NeoPixel color (white for now)?"
+    "Exact rotary encoder model?"
   ],
   "blockers": [],
   "related_prior_projects": [
@@ -80,6 +79,8 @@
     "persistence": "NVS namespace sb3: theme, layout, bright",
     "screenshots": "docs/ui/",
     "debug_tool": "tools/devscreen.py COM11 shot|keys|anim",
-    "scope": "UI to enter features only; module features are placeholders"
+    "scope": "UI to enter features only; module features are placeholders",
+    "settings_persistence": "verified across hard reset 2026-12-10",
+    "splash_fps_live": 23
   }
 }

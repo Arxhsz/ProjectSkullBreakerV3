@@ -56,17 +56,21 @@
 - **Display**: ST7796 320x480 via Arduino_GFX `Arduino_HWSPI` (shared bus
   class, `is_shared_interface=true`). User confirmed text renders on the
   physical panel.
-- **Backlight**: PWM dimming on `PIN_TFT_BL` (LEDC, 5 kHz, 8-bit).
-- **Rotary encoder**: ESP32Encoder half-quad + push button. Each click
-  steps brightness by 1 (clamped delta, debounced via PCNT filter).
-- **Onboard NeoPixel** (GPIO48): dims together with the backlight off the
-  same encoder value. Fixed white for now.
-- **microSD**: mounts with the Arduino `SD` library on the shared bus
-  (CS = GPIO9, 4 MHz with 1 MHz fallback). Shows type/size on screen,
-  writes `/skullbreaker_test.txt` and reads it back. Verified 2026-12-10
-  with an 8 GB SDHC card: mount OK, write/read PASS, root listing works.
-  If mount fails, a raw CMD0 probe runs and its byte is shown on screen
-  (0x01 = card answers, so it's a format problem; 0xFF = wiring problem).
+- **Backlight**: PWM on `PIN_TFT_BL` (LEDC, 5 kHz, 8-bit). Set from
+  Settings → Brightness (min 8/255), saved in NVS.
+- **Rotary encoder**: ESP32Encoder half-quad, 2 counts per detent = one
+  UI step. Knob press = select. Serial logs `knob: count ... -> N step(s)`.
+- **BOOT button (GPIO0)**: UI back. Serial logs `BOOT: back`.
+- **Onboard NeoPixel** (GPIO48): shows the active theme color at the
+  backlight brightness.
+- **microSD**: mounted during the boot screen with the Arduino `SD` library
+  (CS = GPIO9, 4 MHz, 1 MHz fallback); result shown as a boot line and in
+  About. The old write/read self-test no longer runs at boot. If mount
+  fails, a raw CMD0 probe decides "card not FAT32" (0x01) vs
+  "no card / wiring" (0xFF).
+- **PSRAM**: 8 MB octal, holds the UI framebuffers. Splash runs ~23 fps live.
+- **Settings persistence verified across a hard reset** (2026-12-10:
+  set Purple + Classic, reset, both came back; restored to defaults).
 
 ## SD wiring — use the board's OWN labels (Adafruit 4682)
 | Board pad | ESP32-S3 |
@@ -103,15 +107,17 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## Next step (concrete)
-1. Wire the NRF24L01 radios, one per commit, on the shared SPI bus
-   (pins in `include/pins.h`). Check whether they need a bulk capacitor
-   on their supply (PA/LNA modules draw current spikes).
-2. Confirm the exact rotary encoder model.
+1. User hand-tests the knob (one row per click, direction) and BOOT = back.
+   If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
+   / `ENC_DIRECTION` in `src/main.cpp`.
+2. Then, as the user decides: wire the NRF24L01 radios (one per commit,
+   shared SPI bus, check bulk capacitor needs for PA/LNA modules), or
+   build real screens behind the module placeholders.
+3. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision
 - Where should this folder live permanently on the user's machine? (It
   currently sits in a temporary session folder; GitHub is the durable copy.)
-- NeoPixel color: fixed white for now — user may want something else.
 
 ## How to resume if you are a different AI than last time
 Read `AGENTS.md`, then this file, then `.ai/state.json`. Do not assume you
