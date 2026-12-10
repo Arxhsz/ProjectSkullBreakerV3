@@ -28,3 +28,4 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [x] Build and flash skeleton to real ESP32-S3 board (COM11), verified boot
 - [x] Add display init code, SD card init code, rotary encoder reading
       code; built and flashed to real hardware
+- [x] Add PWM backlight dimming (LEDC), wired to encoder count as a test

@@ -74,3 +74,15 @@ any single AI's context window.
   user), SD init FAILS as expected (no SD card/breakout physically wired
   yet — only the screen is connected right now), encoder attached in
   software (also not yet physically wired to test).
+
+## 2026-12-10 (later) - Claude (Sonnet 5)
+- Added PWM backlight dimming on PIN_TFT_BL using the ESP32's LEDC
+  peripheral (ledcAttach/ledcWrite, Arduino-ESP32 core 3.x API,
+  5kHz/8-bit). No extra hardware needed - any GPIO can drive LEDC.
+- Wired it to the rotary encoder as a live test: turning the encoder now
+  maps directly to backlight brightness (0-255, clamped), printed over
+  Serial each change. This also doubles as a real test of the encoder
+  once it's physically wired.
+- Built and flashed to the real board. Boots clean, backlight PWM
+  attaches successfully. (Board briefly dropped off COM11 mid-session -
+  user reconnected it, reappeared fine, no firmware issue.)
