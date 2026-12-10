@@ -5,8 +5,9 @@
 > on right now" — more current than anyone's chat history.
 
 **Last updated:** 2026-12-09
-**Last updated by:** Claude (Sonnet 5.5), initial setup session
+**Last updated by:** Claude (Sonnet 5), pushed to GitHub
 **Project phase:** 🟡 Bootstrapping — no firmware code ported yet
+**Repo:** https://github.com/Arxhsz/ProjectSkullBreakerV3 (private)
 
 ---
 
@@ -40,10 +41,11 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
   `OneDrive/Documents/ProjectSkullBreaker`)? Not yet answered.
 - Where should this folder ultimately live permanently (it currently sits
   in a temporary session workspace)? Not yet answered.
-- Should this repo be pushed to GitHub (or another host) so that
-  ChatGPT/other tools can get live read access via a connector, instead of
-  relying on pasted files? Not yet answered — `gh` is not currently
-  authenticated on this machine.
+- ✅ Pushed to GitHub as a **private** repo:
+  https://github.com/Arxhsz/ProjectSkullBreakerV3 — connect ChatGPT (or
+  any other AI) to it via its GitHub/repo connector for live read access,
+  instead of pasting files. It is private, so only accounts the owner
+  grants access get to see it — don't make it public without asking.
 
 ## How to resume if you are a different AI than last time
 Read `AGENTS.md`, then this file, then `.ai/state.json`. You have

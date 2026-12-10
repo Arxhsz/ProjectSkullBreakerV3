@@ -2,15 +2,16 @@
   "project": "Project Skull Breaker v3",
   "schema_version": 1,
   "last_updated": "2026-12-09",
-  "last_updated_by": "Claude (Sonnet 5.5)",
+  "last_updated_by": "Claude (Sonnet 5)",
   "phase": "bootstrapping",
   "build_status": "no_code_yet",
+  "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
+  "repo_visibility": "private",
   "in_progress": [],
   "next_step": "Decide whether v3 starts fresh or ports files from the existing v1/v2 project folders, then bring over platformio.ini/src/include accordingly.",
   "open_questions": [
     "Fresh rewrite vs. port from an existing v1/v2 checkout?",
-    "Permanent folder location for this project?",
-    "Push to GitHub so other AI tools get live read access via a connector?"
+    "Permanent local folder location for this project (currently a session scratch workspace, now also backed by the GitHub repo)?"
   ],
   "blockers": [],
   "related_prior_projects": [
