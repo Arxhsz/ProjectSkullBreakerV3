@@ -39,10 +39,22 @@ bool lastButtonState = HIGH;
 // ---- SD card ----
 bool sdReady = false;
 
-void setupDisplay() {
-  pinMode(PIN_TFT_BL, OUTPUT);
-  digitalWrite(PIN_TFT_BL, HIGH); // backlight on
+// ---- Backlight dimming (PWM on PIN_TFT_BL) ----
+// LEDC = the ESP32's hardware PWM peripheral. Any GPIO can drive it, no
+// extra components needed to dim an LED backlight this way.
+constexpr int BL_PWM_FREQ_HZ = 5000;  // above audible range, avoids whine
+constexpr int BL_PWM_RESOLUTION_BITS = 8; // duty cycle 0-255
+int brightness = 255; // start at full brightness
 
+void setupBacklight() {
+  // ledcAttach(pin, freq, resolution) is the Arduino-ESP32 core 3.x API —
+  // it claims a free LEDC channel for this pin automatically.
+  ledcAttach(PIN_TFT_BL, BL_PWM_FREQ_HZ, BL_PWM_RESOLUTION_BITS);
+  ledcWrite(PIN_TFT_BL, brightness);
+  Serial.println("Backlight: PWM dimming attached on PIN_TFT_BL.");
+}
+
+void setupDisplay() {
   Serial.print("Display: gfx->begin()... ");
   if (!gfx->begin()) {
     Serial.println("FAILED. Check SCL/SDA/CS/DC/RST wiring.");
@@ -98,6 +110,7 @@ void setup() {
   Serial.println();
   Serial.println("Project Skull Breaker v3 — display + SD + encoder bring-up");
 
+  setupBacklight();
   setupDisplay();
   setupSD();
   setupEncoder();
@@ -116,6 +129,16 @@ void loop() {
   int64_t count = encoder.getCount();
   if (count != lastEncoderCount) {
     Serial.printf("Encoder count: %lld\n", count);
+
+    // Each encoder detent = +/-4 in half-quad mode. Map count directly
+    // to a 0-255 brightness, clamped, and push it to the backlight.
+    long mapped = count * 4; // one detent per visible brightness step
+    if (mapped < 0) mapped = 0;
+    if (mapped > 255) mapped = 255;
+    brightness = (int)mapped;
+    ledcWrite(PIN_TFT_BL, brightness);
+    Serial.printf("Backlight brightness: %d/255\n", brightness);
+
     lastEncoderCount = count;
   }
 

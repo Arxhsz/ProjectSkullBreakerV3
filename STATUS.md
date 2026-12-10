@@ -48,6 +48,9 @@ Nothing in progress. The project is freshly scaffolded and empty of code.
   FAILED (expected — only the screen is physically wired right now, no
   SD card/breakout connected yet), encoder attached in software but not
   yet physically wired to test real turns/presses.
+- Backlight is now PWM-dimmable via `PIN_TFT_BL` (ESP32 LEDC peripheral,
+  5kHz/8-bit) and wired to the encoder count as a live test — turning
+  the encoder changes brightness 0-255 and prints it over Serial.
 - ⚠️ Screen visual confirmation still outstanding — asked the user
   twice whether colors/text actually appeared on the physical panel;
   no answer yet as of this entry. Software-level `gfx->begin()` returning
