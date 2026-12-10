@@ -107,3 +107,22 @@ any single AI's context window.
   still fails at both speeds. Not resolved yet - see STATUS.md/TASKS.md
   for the next things to check (different card, meter-check CS/DI/DO
   aren't swapped, 3V/GND continuity on the breadboard).
+
+## 2026-12-10 (SD isolation test) - Claude (Sonnet 5)
+- User confirmed the display DOES physically render ("SD: FAIL" visible
+  in red text on the real screen) - display/bus wiring is good, this
+  earlier open question is now resolved.
+- User tried 3 different microSD cards, all confirmed working on a PC;
+  all fail identically on this build. Rules out bad cards.
+- Temporarily replaced src/main.cpp with an SD-only isolation sketch (no
+  display/encoder code at all) to rule out bus-sharing/contention as the
+  cause. Result: SD.begin() still FAILS at both default and 400kHz
+  speeds, fully isolated. Rules out bus sharing too.
+- Conclusion: remaining likely causes are a physical wiring/breadboard-
+  contact fault, a power delivery issue, or a dead SD breakout board -
+  none of which can be diagnosed further from code. Physical checks
+  (meter continuity + voltage, fresh breadboard spot) handed off to the
+  user; see TASKS.md.
+- IMPORTANT: src/main.cpp now holds this temporary isolation test, NOT
+  the full firmware. The full display+SD+encoder+backlight version is
+  the previous commit in git history - restore it once SD is sorted.
