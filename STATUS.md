@@ -6,7 +6,7 @@
 
 **Last updated:** 2026-12-10
 **Last updated by:** Codex
-**Project phase:** Core peripherals, UI and WiFi diagnostics running on real hardware
+**Project phase:** Core peripherals, UI, WiFi and BLE diagnostics
 **Repo:** https://github.com/Arxhsz/ProjectSkullBreakerV3 (private)
 
 ---
@@ -89,8 +89,20 @@
   rows incl. signal bars, lists, info tables, message) so they match both
   layouts automatically. Register in include/apps.h, link in menus.cpp.
 
-## UI (shell — modules other than WiFi are placeholders)
-- WiFi, Files (SD browser) and Settings work. Bluetooth, 2.4 GHz and
+## Bluetooth (BLE)
+
+- Bluetooth opens a numbered BLE Sniffers menu. Nearby Advertisers shows
+  signal, vendor and reports per address. Press the knob for RSSI/peak,
+  last seen, advertised services, address type and Company ID details.
+- Advertisement Monitor charts the receive rate and shows report and queue
+  totals. Manufacturer Summary groups by advertised Bluetooth company
+  and falls back to public MAC registrants.
+- The receiver is an ESP32-S3 NimBLE passive discovery session. It keeps
+  up to 64 current advertiser records in RAM. BOOT exits and stops the
+  session; holding the knob clears the current observations.
+
+## UI
+- WiFi, Bluetooth, Files (SD browser) and Settings work. 2.4 GHz and
   Tools are `Placeholder` items.
 - Screenshots: `docs/ui/` (captured from the real board).
 - Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
