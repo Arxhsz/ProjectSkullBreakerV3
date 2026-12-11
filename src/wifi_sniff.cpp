@@ -2,6 +2,8 @@
 // Receives only (promiscuous mode); never transmits.
 
 #include "wifi_sniff.h"
+#include <esp_heap_caps.h>
+#include <math.h>
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -31,6 +33,53 @@ int lockChannel = 0;       // 0 = hop
 int curChannel = 1;
 uint32_t lastHop = 0, lastSample = 0;
 uint32_t secPackets = 0, secDeauth = 0;
+constexpr uint32_t WATERFALL_PERIOD = 50;
+constexpr uint32_t WATERFALL_DWELL = 120;
+SniffWaterfall waterfall{};
+bool waterfallActive = false;
+uint32_t lastWaterfall = 0;
+uint16_t visitPackets = 0, samplePackets = 0;
+int8_t visitRssi = -100;
+float channelField[SNIFF_CHANNELS];
+
+void appendWaterfall(uint32_t now) {
+  const uint32_t elapsed = now - lastWaterfall;
+  const int current = curChannel - 1;
+  float &field = channelField[current];
+  if (visitPackets) {
+    int apsOnChannel = 0;
+    for (int i = 0; i < sniffApCount(); ++i) apsOnChannel += sniffApAt(i).channel == curChannel;
+    const float rate = samplePackets * 1000.0f / elapsed;
+    const float observed = fminf(255.f, log1pf(rate) * 27.f +
+        fmaxf(0.f, visitRssi + 100.f) * 0.48f + apsOnChannel * 2.5f);
+    const float amount = observed >= field ? 0.82f : 0.58f;
+    field += (observed - field) * amount;
+  } else if (now - lastHop >= WATERFALL_DWELL * 3 / 4) {
+    field = 0;
+  }
+  samplePackets = 0;
+  lastWaterfall = now;
+
+  float strongest = 1.f;
+  for (float activity : channelField) strongest = fmaxf(strongest, activity);
+  const float gain = strongest < 38.f ? 2.2f : strongest < 90.f ? 1.55f : 1.15f;
+  auto &row = waterfall.rows[waterfall.head];
+  for (int x = 0; x < WATERFALL_WIDTH; ++x) {
+    const float position = (SNIFF_CHANNELS - 1.f) * x / (WATERFALL_WIDTH - 1);
+    float combined = 0.f, peak = 0.f;
+    for (int channel = 0; channel < SNIFF_CHANNELS; ++channel) {
+      const float distance = fabsf(position - channel) / 1.72f;
+      if (distance >= 1.f || !channelField[channel]) continue;
+      const float weight = 1.f - distance * distance;
+      const float lobe = channelField[channel] * weight * weight;
+      combined += lobe * 0.48f;
+      peak = fmaxf(peak, lobe);
+    }
+    row[x] = static_cast<uint8_t>(fminf(255.f, (peak + combined) * gain + 0.5f));
+  }
+  waterfall.head = (waterfall.head + 1) % WATERFALL_ROWS;
+  if (waterfall.count < WATERFALL_ROWS) ++waterfall.count;
+}
 
 SniffTotals totals;
 SniffAp aps[SNIFF_MAX_APS];
@@ -50,34 +99,49 @@ bool macZero(const uint8_t *a) {
   return true;
 }
 
-// Security from a beacon/probe-response: capability privacy bit + RSN/WPA IEs.
-// Tagged params start at offset 36 (after the 12-byte fixed body); capability
-// info is the 2 bytes at offset 34.
-uint8_t authFromBeacon(const uint8_t *p, int len) {
-  if (len < 36) return 0;
-  const bool privacy = p[34] & 0x10;
-  bool rsn = false, wpa = false, sae = false;
-  int o = 36;
-  while (o + 2 <= len) {
-    const uint8_t id = p[o], l = p[o + 1];
-    if (o + 2 + l > len) break;
-    if (id == 48) { // RSN IE
-      rsn = true;
-      for (int k = o + 2; k + 3 < o + 2 + l && k + 3 < len; k++)
-        if (p[k] == 0x00 && p[k + 1] == 0x0F && p[k + 2] == 0xAC && p[k + 3] == 8) sae = true;
-    } else if (id == 221 && l >= 4 && p[o + 2] == 0x00 && p[o + 3] == 0x50 && p[o + 4] == 0xF2 && p[o + 5] == 1) {
-      wpa = true; // Microsoft WPA IE
+// Read only the Authentication and Key Management selector list. Cipher
+// selectors share the RSN OUI, so searching the entire IE is ambiguous.
+uint8_t rsnAuth(const uint8_t *ie, int size) {
+  if (size < 8) return AUTH_UNKNOWN;
+  const int pairwise = ie[6] | (ie[7] << 8);
+  if (pairwise > (size - 8) / 4) return AUTH_UNKNOWN;
+  const int offset = 8 + pairwise * 4;
+  if (size - offset < 2) return AUTH_UNKNOWN;
+  const int count = ie[offset] | (ie[offset + 1] << 8);
+  if (count > (size - offset - 2) / 4) return AUTH_UNKNOWN;
+  bool psk = false, sae = false, enterprise = false, owe = false;
+  for (int i = 0; i < count; ++i) {
+    const uint8_t *suite = ie + offset + 2 + i * 4;
+    if (suite[0] != 0 || suite[1] != 0x0F || suite[2] != 0xAC) continue;
+    switch (suite[3]) {
+      case 2: case 4: case 6: psk = true; break;
+      case 8: case 9: sae = true; break;
+      case 1: case 3: case 5: case 11: case 12: case 13: enterprise = true; break;
+      case 18: owe = true; break;
     }
-    o += 2 + l;
   }
-  if (rsn && sae) return 5; // WPA3
-  if (rsn) return 3;        // WPA2 (mixed WPA/WPA2 shown as WPA2)
-  if (wpa) return 2;        // WPA
-  if (privacy) return 1;    // WEP
-  return 0;                 // open
+  if (sae) return psk ? AUTH_TRANSITION : AUTH_WPA3;
+  if (enterprise) return AUTH_ENTERPRISE;
+  if (owe) return AUTH_OWE;
+  return psk ? AUTH_WPA2 : AUTH_UNKNOWN;
 }
 
-// ---- promiscuous callback (WiFi task): parse compact record, push ----
+uint8_t authFromBeacon(const uint8_t *p, int len) {
+  if (len < 36) return AUTH_UNKNOWN;
+  bool wpa = false;
+  for (int o = 36; o + 2 <= len;) {
+    const uint8_t id = p[o], size = p[o + 1];
+    const uint8_t *ie = p + o + 2;
+    if (o + 2 + size > len) return AUTH_UNKNOWN;
+    if (id == 48) return rsnAuth(ie, size);
+    if (id == 221 && size >= 4 && ie[0] == 0 && ie[1] == 0x50 &&
+        ie[2] == 0xF2 && ie[3] == 1) wpa = true;
+    o += 2 + size;
+  }
+  if (wpa) return AUTH_WPA;
+  return (p[34] & 0x10) ? AUTH_WEP : AUTH_OPEN;
+}
+
 void onRx(void *buf, wifi_promiscuous_pkt_type_t ptype) {
   const wifi_promiscuous_pkt_t *pkt = (const wifi_promiscuous_pkt_t *)buf;
   const uint8_t *p = pkt->payload;
@@ -97,7 +161,7 @@ void onRx(void *buf, wifi_promiscuous_pkt_type_t ptype) {
   r.ssidLen = 0;
   r.ssid[0] = 0;
   r.reason = 0;
-  r.auth = 0;
+  r.auth = AUTH_UNKNOWN;
   r.eapolMsg = 0;
   r.pmkid = false;
 
@@ -108,7 +172,7 @@ void onRx(void *buf, wifi_promiscuous_pkt_type_t ptype) {
         if (sl > 32) sl = 32;
         if (38 + sl <= len) { memcpy(r.ssid, p + 38, sl); r.ssid[sl] = 0; r.ssidLen = sl; }
       }
-      r.auth = authFromBeacon(p, len);
+      r.auth = authFromBeacon(p, len - 4); // sig_len includes the FCS
     } else if (r.subtype == 4) { // probe request: SSID at 24
       if (len > 26 && p[24] == 0) {
         uint8_t sl = p[25];
@@ -168,9 +232,10 @@ void handle(const RawPkt &r) {
   const uint32_t now = millis();
   totals.packets++;
   secPackets++;
-  if (r.channel >= 1 && r.channel <= SNIFF_CHANNELS) {
-    uint16_t &count = totals.channelHistory[totals.sweepHead][r.channel - 1];
-    if (count < UINT16_MAX) ++count;
+  if (waterfallActive && r.channel == curChannel) {
+    if (samplePackets < UINT16_MAX) ++samplePackets;
+    if (visitPackets < UINT16_MAX) ++visitPackets;
+    if (r.rssi > visitRssi) visitRssi = r.rssi;
   }
 
   if (r.type == 0) { // management
@@ -256,8 +321,13 @@ void setChannel(int ch) {
 
 } // namespace
 
-void sniffStart() {
+void sniffStart(bool showWaterfall) {
   if (running) return;
+  if (showWaterfall && !waterfall.rows) {
+    waterfall.rows = static_cast<uint8_t (*)[WATERFALL_WIDTH]>(
+        heap_caps_malloc(WATERFALL_ROWS * WATERFALL_WIDTH, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  }
+  waterfallActive = showWaterfall && waterfall.rows;
   sniffReset();
   WiFi.mode(WIFI_STA);
   WiFi.disconnect(false, false);
@@ -270,7 +340,7 @@ void sniffStart() {
   curChannel = lockChannel ? lockChannel : 1;
   setChannel(curChannel);
   running = true;
-  lastHop = lastSample = millis();
+  lastHop = lastSample = lastWaterfall = millis();
   Serial.println("sniff: started (promiscuous)");
 }
 
@@ -297,6 +367,10 @@ void sniffReset() {
   memset(&totals, 0, sizeof totals);
   apN = staN = probeN = deauthN = eapolN = 0;
   secPackets = secDeauth = 0;
+  waterfall.head = waterfall.count = 0;
+  memset(channelField, 0, sizeof channelField);
+  visitPackets = samplePackets = 0;
+  visitRssi = -100;
 }
 
 void sniffPoll() {
@@ -308,19 +382,15 @@ void sniffPoll() {
   }
   const uint32_t now = millis();
   // hop channels
-  if (lockChannel == 0 && now - lastHop >= 240) {
+  const bool hop = lockChannel == 0 && now - lastHop >= (waterfallActive ? WATERFALL_DWELL : 240U);
+  if (waterfallActive && (now - lastWaterfall >= WATERFALL_PERIOD || hop) && now != lastWaterfall)
+    appendWaterfall(now);
+  if (hop) {
     lastHop = now;
     int ch = curChannel + 1;
-    if (ch > SNIFF_CHANNELS) {
-      ch = 1;
-      ++totals.sweeps;
-      totals.sweepHead = (totals.sweepHead + 1) % SNIFF_SWEEPS;
-      if (totals.sweeps == SNIFF_SWEEPS) {
-        // Keep one slot for the sweep currently being collected.
-        --totals.sweeps;
-      }
-      memset(totals.channelHistory[totals.sweepHead], 0, sizeof totals.channelHistory[0]);
-    }
+    if (ch > SNIFF_CHANNELS) ch = 1;
+    visitPackets = 0;
+    visitRssi = -100;
     setChannel(ch);
   }
   // rate sample (~250 ms)
@@ -335,6 +405,7 @@ void sniffPoll() {
 }
 
 const SniffTotals &sniffTotals() { return totals; }
+const SniffWaterfall &sniffWaterfall() { return waterfall; }
 int sniffApCount() { return apN; }
 const SniffAp &sniffApAt(int i) { return aps[i]; }
 int sniffStaCount() { return staN; }
@@ -347,8 +418,9 @@ int sniffEapolCount() { return eapolN; }
 const SniffEapol &sniffEapolAt(int i) { return eapols[i]; }
 
 const char *sniffAuthName(uint8_t auth) {
-  static const char *n[] = {"Open", "WEP", "WPA", "WPA2", "WPA2/3", "WPA3", "Enterprise"};
-  return auth < 7 ? n[auth] : "?";
+  static const char *const names[AUTH_COUNT] = {
+      "Open", "WEP", "WPA", "WPA2", "WPA2/3", "WPA3", "Enterprise", "OWE", "Unknown"};
+  return names[auth < AUTH_COUNT ? static_cast<SniffAuth>(auth) : AUTH_UNKNOWN];
 }
 
 void sniffFormatMac(const uint8_t m[6], char *out) {
