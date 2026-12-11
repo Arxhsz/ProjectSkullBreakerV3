@@ -399,7 +399,7 @@ void loop() {
     case 2: if (!inputWake()) uiHold(1); break; // BOOT held
   }
   handleSerial();
-  if (storageCheckRemoved()) uiStorageChanged();
+  if (storagePoll()) uiStorageChanged();
 
   const bool keepAwake = uiKeepAwake();
   if (keepAwake) lastInputMs = millis(); // e.g. live signal monitor

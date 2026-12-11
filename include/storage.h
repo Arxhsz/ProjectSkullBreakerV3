@@ -17,10 +17,8 @@ struct StorageInfo {
 
 bool storageMount();                 // (re)mount; fills the cached info
 const StorageInfo &storageInfo();
-// Call often: every ~1.5 s it reads sector 0 to see if the card is still
-// there. Returns true once when a mounted card has been pulled out (it is
-// then unmounted; the user remounts from Settings > Storage).
-bool storageCheckRemoved();
+// Poll the slot over SPI. Returns true when the card mounts or is removed.
+bool storagePoll();
 // Erase the card and make a fresh FAT32 volume (FAT for tiny cards), then
 // remount and create the standard folders. Blocking: seconds. On return,
 // msg holds a one-line result; true on success.
