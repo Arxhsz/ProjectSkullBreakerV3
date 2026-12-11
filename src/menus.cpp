@@ -245,13 +245,34 @@ static const MenuItem WIFI_ITEMS[] = {
 };
 static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS), MenuLayout::Cards};
 
-static const MenuItem BLE_ITEMS[] = {
-    {"Nearby advertisers", "Names, vendors and live signal", ItemKind::App, &BLE_DEVICES_APP, ICON_BLUETOOTH},
-    {"Advertisement monitor", "Live traffic and report history", ItemKind::App, &BLE_ACTIVITY_APP, ICON_PULSE},
-    {"Manufacturer summary", "Group advertised companies", ItemKind::App, &BLE_COMPANIES_APP, ICON_FOLDER},
+static const MenuItem BLE_SNIFF_ITEMS[] = {
+    {"BLE analyzer", "Advertisement mix and totals", ItemKind::App, &BLE_ANALYZER_APP, nullptr},
+    {"Signal distribution", "Nearby signal strength by range", ItemKind::App, &BLE_SIGNAL_APP, nullptr},
+    {"Nearby advertisers", "Names, vendors and live signal", ItemKind::App, &BLE_DEVICES_APP, nullptr},
+    {"Advertisement monitor", "Live traffic and report history", ItemKind::App, &BLE_ACTIVITY_APP, nullptr},
+    {"Advertised services", "Services reported by nearby devices", ItemKind::App, &BLE_SERVICES_APP, nullptr},
+    {"Company ID filter", "Browse advertisers by Bluetooth company ID", ItemKind::App, &BLE_FILTER_APP, nullptr},
+    {"Vendor summary", "Group addresses by vendor", ItemKind::App, &BLE_COMPANIES_APP, nullptr},
 };
-static const Menu BLE_MENU = {"BLE sniffers", "Listen-only Bluetooth tools", BLE_ITEMS, COUNT(BLE_ITEMS),
-                            MenuLayout::NumberedList};
+static const Menu BLE_SNIFF_MENU = {"Sniffers", "Passive - listen only", BLE_SNIFF_ITEMS,
+                                   COUNT(BLE_SNIFF_ITEMS), MenuLayout::NumberedList};
+static const MenuItem BLE_ATTACK_ITEMS[] = {
+    {"Sour Apple", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"Swift Pair spam", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"Swift Pair message", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"Android spam", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"BLE beacon spam", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"BT spam all", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"BLE spoofer", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+};
+static const Menu BLE_ATTACK_MENU = {"Attacks", "Interface only - inert", BLE_ATTACK_ITEMS,
+                                     COUNT(BLE_ATTACK_ITEMS), MenuLayout::NumberedList};
+static const MenuItem BLE_ITEMS[] = {
+    {"Sniffers", "Listen-only tools", ItemKind::Submenu, &BLE_SNIFF_MENU, ICON_BLUETOOTH},
+    {"Attacks", "Interface previews", ItemKind::Submenu, &BLE_ATTACK_MENU, ICON_ATTACK},
+};
+static const Menu BLE_MENU = {"Bluetooth", "Bluetooth Low Energy", BLE_ITEMS,
+                              COUNT(BLE_ITEMS), MenuLayout::Cards};
 
 // =============================================================== Settings
 static const MenuItem SETTINGS_ITEMS[] = {
@@ -267,7 +288,7 @@ static const Menu SETTINGS_MENU = {"Settings", "Configure the device", SETTINGS_
 // ====================================== Main menu (first screen after boot)
 static const MenuItem MAIN_ITEMS[] = {
     {"WiFi", "Wireless networks", ItemKind::Submenu, &WIFI_MENU, ICON_WIFI},
-    {"Bluetooth", "BLE sniffers", ItemKind::Submenu, &BLE_MENU, ICON_BLUETOOTH},
+    {"Bluetooth", "Bluetooth tools", ItemKind::Submenu, &BLE_MENU, ICON_BLUETOOTH},
     {"2.4 GHz", "NRF24 radios", ItemKind::Placeholder, nullptr, ICON_RADIO},
     {"Tools", "Utilities", ItemKind::Placeholder, nullptr, ICON_TOOLS},
     {"Files", "Browse the SD card", ItemKind::Files, nullptr, ICON_FOLDER},
