@@ -22,6 +22,9 @@ extern const AppSpec BLE_DEVICES_APP;
 extern const AppSpec BLE_ACTIVITY_APP;
 extern const AppSpec BLE_COMPANIES_APP;
 extern const AppSpec BLE_ANALYZER_APP;
-extern const AppSpec BLE_SIGNAL_APP;
+extern const AppSpec BLE_RADAR_APP;
 extern const AppSpec BLE_SERVICES_APP;
 extern const AppSpec BLE_FILTER_APP;
+
+extern const AppSpec FILES_APP;
+void filesAppStorageChanged();

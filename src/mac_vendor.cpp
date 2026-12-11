@@ -63,3 +63,12 @@ const char *bleCompanyName(uint16_t companyId) {
   }
   return nullptr;
 }
+
+int bleCompanyCount() { return readLittle(companyDb + 16, 4); }
+
+const char *bleCompanyAt(int index, uint16_t &id) {
+  const uint8_t *row = companyDb + readLittle(companyDb + 20, 4) + index * 8;
+  id = readLittle(row, 2);
+  return reinterpret_cast<const char *>(companyDb + readLittle(companyDb + 24, 4) +
+                                        readLittle(row + 4, 4));
+}

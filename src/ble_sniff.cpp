@@ -1,5 +1,6 @@
 #include "ble_sniff.h"
 #include <Arduino.h>
+#include <esp_heap_caps.h>
 #include <atomic>
 #include <string.h>
 #include <freertos/FreeRTOS.h>
@@ -35,6 +36,23 @@ uint32_t startedAt, lastSample, sampleReports;
 BleAdvertiser devices[BLE_DEVICE_LIMIT];
 int deviceCount = 0;
 BleSurveyTotals totals{};
+WaterfallHistory waterfall{};
+bool collectWaterfall;
+uint16_t rssiCounts[71]{}; // -100 to -30 dBm
+
+void saveWaterfall() {
+  auto &row = waterfall.rows[waterfall.head];
+  for (int x = 0; x < WATERFALL_WIDTH; ++x) {
+    const int bin = x * 70 / (WATERFALL_WIDTH - 1);
+    const int nearby = (bin > 0 ? rssiCounts[bin - 1] : 0) +
+                       (bin < 70 ? rssiCounts[bin + 1] : 0);
+    const int hits = rssiCounts[bin];
+    row[x] = min(255, (hits ? 54 + 42 * hits : 0) + 12 * nearby);
+  }
+  memset(rssiCounts, 0, sizeof rssiCounts);
+  waterfall.head = (waterfall.head + 1) % WATERFALL_ROWS;
+  waterfall.count = min(waterfall.count + 1, WATERFALL_ROWS);
+}
 
 void parseAdvertisement(Report &report, const uint8_t *data, int size) {
   for (int i = 0; i < size;) {
@@ -119,7 +137,13 @@ void record(const Report &report, uint32_t now) {
     d.serviceWidth = report.serviceWidth;
   }
   if (report.rssi != 127) {
+    const int sample = 8 * report.rssi;
+    d.smoothedRssi = d.rssi == 127 ? sample : (3 * d.smoothedRssi + sample) / 4;
     d.rssi = report.rssi;
+    if (collectWaterfall) {
+      auto &bin = rssiCounts[constrain(static_cast<int>(report.rssi), -100, -30) + 100];
+      if (bin < 255) ++bin;
+    }
     if (d.peakRssi == 127 || report.rssi > d.peakRssi) d.peakRssi = report.rssi;
   }
   d.connectable = report.connectable;
@@ -128,7 +152,11 @@ void record(const Report &report, uint32_t now) {
 }
 }
 
-void bleSurveyStart() {
+void bleSurveyStart(bool showWaterfall) {
+  if (showWaterfall && !waterfall.rows) waterfall.rows =
+      static_cast<uint8_t (*)[WATERFALL_WIDTH]>(heap_caps_malloc(
+          WATERFALL_ROWS * WATERFALL_WIDTH, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  collectWaterfall = showWaterfall && waterfall.rows;
   if (!queue) queue = xQueueCreateStatic(QUEUE_SIZE, sizeof(Report), queueStorage, &queueControl);
   bleSurveyReset();
   scanEnded.store(false);
@@ -183,6 +211,7 @@ void bleSurveyPoll() {
     const uint32_t elapsed = now - lastSample;
     totals.head = (totals.head + 1) % BLE_RATE_SAMPLES;
     totals.rate[totals.head] = min<uint32_t>(UINT16_MAX, sampleReports * 1000U / elapsed);
+    if (collectWaterfall) saveWaterfall();
     lastSample = now;
     sampleReports = 0;
   }
@@ -193,6 +222,8 @@ void bleSurveyReset() {
   dropped.store(0);
   deviceCount = 0;
   totals = {};
+  waterfall.head = waterfall.count = 0;
+  memset(rssiCounts, 0, sizeof rssiCounts);
   lastSample = millis();
   sampleReports = 0;
 }
@@ -208,3 +239,5 @@ const BleAdvertiser *bleFindAdvertiser(const uint8_t address[6], uint8_t type) {
 bool bleAdvertiserIsRandom(const BleAdvertiser &d) {
   return d.addressType == BLE_ADDR_RANDOM || d.addressType == BLE_ADDR_RANDOM_ID;
 }
+
+const WaterfallHistory &bleSurveyWaterfall() { return waterfall; }

@@ -168,7 +168,7 @@ static const ActionSpec FORMAT = {
 };
 static const MenuItem STORAGE_ITEMS[] = {
     {"Card info", "Type, size and free space", ItemKind::StorageInfo, nullptr, ICON_SD},
-    {"Browse files", "Folders and files on the card", ItemKind::Files, nullptr, ICON_FOLDER},
+    {"Browse files", "Folders and files on the card", ItemKind::App, &FILES_APP, ICON_FOLDER},
     {"Remount card", "After swapping cards", ItemKind::Action, &REMOUNT, ICON_RESTORE},
     {"Set up folders", "wifi, bluetooth, nrf24, logs...", ItemKind::Action, &SETUP_FOLDERS, ICON_FOLDER_ADD},
     {"Format card", "Erase + FAT32 + folders", ItemKind::Action, &FORMAT, ICON_FORMAT},
@@ -246,12 +246,12 @@ static const MenuItem WIFI_ITEMS[] = {
 static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS), MenuLayout::Cards};
 
 static const MenuItem BLE_SNIFF_ITEMS[] = {
-    {"BLE analyzer", "Advertisement mix and totals", ItemKind::App, &BLE_ANALYZER_APP, nullptr},
-    {"Signal distribution", "Nearby signal strength by range", ItemKind::App, &BLE_SIGNAL_APP, nullptr},
+    {"BLE analyzer", "Advertisement summary and waterfall", ItemKind::App, &BLE_ANALYZER_APP, nullptr},
+    {"BLE radar", "Nearby devices and estimated range", ItemKind::App, &BLE_RADAR_APP, nullptr},
     {"Nearby advertisers", "Names, vendors and live signal", ItemKind::App, &BLE_DEVICES_APP, nullptr},
     {"Advertisement monitor", "Live traffic and report history", ItemKind::App, &BLE_ACTIVITY_APP, nullptr},
     {"Advertised services", "Broadcast service UUIDs", ItemKind::App, &BLE_SERVICES_APP, nullptr},
-    {"Company ID filter", "Filter by advertised company", ItemKind::App, &BLE_FILTER_APP, nullptr},
+    {"Company ID filter", "Search and save company IDs", ItemKind::App, &BLE_FILTER_APP, nullptr},
     {"Vendor summary", "Group addresses by vendor", ItemKind::App, &BLE_COMPANIES_APP, nullptr},
 };
 static const Menu BLE_SNIFF_MENU = {"Sniffers", "Passive - listen only", BLE_SNIFF_ITEMS,
@@ -291,7 +291,7 @@ static const MenuItem MAIN_ITEMS[] = {
     {"Bluetooth", "Bluetooth tools", ItemKind::Submenu, &BLE_MENU, ICON_BLUETOOTH},
     {"2.4 GHz", "NRF24 radios", ItemKind::Placeholder, nullptr, ICON_RADIO},
     {"Tools", "Utilities", ItemKind::Placeholder, nullptr, ICON_TOOLS},
-    {"Files", "Browse the SD card", ItemKind::Files, nullptr, ICON_FOLDER},
+    {"Files", "Browse the SD card", ItemKind::App, &FILES_APP, ICON_FOLDER},
     {"Settings", "Display, LED, storage", ItemKind::Submenu, &SETTINGS_MENU, ICON_SETTINGS},
 };
 const Menu MAIN_MENU = {"Skull Breaker", "Choose a module", MAIN_ITEMS, COUNT(MAIN_ITEMS)};
