@@ -171,7 +171,7 @@ static const MenuItem STORAGE_ITEMS[] = {
     {"Browse files", "Folders and files on the card", ItemKind::App, &FILES_APP, ICON_FOLDER},
     {"Remount card", "After swapping cards", ItemKind::Action, &REMOUNT, ICON_RESTORE},
     {"Set up folders", "wifi, bluetooth, nrf24, logs...", ItemKind::Action, &SETUP_FOLDERS, ICON_FOLDER_ADD},
-    {"Format card", "Erase + FAT32 + folders", ItemKind::Action, &FORMAT, ICON_FORMAT},
+    {"Format card", "Erase + FAT32 + folders", ItemKind::Action, &FORMAT, ICON_SD_X},
 };
 static const Menu STORAGE_MENU = {"Storage", "microSD card", STORAGE_ITEMS, COUNT(STORAGE_ITEMS)};
 

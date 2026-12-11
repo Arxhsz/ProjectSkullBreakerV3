@@ -180,15 +180,14 @@ void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
   rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2, "--%", c);
 }
 
-// Same microSD silhouette as the storage menu.
-void sdStatus(int x, int y, uint16_t c) { rd::mask(SD_STATUS, x, y, c); }
-
 constexpr int BAR_H = 32; // Modern top bar height
 void statusBar() {
   const Pal &p = P();
   const bool sd = storageInfo().mounted;
   const bool light = settings.mode == MODE_LIGHT;
-  const uint16_t sdCol = storageInfo().removed ? hex(0xFF4D5E) :
+  const bool removed = storageInfo().removed;
+  const AlphaMask &sdIcon = removed ? SD_STATUS_REMOVED : SD_STATUS;
+  const uint16_t sdCol = removed ? hex(0xFF4D5E) :
       (sd ? (light ? p.text : hex(0xFFFFFF)) : p.text3);
   // Modern: a defined bar (subtle fill + hairline) so it doesn't float.
   const int cy = BAR_H / 2 - 1;
@@ -196,7 +195,7 @@ void statusBar() {
   rd::fillRect(0, BAR_H - 1, W, 1, p.line);
   constexpr int logoX = 14;
   rd::mask(LOGO_SMALL, logoX, cy - LOGO_SMALL.h / 2, light ? INK() : A());
-  sdStatus(logoX + LOGO_SMALL.w + 11, cy - SD_STATUS.h / 2, sdCol);
+  rd::mask(sdIcon, logoX + LOGO_SMALL.w + 11, cy - sdIcon.h / 2, sdCol);
   battery(W - 14, cy, p.text2, FONT_SMALL);
 }
 
@@ -849,7 +848,8 @@ void uiBusy(const char *msg) {
 
 void uiStorageChanged() {
   if (screen == Screen::App && app == &FILES_APP) filesAppStorageChanged();
-  uiToast(storageInfo().mounted ? "SD card mounted" : "!SD card removed", ICON_SD);
+  const bool mounted = storageInfo().mounted;
+  uiToast(mounted ? "SD card mounted" : "!SD card removed", mounted ? ICON_SD : ICON_SD_X);
 }
 
 void uiAppRedraw() { invalidate(); }
