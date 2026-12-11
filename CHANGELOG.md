@@ -400,3 +400,13 @@ any single AI's context window.
 - Added SPI hotplug checks so a supported SD card mounts on insertion
   during runtime. Files refreshes on mount changes. Failed mounts back
   off while the same card remains detected.
+
+## 2026-12-11 (BLE radar, vendor search and file actions) — Codex
+
+- Added BLE Radar with rough RSSI ranges and a live device picker.
+  BLE Analyzer switches between summary and a WiFi-style RSSI waterfall.
+- Added full Bluetooth registry search and persisted Company ID favorites.
+- Added safe rename conflict handling, paging, batch selection and
+  confirmed deletion to Files.
+- Applied the boot wordmark's Oxanium family to interface lettering and
+  fixed serial Home to run the open app's exit callback.
