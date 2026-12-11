@@ -1,5 +1,5 @@
 // Project Skull Breaker v3 — WiFi apps: network scanner (list, details,
-// live signal monitor) and channel analyzer. Passive: scans only.
+// live signal monitor) and channel analyzer with a receive-only waterfall.
 
 #include <Arduino.h>
 #include <math.h>
@@ -11,6 +11,8 @@
 #include "ui_kit.h"
 #include "wifi_scan.h"
 #include "wifi_ssid_groups.h"
+#include "wifi_sniff.h"
+#include "wifi_waterfall.h"
 
 namespace {
 using rd::hex;
@@ -258,14 +260,40 @@ bool scanAwake() { return true; } // keep the screen on while browsing the list
 // Each AP is a hump over the channels it occupies (20 MHz = +-2 channels),
 // as high as its signal. Rescans every few seconds while open.
 uint32_t lastChanScan = 0;
+uint32_t lastChanWaterfallDraw = 0;
+bool chanWaterfall = false;
 
 void chanEnter() {
+  chanWaterfall = false;
   wifiRadioOn();
   wifiScanStart();
   lastChanScan = millis();
 }
 
+void chanExit() {
+  if (chanWaterfall) sniffStop();
+  else wifiRadioOff();
+}
+
+void chanSelect() {
+  chanExit();
+  if (chanWaterfall) {
+    chanEnter();
+  } else {
+    chanWaterfall = true;
+    sniffStart(true);
+    lastChanWaterfallDraw = millis();
+  }
+}
+
 bool chanTick() {
+  if (chanWaterfall) {
+    sniffPoll();
+    const uint32_t now = millis();
+    if (now - lastChanWaterfallDraw < 65) return false;
+    lastChanWaterfallDraw = now;
+    return true;
+  }
   const WifiScanState st = wifiScanPoll();
   if (st == WifiScanState::Idle && millis() - lastChanScan > 4000) {
     wifiScanStart();
@@ -290,13 +318,21 @@ const uint32_t HUMP_COLORS[] = {0x39FF14, 0x00D9FF, 0xFF304F, 0xB66CFF, 0xFFE500
                                 0xFF8A00, 0x2EE6A8, 0xFF5CC8, 0x6C8CFF, 0xEEEEEE};
 
 void chanDraw() {
+  if (chanWaterfall) {
+    char sub[40];
+    snprintf(sub, sizeof sub, "Live activity  -  listening on ch %d", sniffChannel());
+    kit::header("Channels", sub);
+    drawWifiWaterfall(kit::contentTop(), kit::contentBottom() - kit::contentTop() - 9);
+    kit::footer(nullptr, "channel graph", true);
+    return;
+  }
   const kit::Pal &p = kit::pal();
   char sub[40];
   if (wifiScansDone() == 0) {
     kit::header("Channels", "2.4 GHz channel use");
     kit::message(ICON_RADIO, dotsText("Scanning"), "Measuring channels 1-13",
                  kit::ink());
-    kit::footer(nullptr, nullptr, true);
+    kit::footer(nullptr, "waterfall", true);
     return;
   }
   snprintf(sub, sizeof sub, "%d networks  -  updates live", wifiApCount());
@@ -369,12 +405,12 @@ void chanDraw() {
   snprintf(v[1], 28, "%d / %d / %d", count[0], count[1], count[2]);
   snprintf(v[2], 28, "%lu s ago", (unsigned long)(wifiScanAgeMs() / 1000));
   kit::infoTable(yBot + 30, k, v, 2, 0);
-  kit::footer(nullptr, nullptr, true);
+  kit::footer(nullptr, "waterfall", true);
 }
 
 } // namespace
 
 const AppSpec WIFI_SCAN_APP = {scanEnter, scanExit,  scanDraw,  scanTick, scanMove,
                                scanSelect, scanBack, scanAwake, scanHold};
-const AppSpec WIFI_CHANNELS_APP = {chanEnter, wifiRadioOff, chanDraw, chanTick, nullptr, nullptr, nullptr,
+const AppSpec WIFI_CHANNELS_APP = {chanEnter, chanExit, chanDraw, chanTick, nullptr, chanSelect, nullptr,
                                    [] { return true; }};
