@@ -73,7 +73,10 @@ bool wifiScanning() { return running != Kind::None; }
 
 WifiScanState wifiScanPoll() {
   if (running == Kind::None) return WifiScanState::Idle;
-  const int16_t n = WiFi.scanComplete();
+  int16_t n = WiFi.scanComplete();
+  // The Arduino driver reads its done and scanning flags separately. A
+  // completion between those reads can look like a failure for one poll.
+  if (n == WIFI_SCAN_FAILED) n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING) return WifiScanState::Running;
   const Kind was = running;
   running = Kind::None;
