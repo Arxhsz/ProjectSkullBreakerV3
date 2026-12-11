@@ -368,3 +368,11 @@ any single AI's context window.
 - Enlarged the Sniffers and Attacks menu choices for both layouts and
   added the shield-and-bolt Attacks icon.
 
+## 2026-12-10 (channel coverage and display timing) — Codex
+
+- Matched scan and waterfall coverage to the ESP32-S3 driver's channel
+  range and applied it to the graphs and status labels.
+- Removed the WiFi card icon tiles and switched Attacks to a reticle.
+- Anchored the screen-off delay to saver activation, or to last
+  activity when the saver is off.
+

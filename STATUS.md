@@ -26,9 +26,11 @@
 ## WiFi module (first real feature, 2026-12-10)
 - WiFi diagnostics use standard network discovery and receive-only
   monitoring. The Attacks menu contains interface stubs.
-- `src/wifi_scan.cpp` engine: radio off unless a WiFi screen is open;
-  async full scans (ch 1-13, hidden incl., ~1.6 s) and single-BSSID quick
-  scans for the monitor; CSV save to /wifi/scans/scan_NNNN.csv.
+- `src/wifi_scan.cpp` engine: radio off unless a WiFi screen is open.
+  Full discovery uses channel zero for all channels in the ESP32-S3
+  driver's configured country range. The passive monitor hops over the
+  same range and the graph and waterfall use its endpoints.
+  Single-BSSID quick scans drive the monitor; CSV saves to /wifi/scans/.
 - `src/app_wifi.cpp` screens (AppSpec, see "Apps" below):
   - **Scan networks**: list (signal bars, dBm, channel, security), Scan
     again, Save to SD → details (BSSID, channel, signal, quality,
@@ -44,8 +46,8 @@
       does not transmit anything" screen. NO transmit code exists (beacon
       spam, rickroll, deauth flood, probe flood, evil twin, evil portal,
       karma, channel switch). UI mockups only, per AGENTS.md scope.
-  - Both display layouts use two large WiFi menu cards for Sniffers and
-    Attacks. Attacks uses a shield-and-bolt icon.
+  - Both display layouts use large WiFi cards with icons drawn directly
+    on the card. Attacks uses a reticle icon.
 - Verified on the device: 7-10 networks found, monitor tracks live RSSI.
 - Scan Networks and Beacons group exact matching SSIDs into one row and
   show observed 2.4 GHz channels. Hidden APs get separate rows. Scan
@@ -71,6 +73,9 @@
   stays in place. Measured render and flush on COM11 before and after:
   Modern List scan 52.3 → 17.6 ms, Modern Compact scan 46.2 → 17.6 ms,
   and Modern Compact Beacons 46.0 → 17.7 ms (median).
+- Screen-off delay starts at saver activation or, with the saver off,
+  at the last activity. Live screens that keep the display awake retain
+  that behavior.
 - After the visual refresh, the Compact scan median was 15.7 ms. Serial
   verification confirmed a live waterfall, both dark layouts, Compact
   in light mode and matching skull pixels at the animation/boot boundary.

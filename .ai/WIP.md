@@ -6,6 +6,29 @@ pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
 
+### Driver channel coverage and display timing
+
+- Kept native all-channel discovery and made the receiver and plot axes use
+  the same driver-reported country channel range. The log reports a
+  complete passive sweep only after every channel tunes successfully.
+- Removed the colored backgrounds behind WiFi card icons and changed
+  Attacks to a reticle.
+- The screen-off timer now uses the saver start timestamp. With the saver
+  off, it continues to use the last input timestamp.
+- Range and wrap fixtures passed for 1–11, 1–13, 1–14 and shorter ranges.
+  The current ESP32 returned 1–11, and the passive engine logged a
+  successful tune on all 11 configured channels.
+- Timed a 15-second screen-off setting on COM11. The saver appeared
+  15.0 seconds after the last input and the display turned off 15.0
+  seconds later. With the saver disabled, it turned off 15.0 seconds
+  after the last input. Restored the prior device settings.
+- Added a second completion check after an initial Arduino scan status
+  reported failure. The driver reads its completion and busy flags
+  separately, and a completion can land between those reads.
+- Rebuilt and flashed the follow-up on COM11. Four consecutive scans
+  completed on their first pass, and the waterfall again tuned channels
+  1–11.
+
 ### Channels toggle and WiFi menu
 
 - Channels opens on its existing access-point graph. Short-pressing the

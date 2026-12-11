@@ -7,6 +7,8 @@
   "build_status": "firmware_build_and_serial_hardware_checks",
   "wifi_waterfall_reference": "Project-SKULLBREAKER-v2 d537fe3, src/ui/MainMenu.cpp and src/wifi/WifiTools.cpp",
   "wifi_channels_controls": "Press the knob to alternate between the channel graph and the shared receive-only waterfall.",
+  "wifi_channel_plan": "Discovery and receive-only hopping use the ESP32-S3 driver's configured country range.",
+  "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {
