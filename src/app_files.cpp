@@ -7,13 +7,15 @@
 
 namespace {
 constexpr int MAX_ENTRIES = 96;
-enum class Screen { Browse, Batch, Actions, Edit, Conflict, Confirm };
+constexpr uint32_t DOUBLE_PRESS_MS = 320;
+enum class Screen { Browse, Batch, BatchActions, Edit, Conflict, Confirm };
 Screen current;
-bool batchActions, more, marked[MAX_ENTRIES];
+bool more, marked[MAX_ENTRIES], tapPending;
+uint32_t lastTap;
 char renameText[STORAGE_NAME_BYTES];
 String folder;
 DirEntry *entries;
-int count, selected, top, option, optionTop, page;
+int count, selected, top, option, optionTop, page, renameIndex;
 KnobText keyboard;
 
 int markedCount() {
@@ -33,7 +35,7 @@ void load(bool reset) {
   if (reset) selected = top = 0;
   else selected = constrain(selected, 0, max(0, count - 1)) + (page > 0);
   memset(marked, 0, sizeof marked);
-  batchActions = false;
+  tapPending = false;
   current = Screen::Browse;
 }
 
@@ -57,8 +59,8 @@ void row(int index, kit::Row &row) {
   const auto &entry = entries[index];
   row.label = entry.name;
   row.icon = entry.dir ? ICON_FOLDER : ICON_FILE;
-  if (current == Screen::Batch) {
-    if (marked[index]) row.trail = kit::TR_CHECK;
+  if (current == Screen::Batch || current == Screen::BatchActions) {
+    row.trail = marked[index] ? kit::TR_BOX_CHECK : kit::TR_BOX;
   } else if (entry.dir) {
     row.trail = kit::TR_CHEVRON;
   }
@@ -69,47 +71,61 @@ void row(int index, kit::Row &row) {
   }
 }
 
-void actionsRow(int index, kit::Row &row) {
-  static const char *const single[] = {"Rename", "Select multiple", "Delete"};
-  static const char *const batch[] = {"Delete selected", "Select all shown", "Clear selection"};
-  static const char *const conflict[] = {"Keep both", "Replace file"};
-  row.label = current == Screen::Conflict ? conflict[index] :
-      batchActions ? batch[index] : single[index];
-  if (current == Screen::Conflict)
-    row.sub = index == 0 ? "Add a number before the extension" : "Overwrite the existing file";
+void conflictRow(int index, kit::Row &row) {
+  row.label = index == 0 ? "Keep both" : "Replace file";
+  row.sub = index == 0 ? "Add a number before the extension" : "Overwrite the existing file";
   row.trail = kit::TR_CHEVRON;
+}
+
+int batchOptionCount(int total) {
+  return 1 + (total > 0) + (total == 1);
+}
+
+void drawBatchActions(int total) {
+  const auto &p = kit::pal();
+  char deleteLabel[24];
+  snprintf(deleteLabel, sizeof deleteLabel, "Delete (%d)", total);
+  const int options = batchOptionCount(total);
+  for (int i = 0; i < options; ++i) {
+    const char *label = i == options - 1 ? (total == count ? "Clear all" : "Select all") :
+                        i == 0 ? deleteLabel : "Rename";
+    const int x = 16 + i * 98;
+    rd::fillRoundRect(x, 68, 92, 20, 4, i == option ? kit::ink() : p.surf);
+    rd::textCentered(kit::fSmall(), x + 46, 71, label, i == option ? p.bg : p.text);
+  }
 }
 
 void draw() {
   switch (current) {
     case Screen::Edit: keyboard.draw("Rename"); return;
     case Screen::Confirm: {
-      const int total = batchActions ? markedCount() : 1;
+      const int total = markedCount();
       bool includesFolder = false;
       for (int i = 0; i < count; ++i)
-        if ((batchActions ? marked[i] : i == selected) && entries[i].dir) includesFolder = true;
+        if (marked[i] && entries[i].dir) includesFolder = true;
       char title[32];
       snprintf(title, sizeof title, "Delete %d item%s?", total, total == 1 ? "" : "s");
-      kit::header("Delete from SD", batchActions ? folder.c_str() : entries[selected].name);
+      kit::header("Delete from SD", folder.c_str());
       kit::message(ICON_SD, title, includesFolder ? "Includes folder contents" : nullptr, kit::ink());
       kit::footer(nullptr, "delete", true);
       return;
     }
-    case Screen::Actions:
     case Screen::Conflict:
-      kit::header(current == Screen::Conflict ? "Name already exists" : "File actions",
-          current == Screen::Conflict ? renameText : batchActions ? folder.c_str() : entries[selected].name);
-      kit::list(option, optionTop, current == Screen::Conflict ? 2 : 3, actionsRow);
+      kit::header("Name already exists", renameText);
+      kit::list(option, optionTop, 2, conflictRow);
       kit::footer("move", "select", true);
       return;
     default: break;
   }
-  const bool batch = current == Screen::Batch;
+  const bool actions = current == Screen::BatchActions;
+  const bool batch = current == Screen::Batch || actions;
+  const int total = batch ? markedCount() : 0;
   char summary[54];
-  if (batch) snprintf(summary, sizeof summary, "%d selected  |  hold knob for actions", markedCount());
+  if (batch) snprintf(summary, sizeof summary, "%d checked  |  double press for actions", total);
   else if (more || page) snprintf(summary, sizeof summary, "%.28s  |  page %d", folder.c_str(), page + 1);
-  else snprintf(summary, sizeof summary, "%.26s  |  hold knob for actions", folder.c_str());
-  kit::header(batch ? "Select files" : "Files", summary);
+  else snprintf(summary, sizeof summary, "%.26s  |  hold knob to select", folder.c_str());
+  kit::header("Files", actions ? nullptr : summary);
+  if (actions) drawBatchActions(total);
   if (count <= 0) {
     kit::message(ICON_SD, count == 0 ? "Empty folder" : !entries ? "Memory unavailable" :
         storageInfo().mounted ? "Can't open folder" : "No card mounted", nullptr, kit::ink());
@@ -118,24 +134,42 @@ void draw() {
   }
   kit::list(selected, top, visibleCount(), row);
   const int index = entryIndex();
-  kit::footer("move", batch ? "mark" : index < 0 || index >= count || entries[index].dir ?
+  kit::footer(actions ? (batchOptionCount(total) > 1 ? "action" : nullptr) : "move", actions ? "select" : batch ? "check" : index < 0 || index >= count || entries[index].dir ?
       "open" : "actions", true);
 }
 
-void openActions(bool batch) {
-  if (count <= 0) return;
-  if (!batch) {
-    const int index = entryIndex();
-    if (index < 0 || index >= count) return;
-    selected = index;
-  }
-  batchActions = batch;
-  option = optionTop = 0;
-  current = Screen::Actions;
+void startBatch() {
+  const int index = entryIndex();
+  if (index < 0 || index >= count) return;
+  selected = index;
+  marked[selected] = true;
+  tapPending = false;
+  current = Screen::Batch;
+}
+
+void leaveBatch() {
+  memset(marked, 0, sizeof marked);
+  tapPending = false;
+  current = Screen::Browse;
+  selected += previousRow();
+}
+
+void showBatchActions(bool preferRename = false) {
+  const int total = markedCount();
+  option = preferRename && total == 1 ? 1 : 0;
+  current = Screen::BatchActions;
+}
+
+void startRename() {
+  if (markedCount() != 1) return;
+  for (renameIndex = 0; !marked[renameIndex]; ++renameIndex) {}
+  snprintf(renameText, sizeof renameText, "%s", entries[renameIndex].name);
+  keyboard.begin(renameText, sizeof renameText);
+  current = Screen::Edit;
 }
 
 void renameItem(RenameMode mode) {
-  const auto result = storageRename(folder.c_str(), entries[selected].name, renameText, mode);
+  const auto result = storageRename(folder.c_str(), entries[renameIndex].name, renameText, mode);
   if (result == RenameResult::Exists) {
     option = optionTop = 0;
     current = Screen::Conflict;
@@ -151,10 +185,10 @@ void renameItem(RenameMode mode) {
 }
 
 void erase() {
-  int removed = 0, total = batchActions ? markedCount() : 1;
+  int removed = 0, total = markedCount();
   uiBusy("Deleting SD items");
   for (int i = 0; i < count; ++i) {
-    if (batchActions ? marked[i] : i == selected)
+    if (marked[i])
       removed += storageDelete(folder.c_str(), entries[i].name);
   }
   load(false);
@@ -173,7 +207,8 @@ void press() {
         load(true);
         if (index >= 0) selected = previousRow();
       } else if (!entries[index].dir) {
-        openActions(false);
+        startBatch();
+        showBatchActions(true);
       } else {
         if (!folder.endsWith("/")) folder += '/';
         folder += entries[index].name;
@@ -182,27 +217,30 @@ void press() {
       }
       return;
     }
-    case Screen::Batch:
+    case Screen::Batch: {
+      const uint32_t now = millis();
       marked[selected] = !marked[selected];
+      if (tapPending && now - lastTap <= DOUBLE_PRESS_MS) {
+        // Undo the first click's implicit toggle by toggling it again.
+        // Rotation, hold and leaving this view clear the pending double-click.
+        tapPending = false;
+        showBatchActions();
+      } else {
+        tapPending = true;
+        lastTap = now;
+      }
       return;
-    case Screen::Actions:
-      if (batchActions) {
-        if (option == 0) {
-          if (markedCount()) current = Screen::Confirm;
-          else uiToast("Select items first");
-        } else {
-          memset(marked, option == 1, sizeof marked);
-          current = Screen::Batch;
-        }
-      } else if (option == 0) {
-        snprintf(renameText, sizeof renameText, "%s", entries[selected].name);
-        keyboard.begin(renameText, sizeof renameText);
-        current = Screen::Edit;
-      } else if (option == 1) {
-        marked[selected] = true;
+    }
+    case Screen::BatchActions: {
+      const int total = markedCount();
+      if (option == batchOptionCount(total) - 1) {
+        const bool markAll = total != count;
+        for (int i = 0; i < count; ++i) marked[i] = markAll;
         current = Screen::Batch;
-      } else current = Screen::Confirm;
+      } else if (option == 0) current = Screen::Confirm;
+      else startRename();
       return;
+    }
     case Screen::Edit:
       if (keyboard.press()) renameItem(RenameMode::Check);
       return;
@@ -217,9 +255,12 @@ void move(int steps) {
       if (count > 0) selected = constrain(selected + steps, 0, visibleCount() - 1);
       return;
     case Screen::Batch:
+      tapPending = false;
       if (count > 0) kit::moveList(steps, selected, top, count, row);
       return;
-    case Screen::Actions: option = constrain(option + steps, 0, 2); return;
+    case Screen::BatchActions:
+      option = constrain(option + steps, 0, batchOptionCount(markedCount()) - 1);
+      return;
     case Screen::Conflict: option = constrain(option + steps, 0, 1); return;
     case Screen::Edit: keyboard.move(steps); return;
     case Screen::Confirm: return;
@@ -228,18 +269,11 @@ void move(int steps) {
 
 bool back() {
   switch (current) {
-    case Screen::Edit: current = Screen::Actions; return true;
+    case Screen::Edit: showBatchActions(true); return true;
     case Screen::Conflict: current = Screen::Edit; return true;
-    case Screen::Confirm: current = Screen::Actions; return true;
-    case Screen::Actions:
-      current = batchActions ? Screen::Batch : Screen::Browse;
-      selected += previousRow();
-      return true;
-    case Screen::Batch:
-      memset(marked, 0, sizeof marked);
-      current = Screen::Browse;
-      selected += previousRow();
-      return true;
+    case Screen::Confirm: showBatchActions(); return true;
+    case Screen::BatchActions: current = Screen::Batch; return true;
+    case Screen::Batch: leaveBatch(); return true;
     case Screen::Browse:
       if (folder == "/") return false;
       folder.remove(max(1, folder.lastIndexOf('/')));
@@ -252,7 +286,9 @@ bool back() {
 
 void hold(int which) {
   if (which != 0) return;
-  if (current == Screen::Browse || current == Screen::Batch) openActions(current == Screen::Batch);
+  if (current == Screen::Browse) startBatch();
+  else if (current == Screen::Batch || current == Screen::BatchActions || current == Screen::Confirm)
+    leaveBatch();
   else if (current == Screen::Edit) renameItem(RenameMode::Check);
 }
 

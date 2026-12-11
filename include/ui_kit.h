@@ -20,7 +20,7 @@ const Pal &pal();
 uint16_t accent(); // theme accent (fills, bars)
 uint16_t ink();    // accent darkened for text/icons on light backgrounds
 
-enum Trail : uint8_t { TR_NONE, TR_CHEVRON, TR_CHECK };
+enum Trail : uint8_t { TR_NONE, TR_CHEVRON, TR_CHECK, TR_BOX, TR_BOX_CHECK };
 
 // One list row. Unset fields are simply not drawn.
 struct Row {

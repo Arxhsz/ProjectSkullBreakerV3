@@ -171,15 +171,13 @@ void swatch(float cx, float cy, float r, uint32_t rgb, uint16_t ringBg) {
 }
 
 // --------------------------------------------------------- chrome: status
-int battery(int rightX, int cy, uint16_t c, const AAFont &f) {
+void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
   // Placeholder: no fuel gauge wired yet, so an empty cell and "--%".
   const int bw = 22, bh = 11;
   const int bx = rightX - bw - 2, by = cy - bh / 2;
   rd::strokeRoundRect(bx, by, bw, bh, 2, 1, c);
   rd::fillRoundRect(bx + bw, cy - 2, 2, 4, 1, c);
-  const int tx = bx - 6 - rd::textWidth(f, "--%");
   rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2, "--%", c);
-  return tx; // left edge of the whole battery group
 }
 
 // Same microSD silhouette as the storage menu.
@@ -190,18 +188,16 @@ void statusBar() {
   const Pal &p = P();
   const bool sd = storageInfo().mounted;
   const bool light = settings.mode == MODE_LIGHT;
-  const uint16_t sdCol = storageInfo().removed ? hex(0xFF4D5E) : (sd ? p.text2 : p.text3);
+  const uint16_t sdCol = storageInfo().removed ? hex(0xFF4D5E) :
+      (sd ? (light ? p.text : hex(0xFFFFFF)) : p.text3);
   // Modern: a defined bar (subtle fill + hairline) so it doesn't float.
   const int cy = BAR_H / 2 - 1;
   rd::fillRect(0, 0, W, BAR_H, rd::blend(p.surf, p.bg, 120));
   rd::fillRect(0, BAR_H - 1, W, 1, p.line);
-  // left: brand
-  rd::mask(LOGO_SMALL, 14, cy - LOGO_SMALL.h / 2, light ? INK() : A());
-  rd::text(FONT_BRAND, 14 + LOGO_SMALL.w + 9, cy - rd::lineHeight(FONT_BRAND) / 2, "SKULL BREAKER",
-           p.text2, 1);
-  // right: SD icon grouped with the battery
-  const int bx = battery(W - 14, cy, p.text2, FONT_SMALL);
-  sdStatus(bx - 9 - SD_STATUS.w, cy - SD_STATUS.h / 2, sdCol);
+  constexpr int logoX = 14;
+  rd::mask(LOGO_SMALL, logoX, cy - LOGO_SMALL.h / 2, light ? INK() : A());
+  sdStatus(logoX + LOGO_SMALL.w + 11, cy - SD_STATUS.h / 2, sdCol);
+  battery(W - 14, cy, p.text2, FONT_SMALL);
 }
 
 void header(const char *title, const char *sub) {
@@ -299,6 +295,17 @@ void rowModern(int y, const Row &r, bool sel) {
   } else if (r.trail == TR_CHECK) {
     rd::mask(ICON_CHECK[I24], right - 22, y + (h - 24) / 2, INK());
     right -= 32;
+  } else if (r.trail == kit::TR_BOX || r.trail == kit::TR_BOX_CHECK) {
+    constexpr int box = 18;
+    const int x = right - box;
+    const int boxY = y + (h - box) / 2;
+    if (r.trail == kit::TR_BOX_CHECK) {
+      rd::fillRoundRect(x, boxY, box, box, 4, INK());
+      rd::mask(ICON_CHECK[I20], x - 1, boxY - 1, fill);
+    } else {
+      rd::strokeRoundRect(x, boxY, box, box, 4, 1, p.text2);
+    }
+    right -= box + 10;
   }
   if (r.toggle >= 0) {
     switchModern(right, y + h / 2, r.toggle);
