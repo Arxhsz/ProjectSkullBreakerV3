@@ -604,6 +604,7 @@ void saverStop() {
 }
 
 bool saverActive() { return active; }
+uint32_t saverStartedAt() { return startMs; }
 
 void saverTick() {
   if (!active) return;

@@ -401,16 +401,23 @@ void loop() {
   handleSerial();
   if (storageCheckRemoved()) uiStorageChanged();
 
-  if (uiKeepAwake()) lastInputMs = millis(); // e.g. live signal monitor
+  const bool keepAwake = uiKeepAwake();
+  if (keepAwake) lastInputMs = millis(); // e.g. live signal monitor
+  const bool saverEnabled = settings.saver != SAVER_OFF;
   const uint32_t idle = millis() - lastInputMs;
-  if (!saverActive() && !screenAsleep && settings.saver != SAVER_OFF &&
-      idle > SAVER_WAIT_SECONDS[settings.saverWait] * 1000UL)
+  if (!saverActive() && !screenAsleep && saverEnabled &&
+      idle >= SAVER_WAIT_SECONDS[settings.saverWait] * 1000UL)
     saverStart(false);
+
   const uint16_t timeoutS = TIMEOUT_SECONDS[settings.timeout];
-  if (timeoutS && !screenAsleep && idle > timeoutS * 1000UL) {
+  const bool timeoutArmed = !saverEnabled || saverActive();
+  const uint32_t timeoutAnchor = saverEnabled && saverActive() ? saverStartedAt() : lastInputMs;
+  if (!keepAwake && timeoutS && !screenAsleep && timeoutArmed &&
+      millis() - timeoutAnchor >= timeoutS * 1000UL) {
     screenAsleep = true;
     saverStop();
     ledcWrite(PIN_TFT_BL, 0);
+    Serial.println("display: off");
   }
   ledTick();
   if (screenAsleep) return;
