@@ -418,3 +418,11 @@ any single AI's context window.
 - Added in-place file and folder checkboxes. Holding the knob checks the
   first item or exits selection. Double press exposes inline actions,
   and Rename is available when exactly one item is checked.
+
+## 2026-12-11 (microSD, warning and arrow glyphs) — Codex
+
+- Redrew the supplied microSD design as a mirrored outline with legible SD
+  lettering and three evenly spaced contacts. The removed state uses a red
+  card with an X in its body.
+- Cleaned up the boot warning triangle and the curved arrows used for
+  rotation, remounting and restoring defaults.

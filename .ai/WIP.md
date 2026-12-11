@@ -325,3 +325,21 @@ Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
   confirmation, and the correct rename target when the cursor was on
   an unchecked row. Canceled both operations before writing to the card.
   Flash usage was 92.6%, and static RAM usage was 34.7%.
+
+## 2026-12-11 — microSD, warning and arrow glyphs
+
+- Used the supplied outlined card as the reference for the shared
+  microSD masks. Mirrored the side notch, kept SD legible and removed
+  the interior line. The X mask serves the removed-card status and
+  toast, and the existing format menu uses the same X treatment.
+- Redrew the warning exclamation and aligned both circular arrowheads
+  with their arc tangents. Generated the device masks and 16-pixel
+  mounted and removed previews from the same source.
+- Removed the outermost contact nearest the notch and centered the
+  three remaining contacts. Verified even spacing in the generated
+  pixels and confirmed the updated normal and X masks are present at
+  status and menu sizes in the firmware binary.
+- Built and flashed the final image on COM11. The framebuffer showed
+  the three-contact status icon and Storage menu variant, the X variant
+  in Format, and the new warning and rotate icons in Display. Physical
+  SD removal was outside this serial check.

@@ -306,28 +306,32 @@ def icon_chevron_thin(pen):
     pen.line([(38, 22), (62, 50), (38, 78)], w=6)
 
 
-def icon_sd(pen):
-    body = [(23, 12), (61, 12), (80, 31), (80, 87), (20, 87),
-            (20, 63), (29, 55), (29, 44), (20, 38), (20, 15)]
-    pen.d.polygon([pen.p(x, y) for x, y in body], fill=255)
-    for cx in (40, 51, 62):
-        pen.line([(cx, 24), (cx, 39)], w=5.5, fill=0)
-    pen.line([(35, 69), (65, 69)], w=5.5, fill=0)
+def icon_sd(pen, cross=False):
+    # Mirror the card silhouette from the supplied reference, keeping SD legible.
+    pen.line([(21, 9), (69, 9), (73, 13), (73, 29), (83, 35),
+              (83, 43), (79, 46), (83, 49), (83, 85), (79, 90),
+              (21, 90), (17, 86), (17, 13), (21, 9)], w=4.8)
+    for x in (25, 41, 57):
+        pen.d.rounded_rectangle((pen.p(x, 15), pen.p(x + 8, 29)),
+                                radius=1.8 * pen.u, fill=255)
+    if cross:
+        pen.line([(42, 55), (62, 76)], w=7)
+        pen.line([(62, 55), (42, 76)], w=7)
+    else:
+        pen.line([(43, 62), (40, 59), (34, 59), (31, 62), (32, 66),
+                  (41, 69), (44, 72), (43, 76), (40, 79), (33, 79), (30, 76)], w=4.8)
+        pen.line([(53, 79), (53, 59), (60, 59), (65, 61), (68, 65), (68, 73),
+                  (65, 77), (60, 79), (53, 79)], w=4.8)
 
-def icon_format(pen):
-    icon_sd(pen)
-    pen.d.rectangle((pen.p(30, 47), pen.p(71, 77)), fill=255)
-    pen.line([(40, 53), (61, 74)], w=7, fill=0)
-    pen.line([(61, 53), (40, 74)], w=7, fill=0)
+
+def icon_sd_x(pen):
+    icon_sd(pen, cross=True)
 
 
-def sd_status_mask():
-    """Use the same microSD silhouette in menus, notices, and the status bar."""
+def sd_status_mask(draw):
     pen = Pen(72)
-    icon_sd(pen)
-    img = pen.img
-    bb = img.getbbox()
-    img = img.crop(bb)
+    draw(pen)
+    img = pen.img.crop(pen.img.getbbox())
     h = 16
     w = max(1, round(img.width * h / img.height))
     return img.resize((w, h), Image.LANCZOS)
@@ -393,12 +397,23 @@ def icon_file(pen):
         pen.line([(37, y), (63, y)], w=5.5)
 
 
+def curved_arrow(pen, end, clockwise):
+    cx, cy, radius = 50, 51, 32
+    sweep = 255
+    pen.arc(cx, cy, radius, end - sweep if clockwise else end,
+            end if clockwise else end + sweep, w=8)
+    angle = math.radians(end)
+    x, y = cx + radius * math.cos(angle), cy + radius * math.sin(angle)
+    direction = 1 if clockwise else -1
+    tx, ty = -math.sin(angle) * direction, math.cos(angle) * direction
+    nx, ny = math.cos(angle), math.sin(angle)
+    pen.poly([(x + 9 * tx, y + 9 * ty),
+              (x - 13 * tx + 11 * nx, y - 13 * ty + 11 * ny),
+              (x - 13 * tx - 11 * nx, y - 13 * ty - 11 * ny)])
+
+
 def icon_restore(pen):
-    pen.arc(50, 52, 30, 200, 470)
-    # arrow head at the arc start (angle 200 deg)
-    t = math.radians(200)
-    x0, y0 = 50 + 30 * math.cos(t), 52 + 30 * math.sin(t)
-    pen.poly([(x0 - 14, y0 - 4), (x0 + 10, y0 - 12), (x0 + 2, y0 + 12)])
+    curved_arrow(pen, 196, clockwise=False)
 
 
 def icon_clock(pen):
@@ -414,10 +429,7 @@ def icon_mode(pen):
 
 
 def icon_rotate(pen):
-    pen.arc(50, 50, 32, -60, 200)
-    t = math.radians(-60)
-    x0, y0 = 50 + 32 * math.cos(t), 50 + 32 * math.sin(t)
-    pen.poly([(x0 - 12, y0 - 10), (x0 + 14, y0 - 6), (x0 + 2, y0 + 14)])
+    curved_arrow(pen, -61, clockwise=True)
 
 
 def icon_play(pen):
@@ -430,9 +442,9 @@ def icon_saver(pen):
 
 
 def icon_boot(pen):
-    pen.line([(21, 78), (50, 24), (79, 78), (21, 78)], w=7)
-    pen.line([(50, 39), (50, 60)], w=6)
-    pen.line([(40, 50), (60, 50)], w=6)
+    pen.line([(17, 80), (50, 21), (83, 80), (17, 80)], w=7)
+    pen.line([(50, 43), (50, 57)], w=7)
+    pen.dot(50, 68, 4)
 
 
 def icon_pulse(pen):
@@ -451,7 +463,7 @@ ICONS = [
     ("appearance", icon_appearance), ("layout", icon_layout), ("theme", icon_theme),
     ("brightness", icon_brightness), ("about", icon_about),
     ("check", icon_check), ("chevron", icon_chevron), ("chevron_thin", icon_chevron_thin),
-    ("sd", icon_sd), ("format", icon_format),
+    ("sd", icon_sd), ("sd_x", icon_sd_x),
     ("display", icon_display), ("led", icon_led), ("battery", icon_battery),
     ("system", icon_system), ("folder", icon_folder), ("folder_add", icon_folder_add), ("file", icon_file),
     ("restore", icon_restore), ("clock", icon_clock), ("mode", icon_mode),
@@ -686,12 +698,13 @@ def main():
     h_lines.append("extern const IconAnim ICON_ANIMS[ICON_ANIM_COUNT];")
     previews["anims"] = anim_prev
 
-    # ---- status-bar SD icon (pixel-exact)
-    sdm = sd_status_mask()
-    c_lines.append(f"static const uint8_t SD_STATUS_DATA[] = {{\n{c_bytes(sdm.tobytes())}\n}};")
-    c_lines.append(f"const AlphaMask SD_STATUS = {{SD_STATUS_DATA, {sdm.size[0]}, {sdm.size[1]}}};")
-    h_lines.append("extern const AlphaMask SD_STATUS;")
-    previews["sd"] = sdm
+    # ---- MicroSD status masks share the menu silhouettes.
+    for symbol, draw in (("SD_STATUS", icon_sd), ("SD_STATUS_REMOVED", icon_sd_x)):
+        mask = sd_status_mask(draw)
+        c_lines.append(f"static const uint8_t {symbol}_DATA[] = {{\n{c_bytes(mask.tobytes())}\n}};")
+        c_lines.append(f"const AlphaMask {symbol} = {{{symbol}_DATA, {mask.width}, {mask.height}}};")
+        h_lines.append(f"extern const AlphaMask {symbol};")
+        previews[symbol] = mask
 
     # ---- V3 wordmark
     wm_src = load_wordmark()
@@ -780,8 +793,10 @@ def write_previews(pv):
         y += ascent + descent + 10
     sheet.save(os.path.join(PREVIEW, "fonts.png"))
 
-    sdm = pv["sd"]
-    tint(sdm).resize((sdm.size[0] * 8, sdm.size[1] * 8), Image.NEAREST).save(os.path.join(PREVIEW, "sd_status.png"))
+    for symbol in ("SD_STATUS", "SD_STATUS_REMOVED"):
+        mask = pv[symbol]
+        tint(mask).resize((mask.width * 8, mask.height * 8), Image.NEAREST).save(
+            os.path.join(PREVIEW, symbol.lower() + ".png"))
 
     an = pv["anims"]
     sheet = Image.new("RGB", (10 + 8 * 50, 10 + 5 * 50), bg)

@@ -156,8 +156,13 @@
   restart, restore defaults — both confirm first).
 - All settings persist in NVS (`src/settings.cpp`, table of fields).
 - The top bar shows the skull and microSD on the left, with the battery
-  on the right. The mounted microSD is white in dark mode and high
-  contrast in light mode. Empty is dim and removed is red.
+  on the right. The SD outline and lettering follow the supplied
+  reference, with a mirrored notch and three evenly spaced contacts.
+  Mounted is white in dark
+  mode and high contrast in light mode. Empty is dim. Removal uses the
+  card with an X in red and shows the same X glyph in its toast.
+- The boot warning uses a clean exclamation triangle. The remount,
+  Restore defaults and Rotate 180 arrows use tangent-aligned tips.
 - Bluetooth's rune has radio brackets that appear in its hover animation.
   The Attacks card uses a bolt with interrupted WiFi arcs.
 - **Screen savers** (`src/saver.cpp`, Display → Screen saver / Saver

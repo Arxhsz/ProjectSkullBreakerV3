@@ -38,7 +38,7 @@ extern const AlphaMask ICON_CHECK[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHEVRON[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHEVRON_THIN[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_SD[ICON_SIZE_COUNT];
-extern const AlphaMask ICON_FORMAT[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_SD_X[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_DISPLAY[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_LED[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_BATTERY[ICON_SIZE_COUNT];
@@ -62,6 +62,7 @@ struct IconAnim { const AlphaMask *icon; const AlphaMask *f24; const AlphaMask *
 constexpr int ICON_ANIM_COUNT = 5;
 extern const IconAnim ICON_ANIMS[ICON_ANIM_COUNT];
 extern const AlphaMask SD_STATUS;
+extern const AlphaMask SD_STATUS_REMOVED;
 extern const AlphaMask WORDMARK_V3;
 
 extern const AAFont FONT_TITLE;
