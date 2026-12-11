@@ -194,11 +194,12 @@ def icon_radio(pen):
 
 
 def icon_attack(pen):
-    shield = [(50, 10), (81, 22), (81, 45), (76, 62), (65, 76),
-              (50, 87), (35, 76), (24, 62), (19, 45), (19, 22), (50, 10)]
-    pen.line(shield, w=7)
-    bolt = [(53, 23), (36, 48), (49, 48), (42, 68), (66, 39), (53, 39), (59, 23)]
-    pen.d.polygon([pen.p(x, y) for x, y in bolt], fill=255)
+    pen.ring(50, 50, 30, w=7)
+    pen.line([(50, 9), (50, 31)], w=7)
+    pen.line([(50, 69), (50, 91)], w=7)
+    pen.line([(9, 50), (31, 50)], w=7)
+    pen.line([(69, 50), (91, 50)], w=7)
+    pen.dot(50, 50, 6)
 
 
 def wrench_shape(pen, fill=255):
