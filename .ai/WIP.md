@@ -6,6 +6,25 @@ pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
 
+### V2 waterfall, storage icon and security overview
+
+- Confirmed that GitHub V2 HEAD and the local V2 commit match at `d537fe3`.
+  Compared the waterfall in V2's `src/ui/MainMenu.cpp` with its source data
+  in `src/wifi/WifiTools.cpp`.
+- Replaced V3's channel tiles with the V2 continuous palette, overlapping
+  channel peaks, adaptive gain and bilinear sampling of a 128-row history.
+  Packet Monitor samples at 50 ms intervals and at hop boundaries. It
+  retains each channel's measurement until the receiver revisits it.
+- The SD icon shares one filled microSD silhouette across the status bar
+  and menu sizes. The two status icons use matching neutral tints when mounted.
+- Security Overview scales bars by the total AP count and distinguishes
+  Open, Unknown, OWE, Enterprise and WPA2/3 transition. Classification
+  fixtures verified these display categories and truncated RSN data.
+- Built and flashed to COM11. Serial captures confirmed the live flowing
+  waterfall, populated Security Overview and the shared microSD glyph in
+  the top bar and Storage menu. Waterfall render and flush took 51.2 ms
+  median across 20 frames.
+
 ### Visual refinement
 
 - User asked for V2-style charts and the ESP32-DIV visual direction, more

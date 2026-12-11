@@ -5,6 +5,7 @@
   "last_updated_by": "Codex",
   "phase": "wifi_diagnostics_and_ui",
   "build_status": "firmware_build_and_serial_hardware_checks",
+  "wifi_waterfall_reference": "Project-SKULLBREAKER-v2 d537fe3, src/ui/MainMenu.cpp and src/wifi/WifiTools.cpp",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {

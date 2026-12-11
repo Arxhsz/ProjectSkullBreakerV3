@@ -351,3 +351,13 @@ any single AI's context window.
 - Centered the skull and faded in the title and V3 wordmark during the
   final bar pulse. The logo stays aligned as hardware diagnostics begin.
 
+## 2026-12-10 (V2 waterfall and dashboard polish) — Codex
+
+- Matched the actual V2 WiFi waterfall algorithm from `d537fe3`: continuous
+  thermal colors, overlapping channel peaks, held channel samples and
+  interpolated history.
+- Matched the microSD icon across the status bar, menus and notifications.
+- Improved Security Overview totals and chart alignment. The sniffer
+  classifies advertised RSN authentication suites and keeps unknown data
+  separate from Open.
+
