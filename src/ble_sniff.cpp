@@ -1,0 +1,210 @@
+#include "ble_sniff.h"
+#include <Arduino.h>
+#include <atomic>
+#include <string.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include "host/ble_gap.h"
+#include "host/ble_hs.h"
+#include "nimble/nimble_port.h"
+#include "nimble/nimble_port_freertos.h"
+
+namespace {
+constexpr uint32_t SAMPLE_MS = 250;
+constexpr int QUEUE_SIZE = 48;
+struct Report {
+  uint8_t address[6];
+  uint8_t addressType;
+  int8_t rssi;
+  bool connectable;
+  char name[30];
+  uint16_t company;
+  uint16_t service;
+  uint8_t serviceWidth;
+};
+
+QueueHandle_t queue;
+StaticQueue_t queueControl;
+alignas(Report) uint8_t queueStorage[QUEUE_SIZE * sizeof(Report)];
+std::atomic<bool> hostReady{false};
+std::atomic<bool> scanEnded{false};
+std::atomic<uint32_t> dropped{0};
+bool initialized = false;
+BleSurveyStatus status = BleSurveyStatus::Starting;
+uint32_t startedAt, lastSample, sampleReports;
+BleAdvertiser devices[BLE_DEVICE_LIMIT];
+int deviceCount = 0;
+BleSurveyTotals totals{};
+
+void parseAdvertisement(Report &report, const uint8_t *data, int size) {
+  for (int i = 0; i < size;) {
+    int length = data[i++];
+    if (!length || length > size - i) break;
+    const uint8_t type = data[i++];
+    const int fields = length - 1;
+    const uint8_t *value = data + i;
+    if ((type == 0x09 || (type == 0x08 && !report.name[0])) && fields) {
+      const int n = min(fields, static_cast<int>(sizeof report.name) - 1);
+      for (int j = 0; j < n; ++j)
+        report.name[j] = value[j] >= 32 && value[j] <= 126 ? value[j] : '?';
+      report.name[n] = 0;
+    } else if (type == 0xFF && fields >= 2) {
+      report.company = value[0] | (uint16_t(value[1]) << 8);
+    } else if ((type == 0x02 || type == 0x03 || type == 0x16) && fields >= 2) {
+      report.service = value[0] | (uint16_t(value[1]) << 8);
+      report.serviceWidth = 16;
+    } else if (!report.serviceWidth && (type == 0x04 || type == 0x05 || type == 0x20) && fields >= 4) {
+      report.serviceWidth = 32;
+    } else if (!report.serviceWidth && (type == 0x06 || type == 0x07 || type == 0x21) && fields >= 16) {
+      report.serviceWidth = 128;
+    }
+    i += fields;
+  }
+}
+
+int gapEvent(ble_gap_event *event, void *) {
+  if (event->type == BLE_GAP_EVENT_DISC_COMPLETE) {
+    scanEnded.store(true);
+    return 0;
+  }
+  if (event->type != BLE_GAP_EVENT_DISC) return 0;
+  const auto &adv = event->disc;
+  Report report{};
+  for (int i = 0; i < 6; ++i) report.address[i] = adv.addr.val[5 - i];
+  report.addressType = adv.addr.type;
+  report.rssi = adv.rssi;
+  report.connectable = adv.event_type == BLE_HCI_ADV_RPT_EVTYPE_ADV_IND ||
+                       adv.event_type == BLE_HCI_ADV_RPT_EVTYPE_DIR_IND;
+  report.company = BLE_NO_COMPANY;
+  parseAdvertisement(report, adv.data, adv.length_data);
+  if (xQueueSend(queue, &report, 0) != pdTRUE) dropped.fetch_add(1);
+  return 0;
+}
+
+void hostTask(void *) {
+  nimble_port_run();
+  nimble_port_freertos_deinit();
+}
+
+int advertiserIndex(const uint8_t address[6], uint8_t type) {
+  for (int i = 0; i < deviceCount; ++i)
+    if (devices[i].addressType == type && memcmp(devices[i].address, address, 6) == 0) return i;
+  return -1;
+}
+
+void record(const Report &report, uint32_t now) {
+  if (!totals.reports) Serial.println("ble: receiving advertisements");
+  ++totals.reports;
+  ++sampleReports;
+  int i = advertiserIndex(report.address, report.addressType);
+  if (i < 0) {
+    if (deviceCount < BLE_DEVICE_LIMIT) {
+      i = deviceCount++;
+    } else {
+      i = 0;
+      for (int j = 1; j < deviceCount; ++j)
+        if (now - devices[j].lastSeen > now - devices[i].lastSeen) i = j;
+    }
+    devices[i] = {};
+    memcpy(devices[i].address, report.address, 6);
+    devices[i].addressType = report.addressType;
+    devices[i].company = BLE_NO_COMPANY;
+    devices[i].rssi = devices[i].peakRssi = 127;
+  }
+  BleAdvertiser &d = devices[i];
+  if (report.name[0]) memcpy(d.name, report.name, sizeof d.name);
+  if (report.company != BLE_NO_COMPANY) d.company = report.company;
+  if (report.serviceWidth) {
+    d.service = report.service;
+    d.serviceWidth = report.serviceWidth;
+  }
+  if (report.rssi != 127) {
+    d.rssi = report.rssi;
+    if (d.peakRssi == 127 || report.rssi > d.peakRssi) d.peakRssi = report.rssi;
+  }
+  d.connectable = report.connectable;
+  d.lastSeen = now;
+  ++d.reports;
+}
+}
+
+void bleSurveyStart() {
+  if (!queue) queue = xQueueCreateStatic(QUEUE_SIZE, sizeof(Report), queueStorage, &queueControl);
+  bleSurveyReset();
+  scanEnded.store(false);
+  status = BleSurveyStatus::Starting;
+  startedAt = millis();
+  if (initialized) return;
+  hostReady.store(false);
+  if (nimble_port_init() != ESP_OK) {
+    status = BleSurveyStatus::Failed;
+    return;
+  }
+  initialized = true;
+  ble_hs_cfg.sync_cb = [] { hostReady.store(true); };
+  ble_hs_cfg.reset_cb = [](int) { hostReady.store(false); scanEnded.store(true); };
+  nimble_port_freertos_init(hostTask);
+}
+
+void bleSurveyStop() {
+  if (!initialized) return;
+  if (ble_gap_disc_active()) ble_gap_disc_cancel();
+  if (nimble_port_stop() == 0) {
+    nimble_port_deinit();
+    initialized = false;
+  }
+  Serial.println("ble: stopped");
+}
+
+void bleSurveyPoll() {
+  const uint32_t now = millis();
+  if (scanEnded.exchange(false) && status == BleSurveyStatus::Listening) {
+    status = BleSurveyStatus::Starting;
+    startedAt = now;
+  }
+  if (status == BleSurveyStatus::Starting) {
+    if (!hostReady.load()) {
+      if (now - startedAt >= 3000) status = BleSurveyStatus::Failed;
+      return;
+    }
+    ble_gap_disc_params params{};
+    params.passive = 1;
+    params.itvl = 96;
+    params.window = 80;
+    const int rc = ble_gap_disc(BLE_OWN_ADDR_PUBLIC, BLE_HS_FOREVER, &params, gapEvent, nullptr);
+    status = rc == 0 ? BleSurveyStatus::Listening : BleSurveyStatus::Failed;
+    Serial.printf("ble: passive scan result %d\n", rc);
+  }
+  if (status != BleSurveyStatus::Listening) return;
+  Report report;
+  for (int i = 0; i < QUEUE_SIZE && xQueueReceive(queue, &report, 0) == pdTRUE; ++i) record(report, now);
+  totals.dropped = dropped.load();
+  if (now - lastSample >= SAMPLE_MS) {
+    const uint32_t elapsed = now - lastSample;
+    totals.head = (totals.head + 1) % BLE_RATE_SAMPLES;
+    totals.rate[totals.head] = min<uint32_t>(UINT16_MAX, sampleReports * 1000U / elapsed);
+    lastSample = now;
+    sampleReports = 0;
+  }
+}
+
+void bleSurveyReset() {
+  xQueueReset(queue);
+  dropped.store(0);
+  deviceCount = 0;
+  totals = {};
+  lastSample = millis();
+  sampleReports = 0;
+}
+
+BleSurveyStatus bleSurveyStatus() { return status; }
+const BleSurveyTotals &bleSurveyTotals() { return totals; }
+int bleAdvertiserCount() { return deviceCount; }
+const BleAdvertiser &bleAdvertiserAt(int index) { return devices[index]; }
+const BleAdvertiser *bleFindAdvertiser(const uint8_t address[6], uint8_t type) {
+  const int index = advertiserIndex(address, type);
+  return index < 0 ? nullptr : &devices[index];
+}
+bool bleAdvertiserIsRandom(const BleAdvertiser &d) {
+  return d.addressType == BLE_ADDR_RANDOM || d.addressType == BLE_ADDR_RANDOM_ID;
+}

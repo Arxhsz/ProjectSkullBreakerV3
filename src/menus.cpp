@@ -245,6 +245,14 @@ static const MenuItem WIFI_ITEMS[] = {
 };
 static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS), MenuLayout::Cards};
 
+static const MenuItem BLE_ITEMS[] = {
+    {"Nearby advertisers", "Names, vendors and live signal", ItemKind::App, &BLE_DEVICES_APP, ICON_BLUETOOTH},
+    {"Advertisement monitor", "Live traffic and report history", ItemKind::App, &BLE_ACTIVITY_APP, ICON_PULSE},
+    {"Manufacturer summary", "Group advertised companies", ItemKind::App, &BLE_COMPANIES_APP, ICON_FOLDER},
+};
+static const Menu BLE_MENU = {"BLE sniffers", "Listen-only Bluetooth tools", BLE_ITEMS, COUNT(BLE_ITEMS),
+                            MenuLayout::NumberedList};
+
 // =============================================================== Settings
 static const MenuItem SETTINGS_ITEMS[] = {
     {"Display", "Brightness, theme, layout", ItemKind::Submenu, &DISPLAY_MENU, ICON_DISPLAY},
@@ -259,7 +267,7 @@ static const Menu SETTINGS_MENU = {"Settings", "Configure the device", SETTINGS_
 // ====================================== Main menu (first screen after boot)
 static const MenuItem MAIN_ITEMS[] = {
     {"WiFi", "Wireless networks", ItemKind::Submenu, &WIFI_MENU, ICON_WIFI},
-    {"Bluetooth", "BLE devices", ItemKind::Placeholder, nullptr, ICON_BLUETOOTH},
+    {"Bluetooth", "BLE sniffers", ItemKind::Submenu, &BLE_MENU, ICON_BLUETOOTH},
     {"2.4 GHz", "NRF24 radios", ItemKind::Placeholder, nullptr, ICON_RADIO},
     {"Tools", "Utilities", ItemKind::Placeholder, nullptr, ICON_TOOLS},
     {"Files", "Browse the SD card", ItemKind::Files, nullptr, ICON_FOLDER},
