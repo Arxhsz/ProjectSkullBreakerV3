@@ -14,7 +14,7 @@
     "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h",
     "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)",
     "psram": "enabled (qio_opi, BOARD_HAS_PSRAM); UI framebuffer lives there",
-    "fonts": "Russo One/Chakra Petch/Share Tech Mono, user approved download 2026-12-10"
+    "fonts": "Inter and JetBrains Mono, generated from the bundled font sources."
   },
   "confirmed_hardware": {
     "mcu": "ESP32-S3-N16R8",
@@ -30,7 +30,7 @@
   "in_progress": [
     "Physical panel quality at 60 MHz and rotary/BOOT feel still need hands-on verification."
   ],
-  "next_step": "Review V2 radio graphs and ESP32-DIV styling, then refine the modern layouts and centered splash transition.",
+  "next_step": "Hands-on check of the physical display at 60 MHz, the rotary encoder and the BOOT button.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"
@@ -63,7 +63,6 @@
   "ui": {
     "layouts": [
       "Modern List",
-      "Classic V2 (matches V2 repo)",
       "Modern Compact"
     ],
     "themes": {
@@ -78,7 +77,7 @@
     "menu_content_file": "src/menus.cpp",
     "engine": "src/ui.cpp, src/render.cpp (PSRAM framebuffer, AA), src/splash.cpp",
     "assets": "tools/gen_assets.py -> include/gen/assets.h + src/gen/assets.cpp",
-    "persistence": "NVS namespace sb3: theme, layout, bright",
+    "persistence": "NVS namespace sb3: theme, layout2, bright. Former Classic or Compact selections migrate to Modern Compact.",
     "screenshots": "docs/ui/",
     "debug_tool": "tools/devscreen.py COM11 shot|keys|anim",
     "scope": "WiFi diagnostics, SD files and settings work. The other top-level radio/tools modules are placeholders.",
@@ -95,7 +94,7 @@
       "Battery (placeholder)",
       "System"
     ],
-    "fonts": "Russo One, Chakra Petch, Share Tech Mono (OFL); V2 5x7 pixel font for Classic"
+    "fonts": "Inter for display text, JetBrains Mono for diagnostics."
   },
   "local_paths": {
     "mac": "~/ProjectSkullBreakerV3",

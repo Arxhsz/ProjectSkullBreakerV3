@@ -6,6 +6,35 @@ pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
 
+### Visual refinement
+
+- User asked for V2-style charts and the ESP32-DIV visual direction, more
+  compact and even spacing, a new font treatment, removal of Classic V2,
+  and a centered animated-to-stationary boot transition.
+- Reviewed V2's local `src/ui/MainMenu.cpp` waterfall and channel graphs,
+  and the ESP32-DIV Packet Monitor and navigation documentation.
+- Packet Monitor logs one heatmap row per 13-channel sweep. Its fixed thermal
+  scale shows packet counts, with the newest row at the top. The rate trace
+  and packet-type breakdown remain on the same screen.
+- Modern List now fits six rows and Modern Compact fits nine. They share
+  horizontal insets, section dividers, typography and selection colors.
+  Old Classic and Compact layout settings migrate to Modern Compact.
+- Regenerated the display fonts from the bundled Inter and JetBrains Mono
+  sources. Centered the skull for both boot stages and fade the title and
+  wordmark in while the last bars settle.
+- Built and tested the design through the normal serial navigation path.
+  Captured new history across several 13-channel sweeps, both layouts,
+  Compact in light mode, and a 108-frame splash plus stationary boot
+  screen. Compared the centered skull region pixel for pixel at the
+  handoff. Scan selection round trip restores the original framebuffer.
+  Compact scan movement measured 15.7 ms median and 15.9 ms maximum.
+- After inspection, adjusted the channel legend inset, light-mode
+  scrollbar contrast, and the animated grid WiFi icon silhouette.
+- Rebuilt and flashed the final revision on COM11. A fresh boot and
+  serial smoke test confirmed both layout options and the live waterfall.
+  Firmware source is committed as `f2435eb`. Remaining hardware checks
+  are physical TFT signal quality and rotary encoder/BOOT feel.
+
 ### Codex continuation
 
 - Started from `f87f588` and Claude's unfinished grouping helper in
