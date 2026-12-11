@@ -30,11 +30,18 @@ extern const char *const STORAGE_FOLDERS[];
 extern const int STORAGE_FOLDER_COUNT;
 void formatBytes(uint64_t bytes, char *out, int n); // "6.9 GB", "512 KB"
 
+constexpr int STORAGE_NAME_BYTES = 768; // 255 FAT UTF-16 units, allowing UTF-8
 struct DirEntry {
-  char name[48];
+  char name[STORAGE_NAME_BYTES];
   bool dir;
   uint32_t size;
 };
 // Lists `path` into out (folders first, then files, A-Z). Returns the number
 // of entries, or -1 if the folder can't be opened.
-int storageList(const char *path, DirEntry *out, int max);
+int storageList(const char *path, DirEntry *out, int max, bool *more = nullptr, int skip = 0);
+
+enum class RenameMode { Check, KeepBoth, ReplaceFile };
+enum class RenameResult { Ok, Invalid, Exists, Failed, BackupKept };
+RenameResult storageRename(const char *folder, const char *oldName, const char *newName,
+                           RenameMode mode);
+bool storageDelete(const char *folder, const char *name);
