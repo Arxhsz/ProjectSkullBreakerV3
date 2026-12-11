@@ -26,7 +26,6 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "assets")
 FONTS_DIR = os.path.join(ASSETS, "fonts")
-F_INTER = os.path.join(FONTS_DIR, "InterVariable.ttf")
 F_MONO = os.path.join(FONTS_DIR, "JetBrainsMono-Variable.ttf")
 F_OXANIUM = os.path.join(FONTS_DIR, "Oxanium-Variable.ttf")
 
@@ -41,12 +40,12 @@ ASCII = "".join(chr(c) for c in range(32, 127))
 UPPER = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 FONTS = [
     # name,        file,    size, charset, variation axes
-    ("FONT_TITLE", F_OXANIUM, 25, ASCII, [650]),
-    ("FONT_LABEL", F_OXANIUM, 17, ASCII, [550]),
-    ("FONT_SMALL", F_INTER, 13, ASCII, [14, 480]),
+    ("FONT_TITLE", F_OXANIUM, 25, ASCII, [620]),
+    ("FONT_LABEL", F_OXANIUM, 17, ASCII, [620]),
+    ("FONT_SMALL", F_OXANIUM, 13, ASCII, [620]),
     ("FONT_MONO",  F_MONO,  13, ASCII, [450]),
     ("FONT_BRAND", F_OXANIUM, 16, UPPER, [620]),
-    ("FONT_BIG",   F_OXANIUM, 50, " -0123456789%", [600]),
+    ("FONT_BIG",   F_OXANIUM, 50, " -0123456789%", [620]),
 ]
 WORDMARK_H = 28  # "V3" traced from assets/v3_wordmark_reference.webp
 
