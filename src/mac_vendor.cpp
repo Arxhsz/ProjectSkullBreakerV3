@@ -1,6 +1,7 @@
 #include "mac_vendor.h"
 
 extern const uint8_t vendorDb[] asm("_binary_assets_vendor_oui_dat_start");
+extern const uint8_t companyDb[] asm("_binary_assets_ble_companies_dat_start");
 
 namespace {
 uint32_t readLittle(const uint8_t *p, int bytes) {
@@ -45,4 +46,20 @@ const char *macVendor(const uint8_t address[6], bool bleRandom) {
   if (const char *vendor = findPrefix(table28, count28, 4, mac >> 20, names)) return vendor;
   if (const char *vendor = findPrefix(table24, count24, 3, mac >> 24, names)) return vendor;
   return "Unknown vendor";
+}
+
+const char *bleCompanyName(uint16_t companyId) {
+  // V2's SBBLE01 table: each sorted record holds the ID and string offset.
+  const uint8_t *table = companyDb + readLittle(companyDb + 20, 4);
+  const char *names = reinterpret_cast<const char *>(companyDb + readLittle(companyDb + 24, 4));
+  uint32_t lo = 0, hi = readLittle(companyDb + 16, 4);
+  while (lo < hi) {
+    const uint32_t mid = lo + (hi - lo) / 2;
+    const uint8_t *row = table + mid * 8;
+    const uint16_t id = readLittle(row, 2);
+    if (id == companyId) return names + readLittle(row + 4, 4);
+    if (id < companyId) lo = mid + 1;
+    else hi = mid;
+  }
+  return nullptr;
 }

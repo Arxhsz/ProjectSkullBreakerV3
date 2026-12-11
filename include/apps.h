@@ -17,3 +17,7 @@ extern const AppSpec WIFI_EAPOL_APP;
 extern const AppSpec WIFI_PWN_APP;
 extern const AppSpec WIFI_SECURITY_APP;
 extern const AppSpec WIFI_VENDOR_APP;
+
+extern const AppSpec BLE_DEVICES_APP;
+extern const AppSpec BLE_ACTIVITY_APP;
+extern const AppSpec BLE_COMPANIES_APP;
