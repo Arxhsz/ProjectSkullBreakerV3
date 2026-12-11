@@ -6,6 +6,19 @@ pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
 
+### Channels toggle and WiFi menu
+
+- Channels opens on its existing access-point graph. Short-pressing the
+  knob switches to a larger version of the shared V2 waterfall; pressing
+  again resumes scanning for the graph. The scan and receive-only engines
+  hand off the radio and BOOT exits whichever mode is active.
+- Both UI layouts show full-width Sniffers and Attacks cards on the WiFi
+  menu. Sniffers has a radio icon; Attacks has a shield-and-bolt icon and
+  opens the existing interface previews.
+- Built and flashed on COM11. Serial navigation verified both WiFi
+  layouts, an Attacks preview, live history in Channels, rapid switching
+  during a scan, resumed graph scans, and the Packet Monitor waterfall.
+
 ### V2 waterfall, storage icon and security overview
 
 - Confirmed that GitHub V2 HEAD and the local V2 commit match at `d537fe3`.

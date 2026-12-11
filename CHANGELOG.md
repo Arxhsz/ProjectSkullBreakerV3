@@ -361,3 +361,10 @@ any single AI's context window.
   classifies advertised RSN authentication suites and keeps unknown data
   separate from Open.
 
+## 2026-12-10 (Channels view switch and WiFi cards) — Codex
+
+- Added the shared V2 waterfall to Channels. A knob press changes views
+  and switches the radio between network scanning and receive-only sampling.
+- Enlarged the Sniffers and Attacks menu choices for both layouts and
+  added the shield-and-bolt Attacks icon.
+

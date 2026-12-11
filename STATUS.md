@@ -34,8 +34,9 @@
     again, Save to SD → details (BSSID, channel, signal, quality,
     security) → **Signal monitor** (live dBm, quality bar, graph; keeps
     the screen awake).
-  - **Channels**: analyzer, one hump per AP, auto-rescan every 4 s,
-    least crowded of 1/6/11.
+  - **Channels**: opens on the analyzer, with one hump per AP, auto-rescan
+    every 4 seconds and least crowded of 1/6/11. Press the knob to switch
+    to the shared V2 waterfall. Press again to resume the graph.
   - Split into two sections (like Marauder / ESP32-DIV / SB v1-v2):
     - **Sniffers**: Scan networks and Channels, plus the ten receive-only
       views committed in `f87f588`. See `.ai/WIP.md` for the screen list.
@@ -43,6 +44,8 @@
       does not transmit anything" screen. NO transmit code exists (beacon
       spam, rickroll, deauth flood, probe flood, evil twin, evil portal,
       karma, channel switch). UI mockups only, per AGENTS.md scope.
+  - Both display layouts use two large WiFi menu cards for Sniffers and
+    Attacks. Attacks uses a shield-and-bolt icon.
 - Verified on the device: 7-10 networks found, monitor tracks live RSSI.
 - Scan Networks and Beacons group exact matching SSIDs into one row and
   show observed 2.4 GHz channels. Hidden APs get separate rows. Scan
