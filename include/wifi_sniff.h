@@ -61,13 +61,18 @@ struct SniffEapol {
   uint32_t ms;
 };
 
+constexpr int SNIFF_CHANNELS = 13;
+constexpr int SNIFF_SWEEPS = 28;
+
 // Live totals since the last sniffStart().
 struct SniffTotals {
   uint32_t packets, mgmt, data, ctrl, beacons, probes, deauths, eapol;
   uint16_t pktRate[SNIFF_RATE];   // packets per sample, newest last
   uint16_t deauthRate[SNIFF_RATE];
-  uint16_t chanRate[14];          // packets per channel this second (live)
   uint8_t sampleHead;             // index just written
+  uint16_t channelHistory[SNIFF_SWEEPS][SNIFF_CHANNELS];
+  uint8_t sweepHead;              // next row to write
+  uint8_t sweeps;
 };
 
 void sniffStart();
@@ -76,7 +81,7 @@ bool sniffRunning();
 void sniffSetChannel(int ch); // 0 = hop 1..13, else lock to ch
 int sniffChannel();           // current channel (hopping: the live one)
 bool sniffHopping();
-void sniffPoll();             // main loop: drain ring, hop, per-second roll
+void sniffPoll();             // main loop: drain ring, hop and sample rates
 void sniffReset();            // clear all tables/counters (keeps running)
 
 const SniffTotals &sniffTotals();

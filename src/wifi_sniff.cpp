@@ -29,7 +29,7 @@ volatile uint32_t dropped = 0;
 bool running = false;
 int lockChannel = 0;       // 0 = hop
 int curChannel = 1;
-uint32_t lastHop = 0, lastSample = 0, lastSecond = 0;
+uint32_t lastHop = 0, lastSample = 0;
 uint32_t secPackets = 0, secDeauth = 0;
 
 SniffTotals totals;
@@ -168,7 +168,10 @@ void handle(const RawPkt &r) {
   const uint32_t now = millis();
   totals.packets++;
   secPackets++;
-  if (r.channel >= 1 && r.channel <= 13) totals.chanRate[r.channel]++;
+  if (r.channel >= 1 && r.channel <= SNIFF_CHANNELS) {
+    uint16_t &count = totals.channelHistory[totals.sweepHead][r.channel - 1];
+    if (count < UINT16_MAX) ++count;
+  }
 
   if (r.type == 0) { // management
     totals.mgmt++;
@@ -267,7 +270,7 @@ void sniffStart() {
   curChannel = lockChannel ? lockChannel : 1;
   setChannel(curChannel);
   running = true;
-  lastHop = lastSample = lastSecond = millis();
+  lastHop = lastSample = millis();
   Serial.println("sniff: started (promiscuous)");
 }
 
@@ -308,7 +311,16 @@ void sniffPoll() {
   if (lockChannel == 0 && now - lastHop >= 240) {
     lastHop = now;
     int ch = curChannel + 1;
-    if (ch > 13) ch = 1;
+    if (ch > SNIFF_CHANNELS) {
+      ch = 1;
+      ++totals.sweeps;
+      totals.sweepHead = (totals.sweepHead + 1) % SNIFF_SWEEPS;
+      if (totals.sweeps == SNIFF_SWEEPS) {
+        // Keep one slot for the sweep currently being collected.
+        --totals.sweeps;
+      }
+      memset(totals.channelHistory[totals.sweepHead], 0, sizeof totals.channelHistory[0]);
+    }
     setChannel(ch);
   }
   // rate sample (~250 ms)
@@ -319,11 +331,6 @@ void sniffPoll() {
     totals.deauthRate[totals.sampleHead] = secDeauth > 65535 ? 65535 : secDeauth;
     secPackets = 0;
     secDeauth = 0;
-  }
-  // decay per-channel activity each second so the bars show recent traffic
-  if (now - lastSecond >= 1000) {
-    lastSecond = now;
-    for (int c = 0; c < 14; c++) totals.chanRate[c] = totals.chanRate[c] * 3 / 5;
   }
 }
 

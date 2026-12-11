@@ -11,7 +11,7 @@ constexpr int THEME_COUNT = 6;
 constexpr int THEME_WHITE = 5; // monochrome, like V2
 extern const Theme THEMES[THEME_COUNT];
 
-enum Layout : uint8_t { LAYOUT_MODERN = 0, LAYOUT_CLASSIC = 1, LAYOUT_MODERN_COMPACT = 2, LAYOUT_COUNT };
+enum Layout : uint8_t { LAYOUT_MODERN, LAYOUT_MODERN_COMPACT, LAYOUT_COUNT };
 extern const char *const LAYOUT_NAMES[LAYOUT_COUNT];
 
 enum Mode : uint8_t { MODE_DARK = 0, MODE_LIGHT = 1, MODE_COUNT = 2 };

@@ -64,5 +64,3 @@ extern const AAFont FONT_SMALL;
 extern const AAFont FONT_MONO;
 extern const AAFont FONT_BRAND;
 extern const AAFont FONT_BIG;
-extern const AAFont FONT_PX2;
-extern const AAFont FONT_PX3;
