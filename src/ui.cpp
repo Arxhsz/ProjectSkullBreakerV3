@@ -188,7 +188,7 @@ int battery(int rightX, int cy, uint16_t c, const AAFont &f) {
   return tx; // left edge of the whole battery group
 }
 
-// V2-style SD card glyph (22x20 pixel art). Dim = no card, red = pulled.
+// Same microSD silhouette as the storage menu.
 void sdStatus(int x, int y, uint16_t c) { rd::mask(SD_STATUS, x, y, c); }
 
 constexpr int BAR_H = 32; // Modern top bar height
@@ -196,7 +196,7 @@ void statusBar() {
   const Pal &p = P();
   const bool sd = storageInfo().mounted;
   const bool light = settings.mode == MODE_LIGHT;
-  const uint16_t sdCol = storageInfo().removed ? hex(0xFF4D5E) : (sd ? p.text : p.text3);
+  const uint16_t sdCol = storageInfo().removed ? hex(0xFF4D5E) : (sd ? p.text2 : p.text3);
   // Modern: a defined bar (subtle fill + hairline) so it doesn't float.
   const int cy = BAR_H / 2 - 1;
   rd::fillRect(0, 0, W, BAR_H, rd::blend(p.surf, p.bg, 120));
@@ -207,7 +207,7 @@ void statusBar() {
            p.text2, 1);
   // right: SD icon grouped with the battery
   const int bx = battery(W - 14, cy, p.text2, FONT_SMALL);
-  sdStatus(bx - 13 - SD_STATUS.w, cy - SD_STATUS.h / 2, sdCol);
+  sdStatus(bx - 9 - SD_STATUS.w, cy - SD_STATUS.h / 2, sdCol);
 }
 
 void header(const char *title, const char *sub) {

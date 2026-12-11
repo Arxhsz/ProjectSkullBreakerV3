@@ -286,26 +286,25 @@ def icon_chevron_thin(pen):
     pen.line([(38, 22), (62, 50), (38, 78)], w=6)
 
 
-# microSD card icon, drawn smooth (anti-aliased stroke) to match the rest
-# of the firmware's icons: outlined card with a clipped top-left corner and
-# four contact pads. Used for ICON_SD and, downscaled, the status bar.
 def icon_sd(pen):
-    body = [(39, 13), (84, 13), (84, 89), (23, 89), (23, 31), (39, 13)]
-    pen.line(body)                       # closed card outline
-    for cx in (45, 54, 63, 72):          # top contact pads
-        pen.line([(cx, 24), (cx, 36)], w=5)
+    body = [(23, 12), (61, 12), (80, 31), (80, 87), (20, 87),
+            (20, 63), (29, 55), (29, 44), (20, 38), (20, 15)]
+    pen.d.polygon([pen.p(x, y) for x, y in body], fill=255)
+    for cx in (40, 51, 62):
+        pen.line([(cx, 24), (cx, 39)], w=5.5, fill=0)
+    pen.line([(35, 69), (65, 69)], w=5.5, fill=0)
 
 
-def sd_status_mask(scale=1):
-    """Status-bar SD icon: the smooth icon cropped and fit to 18 px tall."""
+def sd_status_mask():
+    """Use the same microSD silhouette in menus, notices, and the status bar."""
     pen = Pen(72)
     icon_sd(pen)
-    img = pen.done(72)
+    img = pen.img
     bb = img.getbbox()
     img = img.crop(bb)
-    h = 18
+    h = 16
     w = max(1, round(img.width * h / img.height))
-    return img.resize((w, h), Image.LANCZOS).point(lambda v: min(255, int(v * 1.15)))
+    return img.resize((w, h), Image.LANCZOS)
 
 
 def icon_display(pen):
