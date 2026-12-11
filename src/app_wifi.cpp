@@ -20,6 +20,11 @@ using rd::W;
 
 const char *ssidOr(const WifiAp &a) { return a.ssid[0] ? a.ssid : "Hidden network"; }
 
+void scanRangeText(char *out, size_t size) {
+  const WifiChannelRange channels = wifiScanChannels();
+  snprintf(out, size, "Scanning channels %d-%d", channels.first, channels.last);
+}
+
 // Scanning animation phase (redrawn every 300 ms while a scan runs).
 uint32_t animAt = 0;
 int dots = 0;
@@ -88,8 +93,8 @@ void drawList() {
   char sub[40];
   if (wifiScanning() && groupN == 0) {
     kit::header("Scan networks", "2.4 GHz access points");
-    kit::message(ICON_WIFI, dotsText("Scanning"), "Listening on channels 1-13",
-                 kit::ink());
+    scanRangeText(sub, sizeof sub);
+    kit::message(ICON_WIFI, dotsText("Scanning"), sub, kit::ink());
     kit::footer(nullptr, nullptr, true);
     return;
   }
@@ -320,7 +325,8 @@ const uint32_t HUMP_COLORS[] = {0x39FF14, 0x00D9FF, 0xFF304F, 0xB66CFF, 0xFFE500
 void chanDraw() {
   if (chanWaterfall) {
     char sub[40];
-    snprintf(sub, sizeof sub, "Live activity  -  listening on ch %d", sniffChannel());
+    const WifiChannelRange channels = sniffChannels();
+    snprintf(sub, sizeof sub, "Ch %d-%d   |   Listening on %d", channels.first, channels.last, sniffChannel());
     kit::header("Channels", sub);
     drawWifiWaterfall(kit::contentTop(), kit::contentBottom() - kit::contentTop() - 9);
     kit::footer(nullptr, "channel graph", true);
@@ -330,16 +336,18 @@ void chanDraw() {
   char sub[40];
   if (wifiScansDone() == 0) {
     kit::header("Channels", "2.4 GHz channel use");
-    kit::message(ICON_RADIO, dotsText("Scanning"), "Measuring channels 1-13",
-                 kit::ink());
+    scanRangeText(sub, sizeof sub);
+    kit::message(ICON_RADIO, dotsText("Scanning"), sub, kit::ink());
     kit::footer(nullptr, "waterfall", true);
     return;
   }
-  snprintf(sub, sizeof sub, "%d networks  -  updates live", wifiApCount());
+  const WifiChannelRange channels = wifiScanChannels();
+  snprintf(sub, sizeof sub, "%d networks   |   Ch %d-%d", wifiApCount(), channels.first, channels.last);
   kit::header("Channels", sub);
   const AAFont &fs = kit::fSmall();
   const int x0 = 44, x1 = W - 12, yTop = kit::contentTop() + 6, yBot = 326;
-  auto chX = [&](float ch) { return x0 + (ch + 1.f) * (x1 - x0) / 16.f; }; // -1 .. 15
+  const int span = channels.last - channels.first + 4;
+  auto chX = [&](float ch) { return x0 + (ch - channels.first + 2.f) * (x1 - x0) / span; };
   auto dbY = [&](float db) {
     float v = (-25.f - db) / 70.f;
     v = v < 0 ? 0 : (v > 1 ? 1 : v);
@@ -353,7 +361,7 @@ void chanDraw() {
     rd::textRight(fs, x0 - 6, y - rd::lineHeight(fs) / 2, l, p.text3);
   }
   rd::fillRect(x0, yBot, x1 - x0, 1, p.border);
-  for (int ch = 1; ch <= 13; ch++) {
+  for (int ch = channels.first; ch <= channels.last; ch++) {
     char l[4];
     snprintf(l, sizeof l, "%d", ch);
     const bool main3 = ch == 1 || ch == 6 || ch == 11;
@@ -391,9 +399,14 @@ void chanDraw() {
     lastX[placed++] = x;
   }
   // best of the non-overlapping channels
-  int best = 1;
-  for (int ch : {6, 11})
-    if (crowding(ch) < crowding(best)) best = ch;
+  int best = 0;
+  for (int ch : {1, 6, 11})
+    if (channels.contains(ch) && (!best || crowding(ch) < crowding(best))) best = ch;
+  if (!best) {
+    best = channels.first;
+    for (int ch = best + 1; ch <= channels.last; ++ch)
+      if (crowding(ch) < crowding(best)) best = ch;
+  }
   int count[3] = {0, 0, 0};
   for (int i = 0; i < wifiApCount(); i++) {
     const int c = wifiAp(i).channel;

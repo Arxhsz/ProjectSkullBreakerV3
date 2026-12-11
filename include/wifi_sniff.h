@@ -11,6 +11,7 @@
 // loop) drains the ring and updates the tables.
 #pragma once
 #include <stdint.h>
+#include "wifi_channels.h"
 
 constexpr int SNIFF_MAX_APS = 64;
 constexpr int SNIFF_MAX_STAS = 64;
@@ -65,7 +66,6 @@ struct SniffEapol {
   uint32_t ms;
 };
 
-constexpr int SNIFF_CHANNELS = 13;
 constexpr int WATERFALL_WIDTH = 216;
 constexpr int WATERFALL_ROWS = 128;
 
@@ -86,7 +86,8 @@ struct SniffTotals {
 void sniffStart(bool waterfall = false);
 void sniffStop();
 bool sniffRunning();
-void sniffSetChannel(int ch); // 0 = hop 1..13, else lock to ch
+void sniffSetChannel(int ch); // 0 = hop across the driver range, else lock to ch
+WifiChannelRange sniffChannels();
 int sniffChannel();           // current channel (hopping: the live one)
 bool sniffHopping();
 void sniffPoll();             // main loop: drain ring, hop and sample rates
