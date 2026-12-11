@@ -6,6 +6,22 @@ pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
 
+### BLE sniffers
+
+- Referenced V1's BLE Scanner/Analyzer, V2's advertisement monitor and
+  Company ID database, the Marauder advertiser/RSSI display, and DIV's
+  report counts and last-seen fields.
+- Added three numbered Bluetooth views and a shared passive NimBLE
+  observer. The observer queues report metadata, shows recent advertisers,
+  and tears down scanning on exit. Bluetooth vendors use 3,982 Company IDs
+  from V2's embedded database with the IEEE lookup as the public MAC fallback.
+- Host fixtures verified name, Company ID, service metadata, truncated
+  advertising data, and the embedded company table.
+- Built and flashed to COM11. Live captures confirmed the advertiser list,
+  detail fields, rate graph and manufacturer groups. Opened all three BLE
+  views, returned to WiFi for a full scan, and reopened BLE successfully.
+  The image uses 92.0% of the current app partition.
+
 ### Numbered WiFi menus, type and vendor data
 
 - Matched V2's two-digit WiFi menu rows. Replaced repeating Settings

@@ -3,7 +3,7 @@
   "schema_version": 1,
   "last_updated": "2026-12-10",
   "last_updated_by": "Codex",
-  "phase": "wifi_diagnostics_and_ui",
+  "phase": "wifi_ble_diagnostics_and_ui",
   "build_status": "firmware_build_and_serial_hardware_checks",
   "wifi_waterfall_reference": "Project-SKULLBREAKER-v2 d537fe3, src/ui/MainMenu.cpp and src/wifi/WifiTools.cpp",
   "wifi_channels_controls": "Press the knob to alternate between the channel graph and the shared receive-only waterfall.",
@@ -11,6 +11,7 @@
   "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
   "wifi_attacks_icon": "Fractured WiFi signal with an angular cut modeled on the skull logo.",
   "mac_vendor_database": "59,313 IEEE MA-L, MA-M, MA-S and IAB prefixes embedded in flash; longest prefix first.",
+  "bluetooth_sniffers": "NimBLE receive-only advertiser list and details, advertisement-rate monitor, manufacturer summary, and 3,982 Company IDs.",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {
@@ -86,7 +87,7 @@
     "persistence": "NVS namespace sb3: theme, layout2, bright. Former Classic or Compact selections migrate to Modern Compact.",
     "screenshots": "docs/ui/",
     "debug_tool": "tools/devscreen.py COM11 shot|keys|anim",
-    "scope": "WiFi diagnostics, SD files and settings work. The other top-level radio/tools modules are placeholders.",
+    "scope": "WiFi and receive-only BLE diagnostics, SD files and settings work. The 2.4 GHz and Tools modules are placeholders.",
     "settings_persistence": "verified across hard reset 2026-12-10",
     "splash_fps_live": 23,
     "modes": [

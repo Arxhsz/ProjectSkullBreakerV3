@@ -387,3 +387,8 @@ any single AI's context window.
 - Embedded IEEE MA-L, MA-M, MA-S and IAB vendor prefixes. Scan and
   beacon rows, AP details and Vendor Summary use longest-prefix lookup.
 
+## 2026-12-10 (BLE sniffers) — Codex
+
+- Added receive-only advertiser discovery and details, a live advertisement
+  monitor and a manufacturer summary with Bluetooth SIG Company IDs.
+
