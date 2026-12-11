@@ -48,10 +48,13 @@
   show observed 2.4 GHz channels. Hidden APs get separate rows. Scan
   details and live signal use the group's strongest AP. The CSV and
   channel analyzer operate on the individual AP records.
-- Packet Monitor includes a thermal waterfall of real counts from recent
-  13-channel sweeps. One row represents one sweep, newest at the top.
-  It retains the rate trace and frame composition bar. Channels uses
-  V2-style trapezoids for the access point map.
+- Packet Monitor uses the V2 WiFi waterfall's continuous thermal palette,
+  overlapping peaks, gain and bilinear history sampling. It holds each
+  channel's latest observed activity and writes to a 128-row history in
+  PSRAM. The rate trace and frame mix are on the same screen.
+- Security Overview summarizes advertised access-point security. Its bars
+  are shares of detected APs. Unknown, Enterprise, OWE and WPA2/WPA3
+  transition have distinct rows.
 
 ## Input & performance (2026-12-10)
 - Long-press: Button::poll() (src/main.cpp) distinguishes short (on release)
@@ -98,10 +101,9 @@
   remount), **Battery** (placeholder, gauge not wired), **System** (about,
   restart, restore defaults — both confirm first).
 - All settings persist in NVS (`src/settings.cpp`, table of fields).
-- Status bar: SD icon redrawn in V2's style (outlined card, clipped
-  corner, contacts, "SD" letters; 22x20 pixel art `SD_ART` in
-  tools/gen_assets.py, also used for ICON_SD). Dim = no card, red = pulled.
-  Battery outline with "--%" placeholder.
+- Status bar: microSD silhouette shared with menus and notifications.
+  Mounted matches the battery's neutral tint, absent is dim, removed is
+  red. The battery outline displays "--%" until the gauge is wired.
 - **Screen savers** (`src/saver.cpp`, Display → Screen saver / Saver
   starts / Preview saver): Off, Skull, Matrix, Starfield, Radar,
   Hyperspace (lightspeed streaks, speed changes randomly; no centre flash), Pixel Drift, Bounce, Retro
