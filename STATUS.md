@@ -47,7 +47,7 @@
       spam, rickroll, deauth flood, probe flood, evil twin, evil portal,
       karma, channel switch). UI mockups only, per AGENTS.md scope.
   - Both display layouts use large WiFi cards with icons drawn directly
-    on the card. Attacks uses a reticle icon.
+    on the card. Attacks uses a fractured WiFi signal icon.
 - Verified on the device: 7-10 networks found, monitor tracks live RSSI.
 - Scan Networks and Beacons group exact matching SSIDs into one row and
   show observed 2.4 GHz channels. Hidden APs get separate rows. Scan
