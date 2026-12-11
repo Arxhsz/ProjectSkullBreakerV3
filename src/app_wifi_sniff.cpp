@@ -6,9 +6,11 @@
 // bordered rounded cards, line rate-graphs, bar charts, thermal waterfall.
 
 #include <Arduino.h>
+#include <algorithm>
 #include <math.h>
 #include <string.h>
 #include "apps.h"
+#include "mac_vendor.h"
 #include "render.h"
 #include "settings.h"
 #include "ui_kit.h"
@@ -26,13 +28,11 @@ View view = V_PROBES;
 int sel = 0, top = 0;
 uint32_t lastDraw = 0;
 SsidGroup beaconGroups[SNIFF_MAX_APS];
-struct BeaconRow {
-  char ssid[33];
-  int8_t rssi;
-  uint8_t auth;
-};
-BeaconRow beaconRows[SNIFF_MAX_APS];
+SniffAp beaconRows[SNIFF_MAX_APS];
 int beaconGroupCount = 0;
+bool showingAp = false;
+SniffAp selectedAp;
+uint16_t selectedChannels = 0;
 
 const char *ssidOr(const char *s) { return s && s[0] ? s : "(hidden)"; }
 
@@ -40,6 +40,7 @@ void startView(View v) {
   view = v;
   sel = top = 0;
   beaconGroupCount = 0;
+  showingAp = false;
   sniffStart(v == V_PACKETS);
 }
 void stopView() { sniffStop(); }
@@ -91,24 +92,25 @@ void probeRow(int i, kit::Row &r) {
   const SniffProbe &pr = sniffProbeAt(i);
   r.label = pr.ssid[0] ? pr.ssid : "(broadcast)";
   r.bars = -1;
-  static char s[40];
-  char mac[18];
+  static char stats[32], mac[18];
   sniffFormatMac(pr.mac, mac);
-  const char *vend = sniffVendor(pr.mac);
-  snprintf(s, sizeof s, "%s   x%u   %d dBm", vend[0] ? vend : mac, pr.count, pr.rssi);
-  r.sub = s;
+  snprintf(stats, sizeof stats, "%s  x%u", mac, pr.count);
+  r.sub = macVendor(pr.mac);
+  r.subValue = stats;
 }
 
 void beaconRow(int i, kit::Row &r) {
   const SsidGroup &group = beaconGroups[i];
-  const BeaconRow &a = beaconRows[i];
+  const SniffAp &a = beaconRows[i];
   char channels[24];
   formatWifiChannels(group.channels, channels);
   r.label = ssidOr(a.ssid);
   r.bars = a.rssi >= -55 ? 4 : a.rssi >= -67 ? 3 : a.rssi >= -78 ? 2 : a.rssi >= -88 ? 1 : 0;
-  static char s[64];
-  snprintf(s, sizeof s, "Ch %s   %d dBm   %s", channels, a.rssi, sniffAuthName(a.auth));
-  r.sub = s;
+  static char stats[48];
+  snprintf(stats, sizeof stats, "Ch %s  |  %d dBm", channels, a.rssi);
+  r.sub = macVendor(a.bssid);
+  r.subValue = stats;
+  r.trail = kit::TR_CHEVRON;
 }
 
 void hiddenRow(int i, kit::Row &r) {
@@ -118,18 +120,20 @@ void hiddenRow(int i, kit::Row &r) {
   if (a.ssid[0]) { snprintf(lb, sizeof lb, "%s", a.ssid); r.label = lb; r.trail = kit::TR_CHECK; }
   else { r.label = "(hidden)"; }
   snprintf(s, sizeof s, "%s  -  Ch %u", mac, a.channel);
-  r.sub = s;
+  r.sub = macVendor(a.bssid);
+  r.subValue = s;
+  if (r.trail == kit::TR_NONE) r.trail = kit::TR_CHEVRON;
 }
 
 void staRow(int i, kit::Row &r) {
   const SniffSta &st = sniffStaAt(i);
   static char lb[20], s[44], mac[18];
   sniffFormatMac(st.mac, mac);
-  const char *vend = sniffVendor(st.mac);
-  snprintf(lb, sizeof lb, "%s", vend[0] ? vend : "Station");
+  snprintf(lb, sizeof lb, "%s", mac);
   r.label = lb;
-  snprintf(s, sizeof s, "%s  -  x%u  -  %d dBm", mac, st.pkts, st.rssi);
-  r.sub = s;
+  snprintf(s, sizeof s, "x%u  |  %d dBm", st.pkts, st.rssi);
+  r.sub = macVendor(st.mac);
+  r.subValue = s;
 }
 
 void eapolRow(int i, kit::Row &r) {
@@ -139,7 +143,8 @@ void eapolRow(int i, kit::Row &r) {
   snprintf(lb, sizeof lb, e.pmkid ? "PMKID (M%u)" : "Handshake M%u", e.msg);
   r.label = lb;
   r.trail = e.pmkid ? kit::TR_CHECK : kit::TR_NONE;
-  r.sub = bss;
+  r.sub = macVendor(e.bssid);
+  r.subValue = bss;
 }
 
 void pwnName(const char *ssid, char *out, int n) {
@@ -171,7 +176,9 @@ void pwnRowF(int i, kit::Row &r) {
   r.label = nm;
   r.icon = ICON_BLUETOOTH;
   snprintf(s, sizeof s, "Ch %u  -  %d dBm", a.channel, a.rssi);
-  r.sub = s;
+  r.sub = macVendor(a.bssid);
+  r.subValue = s;
+  r.trail = kit::TR_CHEVRON;
 }
 
 // ---- dashboards ----
@@ -186,7 +193,7 @@ void drawList(const char *title, int count, void (*rowAt)(int, kit::Row &), cons
   if (count <= 0) { drawEmpty(emptyIcon, title); kit::footer(nullptr, nullptr, true); return; }
   if (sel >= count) sel = count - 1;
   kit::list(sel, top, count, rowAt);
-  kit::footer("move", nullptr, true);
+  kit::footer("move", view == V_BEACONS || view == V_HIDDEN || view == V_PWN ? "details" : nullptr, true);
 }
 
 void drawDeauth() {
@@ -307,46 +314,67 @@ void drawSecurity() {
   kit::footer(nullptr, nullptr, true);
 }
 
-struct VendAgg { char name[12]; int count; };
-VendAgg vends[20];
+struct VendAgg { const char *name; int count; };
+VendAgg vends[SNIFF_MAX_APS + SNIFF_MAX_STAS];
 int vendN = 0;
-void addVend(const char *v) {
-  const char *name = v[0] ? v : "Unknown";
-  for (int i = 0; i < vendN; i++) if (strcmp(vends[i].name, name) == 0) { vends[i].count++; return; }
-  if (vendN < 20) { snprintf(vends[vendN].name, sizeof vends[0].name, "%s", name); vends[vendN].count = 1; vendN++; }
+void addVend(const char *name) {
+  for (int i = 0; i < vendN; ++i) {
+    if (vends[i].name == name || strcmp(vends[i].name, name) == 0) {
+      ++vends[i].count;
+      return;
+    }
+  }
+  vends[vendN++] = {name, 1};
 }
 void drawVendor() {
   const kit::Pal &p = kit::pal();
-  kit::header("Vendor summary", liveSub());
+  kit::header("Vendor summary", "Wi-Fi addresses by registrant");
   vendN = 0;
-  for (int i = 0; i < sniffApCount(); i++) addVend(sniffVendor(sniffApAt(i).bssid));
-  for (int i = 0; i < sniffStaCount(); i++) addVend(sniffVendor(sniffStaAt(i).mac));
-  // sort by count (simple insertion)
-  for (int i = 1; i < vendN; i++) {
-    VendAgg v = vends[i];
-    int j = i - 1;
-    while (j >= 0 && vends[j].count < v.count) { vends[j + 1] = vends[j]; j--; }
-    vends[j + 1] = v;
-  }
-  const int y0 = kit::contentTop();
+  for (int i = 0; i < sniffApCount(); i++) addVend(macVendor(sniffApAt(i).bssid));
+  for (int i = 0; i < sniffStaCount(); i++) addVend(macVendor(sniffStaAt(i).mac));
   if (!vendN) { drawEmpty(ICON_FOLDER, "Vendor summary"); kit::footer(nullptr, nullptr, true); return; }
-  int mx = 1;
-  for (int i = 0; i < vendN; i++) if (vends[i].count > mx) mx = vends[i].count;
-  const int rh = 26, bx = 96, bw = W - bx - 48, show = min(vendN, (kit::contentBottom() - y0) / rh);
-  for (int i = 0; i < show; i++) {
-    const int y = y0 + 4 + i * rh;
-    rd::text(kit::fBody(), 16, y + 3, vends[i].name, p.text);
-    rd::fillRoundRect(bx, y + 2, bw, 13, 4, p.surfSel);
-    rd::fillRoundRect(bx, y + 2, max(6, bw * vends[i].count / mx), 13, 4, kit::accent());
-    char n[6];
-    snprintf(n, sizeof n, "%d", vends[i].count);
-    rd::textRight(kit::fBody(), W - 16, y + 3, n, p.text);
+  std::sort(vends, vends + vendN, [](const VendAgg &a, const VendAgg &b) {
+    return a.count == b.count ? strcmp(a.name, b.name) < 0 : a.count > b.count;
+  });
+  sel = constrain(sel, 0, vendN - 1);
+  kit::keepVisible(sel, top, vendN);
+  const int end = min(vendN, top + kit::visibleRows());
+  for (int i = top; i < end; ++i) {
+    kit::Row row;
+    row.label = vends[i].name;
+    char count[16];
+    snprintf(count, sizeof count, "%d seen", vends[i].count);
+    row.value = count;
+    const int y = kit::rowY(i - top);
+    kit::row(y, row, i == sel);
+    const int gaugeY = y + kit::rowHeight() - 7, gaugeW = W - 60;
+    rd::fillRoundRect(30, gaugeY, gaugeW, 3, 1, p.border);
+    rd::fillRoundRect(30, gaugeY, max(3, gaugeW * vends[i].count / vends[0].count),
+                      3, 1, kit::ink());
   }
+  kit::scrollbar(top, vendN);
+  kit::footer("move", nullptr, true);
+}
+
+void drawApDetails() {
+  kit::header(ssidOr(selectedAp.ssid), "Advertised access point");
+  char bssid[18], channels[24], signal[16];
+  sniffFormatMac(selectedAp.bssid, bssid);
+  formatWifiChannels(selectedChannels, channels);
+  snprintf(signal, sizeof signal, "%d dBm", selectedAp.rssi);
+  static const char *const keys[] = {"BSSID", "Vendor", "Channels", "Signal", "Security"};
+  const char *const values[] = {bssid, macVendor(selectedAp.bssid), channels, signal,
+                               sniffAuthName(selectedAp.auth)};
+  kit::infoTable(kit::contentTop(), keys, values, 5, 1);
   kit::footer(nullptr, nullptr, true);
 }
 
 // ---- dispatch ----
 void draw() {
+  if (showingAp) {
+    drawApDetails();
+    return;
+  }
   switch (view) {
     case V_PROBES: drawList("Probe requests", sniffProbeCount(), probeRow, ICON_WIFI); break;
     case V_HIDDEN: hidView = buildFiltered(keepHidden); drawList("Hidden SSIDs", hidView, hiddenRowF, ICON_THEME); break;
@@ -355,10 +383,7 @@ void draw() {
       // Repainting a selection must use the same data as the other visible
       // rows, even if the live table changes before the next full draw.
       for (int i = 0; i < beaconGroupCount; ++i) {
-        const SniffAp &ap = sniffApAt(beaconGroups[i].rep);
-        memcpy(beaconRows[i].ssid, ap.ssid, sizeof ap.ssid);
-        beaconRows[i].rssi = ap.rssi;
-        beaconRows[i].auth = ap.auth;
+        beaconRows[i] = sniffApAt(beaconGroups[i].rep);
       }
       sel = constrain(sel, 0, max(0, beaconGroupCount - 1));
       drawList("Beacons", beaconGroupCount, beaconRow, ICON_RADIO);
@@ -381,10 +406,12 @@ int listCount() {
     case V_STATIONS: return sniffStaCount();
     case V_EAPOL: return sniffEapolCount();
     case V_PWN: return pwnView;
+    case V_VENDOR: return vendN;
     default: return 0;
   }
 }
 void move(int s) {
+  if (showingAp) return;
   const int n = listCount();
   if (view == V_BEACONS) {
     kit::moveList(s, sel, top, n, beaconRow);
@@ -392,12 +419,33 @@ void move(int s) {
   }
   if (n > 0) sel = constrain(sel + s, 0, n - 1);
 }
+void select() {
+  if (showingAp || sel < 0 || sel >= listCount()) return;
+  if (view == V_BEACONS) {
+    selectedAp = beaconRows[sel];
+    selectedChannels = beaconGroups[sel].channels;
+  } else if (view == V_HIDDEN || view == V_PWN) {
+    if (filtered[sel] >= sniffApCount()) return;
+    selectedAp = sniffApAt(filtered[sel]);
+    selectedChannels = selectedAp.channel <= WIFI_MAX_CHANNEL ? 1u << selectedAp.channel : 0;
+  } else {
+    return;
+  }
+  showingAp = true;
+}
+
+bool back() {
+  if (!showingAp) return false;
+  showingAp = false;
+  return true;
+}
+
 bool awake() { return true; }
 
 } // namespace
 
 #define SNIFF_APP(NAME, V) \
-  const AppSpec NAME = {[] { startView(V); }, stopView, draw, tick, move, nullptr, nullptr, awake};
+  const AppSpec NAME = {[] { startView(V); }, stopView, draw, tick, move, select, back, awake};
 
 SNIFF_APP(WIFI_PROBES_APP, V_PROBES)
 SNIFF_APP(WIFI_HIDDEN_APP, V_HIDDEN)

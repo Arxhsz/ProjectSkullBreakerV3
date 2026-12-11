@@ -103,6 +103,5 @@ int sniffEapolCount();  const SniffEapol &sniffEapolAt(int i);   // newest first
 
 const char *sniffAuthName(uint8_t auth);
 void sniffFormatMac(const uint8_t m[6], char *out);
-const char *sniffVendor(const uint8_t mac[6]); // OUI lookup, "" if unknown
 // True if a beacon SSID looks like a pwnagotchi advertisement (JSON).
 bool sniffIsPwnagotchi(const char *ssid);

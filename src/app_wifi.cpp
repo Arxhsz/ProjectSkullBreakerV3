@@ -5,6 +5,7 @@
 #include <math.h>
 #include <string.h>
 #include "apps.h"
+#include "mac_vendor.h"
 #include "render.h"
 #include "settings.h"
 #include "storage.h"
@@ -77,7 +78,7 @@ void scanEnter() {
 void scanExit() { wifiRadioOff(); }
 
 void listRow(int i, kit::Row &r) {
-  static char sub[64];
+  static char facts[48];
   const SsidGroup &group = groups[i];
   const WifiAp &a = wifiAp(group.rep);
   char channels[24];
@@ -85,8 +86,9 @@ void listRow(int i, kit::Row &r) {
   r.bars = (int8_t)wifiBars(a.rssi);
   r.label = ssidOr(a);
   r.trail = kit::TR_CHEVRON;
-  snprintf(sub, sizeof sub, "Ch %s   %d dBm   %s", channels, a.rssi, wifiAuthName(a.auth));
-  r.sub = sub;
+  snprintf(facts, sizeof facts, "Ch %s  |  %d dBm", channels, a.rssi);
+  r.sub = macVendor(a.bssid);
+  r.subValue = facts;
 }
 
 void drawList() {
@@ -108,17 +110,16 @@ void drawList() {
 
 void drawDetail() {
   kit::header(ssidOr(detail), detailCount > 1 ? "Strongest access point" : "Access point");
-  static const char *const k[6] = {"BSSID", "Channels", "Signal", "Quality", "Security", "Band"};
-  char v[6][28];
+  static const char *const keys[] = {"BSSID", "Vendor", "Channels", "Signal", "Quality", "Security", "Band"};
+  char bssid[18], signal[16], quality[8];
   char channels[24];
   formatWifiChannels(detailChMask, channels);
-  wifiFormatBssid(detail.bssid, v[0]);
-  snprintf(v[1], 28, "%s", channels);
-  snprintf(v[2], 28, "%d dBm", detail.rssi);
-  snprintf(v[3], 28, "%d%%", wifiQuality(detail.rssi));
-  snprintf(v[4], 28, "%s", wifiAuthName(detail.auth));
-  snprintf(v[5], 28, "2.4 GHz");
-  const int y = kit::infoTable(kit::contentTop(), k, v, 6, 2);
+  wifiFormatBssid(detail.bssid, bssid);
+  snprintf(signal, sizeof signal, "%d dBm", detail.rssi);
+  snprintf(quality, sizeof quality, "%d%%", wifiQuality(detail.rssi));
+  const char *const values[] = {bssid, macVendor(detail.bssid), channels, signal, quality,
+                               wifiAuthName(detail.auth), "2.4 GHz"};
+  const int y = kit::infoTable(kit::contentTop(), keys, values, 7, 1);
   kit::Row r;
   r.icon = ICON_RADIO;
   r.label = "Signal monitor";
