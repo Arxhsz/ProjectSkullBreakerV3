@@ -16,5 +16,6 @@ void saverStart(bool preview); // preview: show the chosen style even if "Off"
 void saverStartStyle(uint8_t style); // debug: preview one style (SaverStyle)
 void saverStop();
 bool saverActive();
+uint32_t saverStartedAt();    // valid while the saver is active
 void saverTick();              // draws a frame when one is due (~25 fps)
 void saverRenderFrame(uint32_t t); // one frame into the back buffer (captures)
