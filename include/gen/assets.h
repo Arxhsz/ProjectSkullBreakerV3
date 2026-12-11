@@ -38,11 +38,13 @@ extern const AlphaMask ICON_CHECK[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHEVRON[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CHEVRON_THIN[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_SD[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_FORMAT[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_DISPLAY[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_LED[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_BATTERY[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_SYSTEM[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_FOLDER[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_FOLDER_ADD[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_FILE[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_RESTORE[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_CLOCK[ICON_SIZE_COUNT];
@@ -50,6 +52,9 @@ extern const AlphaMask ICON_MODE[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_ROTATE[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_PLAY[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_POWER[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_SAVER[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_BOOT[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_PULSE[ICON_SIZE_COUNT];
 
 // Hover animations for main-menu icons (frames at 24 and 40 px).
 struct IconAnim { const AlphaMask *icon; const AlphaMask *f24; const AlphaMask *f40;

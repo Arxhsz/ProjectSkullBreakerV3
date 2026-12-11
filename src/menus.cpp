@@ -92,11 +92,11 @@ static const MenuItem DISPLAY_ITEMS[] = {
     {"Theme", "Accent color", ItemKind::Option, &THEME, ICON_THEME},
     {"Mode", "Dark or light", ItemKind::Option, &MODE, ICON_MODE},
     {"Layout", "Menu style", ItemKind::Option, &LAYOUT, ICON_LAYOUT},
-    {"Screen saver", "Animation when idle", ItemKind::Option, &SAVER, ICON_PLAY},
+    {"Screen saver", "Animation when idle", ItemKind::Option, &SAVER, ICON_SAVER},
     {"Saver starts", "Idle time before the saver", ItemKind::Option, &SAVER_WAIT, ICON_CLOCK},
     {"Preview saver", "Any input to exit", ItemKind::Action, &SAVER_PREVIEW, ICON_PLAY},
     {"Screen off", "Delay after saver or last input", ItemKind::Option, &TIMEOUT, ICON_POWER},
-    {"Boot animation", "Skull splash at power on", ItemKind::Toggle, &SPLASH, ICON_PLAY},
+    {"Boot animation", "Skull splash at power on", ItemKind::Toggle, &SPLASH, ICON_BOOT},
     {"Invert colors", "If colors look inverted", ItemKind::Toggle, &INVERT, ICON_APPEARANCE},
     {"Rotate 180", "If the screen is upside down", ItemKind::Toggle, &ROTATE, ICON_ROTATE},
 };
@@ -131,7 +131,7 @@ static const MenuItem LED_ITEMS[] = {
     {"LED", "Onboard NeoPixel on/off", ItemKind::Toggle, &LED_ON, ICON_POWER},
     {"Color", "Follow theme or pick one", ItemKind::Option, &LED_COLOR, ICON_THEME},
     {"Brightness", "LED level", ItemKind::Slider, &LED_BRIGHT, ICON_BRIGHTNESS},
-    {"Effect", "Solid, breathe or flash", ItemKind::Option, &LED_EFFECT, ICON_LED},
+    {"Effect", "Solid, breathe or flash", ItemKind::Option, &LED_EFFECT, ICON_PULSE},
 };
 static const Menu LED_MENU = {"LED", "Onboard status light", LED_ITEMS, COUNT(LED_ITEMS)};
 
@@ -170,8 +170,8 @@ static const MenuItem STORAGE_ITEMS[] = {
     {"Card info", "Type, size and free space", ItemKind::StorageInfo, nullptr, ICON_SD},
     {"Browse files", "Folders and files on the card", ItemKind::Files, nullptr, ICON_FOLDER},
     {"Remount card", "After swapping cards", ItemKind::Action, &REMOUNT, ICON_RESTORE},
-    {"Set up folders", "wifi, bluetooth, nrf24, logs...", ItemKind::Action, &SETUP_FOLDERS, ICON_FOLDER},
-    {"Format card", "Erase + FAT32 + folders", ItemKind::Action, &FORMAT, ICON_SD},
+    {"Set up folders", "wifi, bluetooth, nrf24, logs...", ItemKind::Action, &SETUP_FOLDERS, ICON_FOLDER_ADD},
+    {"Format card", "Erase + FAT32 + folders", ItemKind::Action, &FORMAT, ICON_FORMAT},
 };
 static const Menu STORAGE_MENU = {"Storage", "microSD card", STORAGE_ITEMS, COUNT(STORAGE_ITEMS)};
 
@@ -223,7 +223,7 @@ static const MenuItem WIFI_SNIFF_ITEMS[] = {
     {"Vendor summary", "Group devices by maker", ItemKind::App, &WIFI_VENDOR_APP, ICON_FOLDER},
 };
 static const Menu WIFI_SNIFF_MENU = {"Sniffers", "Passive - listen only", WIFI_SNIFF_ITEMS,
-                                     COUNT(WIFI_SNIFF_ITEMS)};
+                                     COUNT(WIFI_SNIFF_ITEMS), MenuLayout::NumberedList};
 
 // All AttackStub: menu + screen only, nothing transmits.
 static const MenuItem WIFI_ATTACK_ITEMS[] = {
@@ -237,7 +237,7 @@ static const MenuItem WIFI_ATTACK_ITEMS[] = {
     {"Channel switch", "Channel-switch frames", ItemKind::AttackStub, nullptr, ICON_MODE},
 };
 static const Menu WIFI_ATTACK_MENU = {"Attacks", "Interface only - inert", WIFI_ATTACK_ITEMS,
-                                      COUNT(WIFI_ATTACK_ITEMS)};
+                                      COUNT(WIFI_ATTACK_ITEMS), MenuLayout::NumberedList};
 
 static const MenuItem WIFI_ITEMS[] = {
     {"Sniffers", "Listen-only tools", ItemKind::Submenu, &WIFI_SNIFF_MENU, ICON_RADIO},

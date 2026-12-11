@@ -82,7 +82,7 @@ struct MenuItem {
   const AlphaMask *icon; // ICON_xxx array from gen/assets.h, or nullptr
 };
 
-enum class MenuLayout : uint8_t { List, Cards };
+enum class MenuLayout : uint8_t { List, NumberedList, Cards };
 
 struct Menu {
   const char *title;

@@ -280,7 +280,13 @@ void rowModern(int y, const Row &r, bool sel) {
   }
 
   int tx = M_X + 18;
-  if (r.icon || r.swatch >= 0 || r.bars >= 0) {
+  if (r.number) {
+    char number[4];
+    snprintf(number, sizeof number, "%02u", static_cast<unsigned>(r.number));
+    rd::textCentered(FONT_MONO, M_X + 27, y + (h - rd::lineHeight(FONT_MONO)) / 2,
+                     number, sel ? INK() : p.text2);
+    tx = M_X + 47;
+  } else if (r.icon || r.swatch >= 0 || r.bars >= 0) {
     const int tile = small ? 26 : 34;
     const int bx = M_X + 9, by = y + (h - tile) / 2;
     if (r.bars >= 0)
@@ -329,7 +335,14 @@ void rowModern(int y, const Row &r, bool sel) {
       swatch(tx + 5, subY + 8, 5, subSwatch, fill);
       sx += 16;
     }
-    rd::text(FONT_SMALL, sx, subY, fit(FONT_SMALL, sub, right - sx, sb, sizeof sb),
+    int subRight = right;
+    if (r.subValue) {
+      char facts[56];
+      fit(FONT_SMALL, r.subValue, (right - sx) * 3 / 5, facts, sizeof facts);
+      rd::textRight(FONT_SMALL, right, subY, facts, p.text2);
+      subRight -= rd::textWidth(FONT_SMALL, facts) + 10;
+    }
+    rd::text(FONT_SMALL, sx, subY, fit(FONT_SMALL, sub, subRight - sx, sb, sizeof sb),
              sub == r.value ? INK() : p.text2);
   } else {
     rd::text(FONT_LABEL, tx, y + (h - rd::lineHeight(FONT_LABEL)) / 2, label, p.text);
@@ -406,7 +419,11 @@ void drawMenu() {
   keepVisible(L.sel, L.top, m->count);
   int end = L.top + visibleRows();
   if (end > m->count) end = m->count;
-  for (int i = L.top; i < end; i++) rowModern(rowY(i - L.top), rowForItem(m->items[i]), i == L.sel);
+  for (int i = L.top; i < end; i++) {
+    Row row = rowForItem(m->items[i]);
+    if (m->layout == MenuLayout::NumberedList) row.number = i + 1;
+    rowModern(rowY(i - L.top), row, i == L.sel);
+  }
   scrollbar(L.top, m->count);
   const MenuItem &cur = m->items[L.sel];
   const char *press = cur.kind == ItemKind::Toggle ? "toggle" : "select";
@@ -474,7 +491,6 @@ void drawOption() {
     Row r;
     r.label = o->name(i);
     if (o->swatch) r.swatch = o->swatch(i);
-    else r.icon = openItem->icon;
     r.trail = (i == cur) ? TR_CHECK : TR_NONE;
     rowModern(rowY(i - pickTop), r, i == pickSel);
   }
@@ -494,7 +510,7 @@ void drawConfirm() {
 }
 
 // Label/value table.
-void infoTable(int y0, const char *const *k, char (*v)[28], int n, int accentRow) {
+void drawInfoTable(int y0, const char *const *k, const char *const *v, int n, int accentRow) {
   const Pal &p = P();
   const int px = 12, pw = W - 24, rowH = 34, ph = n * rowH + 8;
   rd::fillRoundRect(px, y0, pw, ph, 14, p.surf);
@@ -502,7 +518,10 @@ void infoTable(int y0, const char *const *k, char (*v)[28], int n, int accentRow
   for (int i = 0; i < n; i++) {
     int y = y0 + 4 + i * rowH;
     rd::text(FONT_SMALL, px + 16, y + 8, k[i], p.text2);
-    rd::textRight(FONT_MONO, px + pw - 16, y + 9, v[i], i == accentRow ? INK() : p.text);
+    char value[96];
+    const int room = pw - 42 - rd::textWidth(FONT_SMALL, k[i]);
+    rd::textRight(FONT_MONO, px + pw - 16, y + 9, fit(FONT_MONO, v[i], room, value, sizeof value),
+                  i == accentRow ? INK() : p.text);
     if (i < n - 1) rd::fillRect(px + 16, y + rowH, pw - 32, 1, p.line);
   }
 }
@@ -521,7 +540,7 @@ void drawAbout() {
   snprintf(v[6], 28, "%s", THEMES[settings.theme].name);
   snprintf(v[7], 28, "%s", LAYOUT_NAMES[settings.layout]);
   snprintf(v[8], 28, "%s", MODE_NAMES[settings.mode]);
-  infoTable(104, k, v, 9, 0);
+  kit::infoTable(104, k, v, 9, 0);
   footer(nullptr, nullptr, true);
 }
 
@@ -546,7 +565,7 @@ void drawStorage() {
   formatBytes(s.used, v[3], 28);
   formatBytes(s.total - s.used, v[4], 28);
   const int y0 = 104;
-  infoTable(y0, k, v, 5, 0);
+  kit::infoTable(y0, k, v, 5, 0);
 
   // Usage bar
   const int by = y0 + 5 * 34 + 36;
@@ -932,8 +951,8 @@ void moveList(int steps, int &sel, int top, int count, void (*rowAt)(int i, Row 
   sel = next;
 }
 void heroIcon(const AlphaMask *icon, int by, uint16_t tint) { ::heroIcon(icon, by, tint); }
-int infoTable(int y0, const char *const *k, char (*v)[28], int n, int accentRow) {
-  ::infoTable(y0, k, v, n, accentRow);
+int infoTable(int y0, const char *const *k, const char *const *v, int n, int accentRow) {
+  drawInfoTable(y0, k, v, n, accentRow);
   return y0 + n * 34 + 8;
 }
 void message(const AlphaMask *icon, const char *title, const char *line, uint16_t tint) {

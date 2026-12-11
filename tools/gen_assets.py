@@ -28,6 +28,7 @@ ASSETS = os.path.join(ROOT, "assets")
 FONTS_DIR = os.path.join(ASSETS, "fonts")
 F_INTER = os.path.join(FONTS_DIR, "InterVariable.ttf")
 F_MONO = os.path.join(FONTS_DIR, "JetBrainsMono-Variable.ttf")
+F_OXANIUM = os.path.join(FONTS_DIR, "Oxanium-Variable.ttf")
 
 PREVIEW = sys.argv[1] if len(sys.argv) > 1 else None
 
@@ -40,12 +41,12 @@ ASCII = "".join(chr(c) for c in range(32, 127))
 UPPER = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 FONTS = [
     # name,        file,    size, charset, variation axes
-    ("FONT_TITLE", F_INTER, 24, ASCII, [24, 650]),
-    ("FONT_LABEL", F_INTER, 16, ASCII, [16, 560]),
+    ("FONT_TITLE", F_OXANIUM, 25, ASCII, [650]),
+    ("FONT_LABEL", F_OXANIUM, 17, ASCII, [550]),
     ("FONT_SMALL", F_INTER, 13, ASCII, [14, 480]),
     ("FONT_MONO",  F_MONO,  13, ASCII, [450]),
-    ("FONT_BRAND", F_INTER, 16, UPPER, [16, 620]),
-    ("FONT_BIG",   F_INTER, 50, " -0123456789%", [32, 630]),
+    ("FONT_BRAND", F_OXANIUM, 16, UPPER, [620]),
+    ("FONT_BIG",   F_OXANIUM, 50, " -0123456789%", [600]),
 ]
 WORDMARK_H = 28  # "V3" traced from assets/v3_wordmark_reference.webp
 
@@ -302,6 +303,12 @@ def icon_sd(pen):
         pen.line([(cx, 24), (cx, 39)], w=5.5, fill=0)
     pen.line([(35, 69), (65, 69)], w=5.5, fill=0)
 
+def icon_format(pen):
+    icon_sd(pen)
+    pen.d.rectangle((pen.p(30, 47), pen.p(71, 77)), fill=255)
+    pen.line([(40, 53), (61, 74)], w=7, fill=0)
+    pen.line([(61, 53), (40, 74)], w=7, fill=0)
+
 
 def sd_status_mask():
     """Use the same microSD silhouette in menus, notices, and the status bar."""
@@ -362,6 +369,11 @@ def icon_folder(pen):
     pen.poly([(10, 24), (40, 24), (48, 33), (90, 33), (90, 80), (10, 80)])
     pen.poly([(17, 42), (83, 42), (83, 73), (17, 73)], fill=0)
 
+def icon_folder_add(pen):
+    icon_folder(pen)
+    pen.line([(51, 48), (51, 68)], w=5)
+    pen.line([(41, 58), (61, 58)], w=5)
+
 
 def icon_file(pen):
     pen.poly([(22, 10), (60, 10), (78, 28), (78, 90), (22, 90)])
@@ -400,6 +412,21 @@ def icon_rotate(pen):
 def icon_play(pen):
     pen.poly([(30, 18), (80, 50), (30, 82)])
 
+def icon_saver(pen):
+    icon_display(pen)
+    pen.line([(38, 43), (62, 43)], w=5)
+    pen.line([(50, 31), (50, 55)], w=5)
+
+
+def icon_boot(pen):
+    pen.line([(21, 78), (50, 24), (79, 78), (21, 78)], w=7)
+    pen.line([(50, 39), (50, 60)], w=6)
+    pen.line([(40, 50), (60, 50)], w=6)
+
+
+def icon_pulse(pen):
+    pen.line([(9, 55), (28, 55), (39, 30), (54, 76), (67, 48), (91, 48)], w=8)
+
 
 def icon_power(pen):
     pen.arc(50, 54, 32, -60, 240)
@@ -413,11 +440,12 @@ ICONS = [
     ("appearance", icon_appearance), ("layout", icon_layout), ("theme", icon_theme),
     ("brightness", icon_brightness), ("about", icon_about),
     ("check", icon_check), ("chevron", icon_chevron), ("chevron_thin", icon_chevron_thin),
-    ("sd", icon_sd),
+    ("sd", icon_sd), ("format", icon_format),
     ("display", icon_display), ("led", icon_led), ("battery", icon_battery),
-    ("system", icon_system), ("folder", icon_folder), ("file", icon_file),
+    ("system", icon_system), ("folder", icon_folder), ("folder_add", icon_folder_add), ("file", icon_file),
     ("restore", icon_restore), ("clock", icon_clock), ("mode", icon_mode),
     ("rotate", icon_rotate), ("play", icon_play), ("power", icon_power),
+    ("saver", icon_saver), ("boot", icon_boot), ("pulse", icon_pulse),
 ]
 
 
