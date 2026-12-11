@@ -45,7 +45,7 @@
       spam, rickroll, deauth flood, probe flood, evil twin, evil portal,
       karma, channel switch). UI mockups only, per AGENTS.md scope.
   - Both display layouts use large WiFi cards with icons drawn directly
-    on the card. Attacks uses a fractured WiFi signal icon.
+    on the card. Attacks uses a bolt through split WiFi arcs.
   - Sniffers and Attacks submenus use V2-style row numbers. Network
     discovery, Beacons and Vendor Summary use a flash-resident IEEE MAC
     registry, with Vendor fields on the access point details screens.
@@ -125,16 +125,20 @@
   supports a knob-controlled editor, paging, rename with numbered
   collision handling or explicit file replacement, and confirmed
   deletion for single items or marked items on the current page.
-  Hold the knob for actions. BOOT cancels editing or confirmation.
+  Hold the knob on a row to start selection and check that item. Both
+  file and folder rows show checkboxes. Press to toggle a row, double
+  press for the inline Delete, Rename, and Select all/Clear all controls,
+  or hold to exit. Rename is available with one item checked. BOOT
+  cancels editing or confirmation. The new controls and icons were
+  verified on COM11 with existing files left intact.
   Replacing a file stages the destination under an SB3 rename backup
   name until success and attempts to restore it on error. A backup
   that could not be restored stays on the card for recovery.
 - 2.4 GHz and Tools are `Placeholder` items.
 - Screenshots: `docs/ui/` (captured from the real board).
 - Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
-- Interface lettering uses the boot title's Oxanium face. The status bar
-  uses the boot title's font directly, and technical values use JetBrains
-  Mono. The V3 wordmark is traced from `assets/v3_wordmark_reference.webp`.
+- Interface lettering uses the boot title's Oxanium face, and technical
+  values use JetBrains Mono. The V3 wordmark is traced from `assets/v3_wordmark_reference.webp`.
   Font licenses are in `assets/fonts/`.
 - Layouts (Settings → Display → Layout):
   - **Modern List**: up to six two-line rows.
@@ -151,9 +155,11 @@
   remount), **Battery** (placeholder, gauge not wired), **System** (about,
   restart, restore defaults — both confirm first).
 - All settings persist in NVS (`src/settings.cpp`, table of fields).
-- Status bar: microSD silhouette shared with menus and notifications.
-  Mounted matches the battery's neutral tint, absent is dim, removed is
-  red. The battery outline displays "--%" until the gauge is wired.
+- The top bar shows the skull and microSD on the left, with the battery
+  on the right. The mounted microSD is white in dark mode and high
+  contrast in light mode. Empty is dim and removed is red.
+- Bluetooth's rune has radio brackets that appear in its hover animation.
+  The Attacks card uses a bolt with interrupted WiFi arcs.
 - **Screen savers** (`src/saver.cpp`, Display → Screen saver / Saver
   starts / Preview saver): Off, Skull, Matrix, Starfield, Radar,
   Hyperspace (lightspeed streaks, speed changes randomly; no centre flash), Pixel Drift, Bounce, Retro

@@ -410,3 +410,11 @@ any single AI's context window.
   confirmed deletion to Files.
 - Applied the boot wordmark's Oxanium family to interface lettering and
   fixed serial Home to run the open app's exit callback.
+
+## 2026-12-11 (status icons and Files selection) — Codex
+
+- Placed the high-contrast mounted microSD indicator beside the skull.
+  Updated the Bluetooth glyph, its hover animation and the Attacks icon.
+- Added in-place file and folder checkboxes. Holding the knob checks the
+  first item or exits selection. Double press exposes inline actions,
+  and Rename is available when exactly one item is checked.
