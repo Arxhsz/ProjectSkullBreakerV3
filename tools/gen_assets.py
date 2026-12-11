@@ -180,8 +180,18 @@ def icon_wifi(pen):
     pen.dot(cx, cy, 7)
 
 
+BLUETOOTH_RUNE = [(37, 34), (65, 63), (50, 77), (50, 23),
+                  (65, 37), (37, 66)]
+
+
+def bluetooth_signal(pen):
+    pen.arc(50, 50, 40, 146, 214, w=6)
+    pen.arc(50, 50, 40, -34, 34, w=6)
+
+
 def icon_bluetooth(pen):
-    pen.line([(32, 31), (68, 66), (50, 84), (50, 16), (68, 34), (32, 69)])
+    bluetooth_signal(pen)
+    pen.line(BLUETOOTH_RUNE, w=9)
 
 
 def icon_radio(pen):
@@ -194,11 +204,13 @@ def icon_radio(pen):
 
 
 def icon_attack(pen):
-    icon_wifi(pen)
-    # Carry the skull's angular crack through the signal arcs.
-    crack = [(57, 15), (43, 43), (54, 43), (45, 71),
-             (66, 35), (55, 35), (69, 15)]
-    pen.d.polygon([pen.p(x, y) for x, y in crack], fill=0)
+    # Interrupted WiFi arcs with a clear lightning silhouette through the middle.
+    pen.arc(50, 76, 52, 222, 258, w=8)
+    pen.arc(50, 76, 52, 290, 318, w=8)
+    pen.arc(50, 76, 35, 222, 244, w=7)
+    pen.arc(50, 76, 35, 296, 318, w=7)
+    pen.poly([(58, 14), (34, 54), (48, 54), (41, 86),
+              (69, 43), (53, 43)])
 
 
 def wrench_shape(pen, fill=255):
@@ -474,8 +486,12 @@ def anim_wifi(pen, f):
 
 
 def anim_bluetooth(pen, f):
-    poly_partial(pen, [(32, 31), (68, 66), (50, 84), (50, 16), (68, 34), (32, 69)],
-                 min(1.0, (f + 1) / 6))
+    if f >= 4:
+        bluetooth_signal(pen)
+    if f >= 5:
+        pen.line(BLUETOOTH_RUNE, w=9)
+    else:
+        poly_partial(pen, BLUETOOTH_RUNE, (f + 1) / 6)
 
 
 def anim_radio(pen, f):
