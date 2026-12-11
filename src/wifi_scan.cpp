@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <SD.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <string.h>
 #include "storage.h"
 
@@ -15,16 +16,27 @@ int8_t targetRssi = 0;
 uint8_t targetBssid[6];
 enum class Kind : uint8_t { None, Full, Target } running = Kind::None;
 bool radioOn = false;
+WifiChannelRange scanChannels{1, 11};
 
 int byRssi(const void *a, const void *b) {
   return ((const WifiAp *)b)->rssi - ((const WifiAp *)a)->rssi;
 }
 } // namespace
 
+WifiChannelRange wifiDriverChannels() {
+  wifi_country_t country{};
+  if (esp_wifi_get_country(&country) != ESP_OK || !country.nchan ||
+      country.schan < 1 || country.schan > WIFI_MAX_CHANNEL) return {1, 11};
+  return {country.schan, min(WIFI_MAX_CHANNEL, country.schan + country.nchan - 1)};
+}
+
+WifiChannelRange wifiScanChannels() { return scanChannels; }
+
 void wifiRadioOn() {
   if (radioOn) return;
   WiFi.mode(WIFI_STA);
   WiFi.disconnect(false, false); // never join anything: scanning only
+  scanChannels = wifiDriverChannels();
   radioOn = true;
   Serial.println("wifi: radio on");
 }
@@ -41,9 +53,10 @@ void wifiRadioOff() {
 bool wifiScanStart() {
   if (running != Kind::None) return running == Kind::Full;
   wifiRadioOn();
-  // async, show hidden, active, 120 ms per channel (~1.6 s for 13 channels)
-  if (WiFi.scanNetworks(true, true, false, 120) == WIFI_SCAN_FAILED) return false;
+  // Channel zero scans every channel admitted by the driver.
+  if (WiFi.scanNetworks(true, true, false, 120, 0) == WIFI_SCAN_FAILED) return false;
   running = Kind::Full;
+  Serial.printf("wifi: scanning channels %d-%d\n", scanChannels.first, scanChannels.last);
   return true;
 }
 

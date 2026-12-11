@@ -71,8 +71,11 @@ void drawWifiWaterfall(int y, int height) {
     }
   }
   const int axisY = plotY + plotH + 1;
-  for (int channel : {1, 6, 11, 13}) {
-    const int cx = plotX + (channel - 1) * (plotW - 1) / (SNIFF_CHANNELS - 1);
+  const WifiChannelRange channels = sniffChannels();
+  for (int channel = channels.first; channel <= channels.last; ++channel) {
+    if (channel != channels.first && channel != channels.last && channel != 6 && channel != 11) continue;
+    const int span = channels.last - channels.first;
+    const int cx = span ? plotX + (channel - channels.first) * (plotW - 1) / span : W / 2;
     char label[4];
     snprintf(label, sizeof label, "%d", channel);
     const int half = rd::textWidth(FONT_MONO, label) / 2;

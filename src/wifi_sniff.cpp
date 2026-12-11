@@ -31,6 +31,9 @@ volatile uint32_t dropped = 0;
 bool running = false;
 int lockChannel = 0;       // 0 = hop
 int curChannel = 1;
+int hopChannel = 1;
+WifiChannelRange channelRange{1, 11};
+uint16_t visitedChannels = 0;
 uint32_t lastHop = 0, lastSample = 0;
 uint32_t secPackets = 0, secDeauth = 0;
 constexpr uint32_t WATERFALL_PERIOD = 50;
@@ -40,7 +43,7 @@ bool waterfallActive = false;
 uint32_t lastWaterfall = 0;
 uint16_t visitPackets = 0, samplePackets = 0;
 int8_t visitRssi = -100;
-float channelField[SNIFF_CHANNELS];
+float channelField[WIFI_MAX_CHANNEL];
 
 void appendWaterfall(uint32_t now) {
   const uint32_t elapsed = now - lastWaterfall;
@@ -65,13 +68,14 @@ void appendWaterfall(uint32_t now) {
   const float gain = strongest < 38.f ? 2.2f : strongest < 90.f ? 1.55f : 1.15f;
   auto &row = waterfall.rows[waterfall.head];
   for (int x = 0; x < WATERFALL_WIDTH; ++x) {
-    const float position = (SNIFF_CHANNELS - 1.f) * x / (WATERFALL_WIDTH - 1);
+    const float position = channelRange.first + (channelRange.last - channelRange.first) *
+        static_cast<float>(x) / (WATERFALL_WIDTH - 1);
     float combined = 0.f, peak = 0.f;
-    for (int channel = 0; channel < SNIFF_CHANNELS; ++channel) {
+    for (int channel = channelRange.first; channel <= channelRange.last; ++channel) {
       const float distance = fabsf(position - channel) / 1.72f;
-      if (distance >= 1.f || !channelField[channel]) continue;
+      if (distance >= 1.f || !channelField[channel - 1]) continue;
       const float weight = 1.f - distance * distance;
-      const float lobe = channelField[channel] * weight * weight;
+      const float lobe = channelField[channel - 1] * weight * weight;
       combined += lobe * 0.48f;
       peak = fmaxf(peak, lobe);
     }
@@ -315,8 +319,17 @@ void handle(const RawPkt &r) {
 }
 
 void setChannel(int ch) {
-  esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
+  if (esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE) != ESP_OK) {
+    Serial.printf("sniff: could not tune channel %d\n", ch);
+    return;
+  }
   curChannel = ch;
+  const uint16_t bit = 1u << ch;
+  if (visitedChannels & bit) return;
+  visitedChannels |= bit;
+  const uint16_t fullRange = (1u << (channelRange.last + 1)) - (1u << channelRange.first);
+  if (visitedChannels == fullRange)
+    Serial.printf("sniff: visited channels %d-%d\n", channelRange.first, channelRange.last);
 }
 
 } // namespace
@@ -331,14 +344,17 @@ void sniffStart(bool showWaterfall) {
   sniffReset();
   WiFi.mode(WIFI_STA);
   WiFi.disconnect(false, false);
+  channelRange = wifiDriverChannels();
+  visitedChannels = 0;
   esp_wifi_set_promiscuous(false);
   wifi_promiscuous_filter_t filter = {.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_DATA |
                                                      WIFI_PROMIS_FILTER_MASK_CTRL};
   esp_wifi_set_promiscuous_filter(&filter);
   esp_wifi_set_promiscuous_rx_cb(&onRx);
   esp_wifi_set_promiscuous(true);
-  curChannel = lockChannel ? lockChannel : 1;
-  setChannel(curChannel);
+  if (!channelRange.contains(lockChannel)) lockChannel = 0;
+  curChannel = hopChannel = lockChannel ? lockChannel : channelRange.first;
+  setChannel(hopChannel);
   running = true;
   lastHop = lastSample = lastWaterfall = millis();
   Serial.println("sniff: started (promiscuous)");
@@ -355,11 +371,12 @@ void sniffStop() {
 bool sniffRunning() { return running; }
 
 void sniffSetChannel(int ch) {
-  lockChannel = (ch >= 1 && ch <= 13) ? ch : 0;
+  lockChannel = (running ? channelRange.contains(ch) : ch >= 1 && ch <= WIFI_MAX_CHANNEL) ? ch : 0;
   if (running && lockChannel) setChannel(lockChannel);
 }
 
 int sniffChannel() { return curChannel; }
+WifiChannelRange sniffChannels() { return channelRange; }
 bool sniffHopping() { return lockChannel == 0; }
 
 void sniffReset() {
@@ -387,11 +404,10 @@ void sniffPoll() {
     appendWaterfall(now);
   if (hop) {
     lastHop = now;
-    int ch = curChannel + 1;
-    if (ch > SNIFF_CHANNELS) ch = 1;
+    hopChannel = channelRange.next(hopChannel);
     visitPackets = 0;
     visitRssi = -100;
-    setChannel(ch);
+    setChannel(hopChannel);
   }
   // rate sample (~250 ms)
   if (now - lastSample >= 250) {

@@ -8,6 +8,7 @@
 // wifiRadioOn() on enter and wifiRadioOff() on exit.
 #pragma once
 #include <stdint.h>
+#include "wifi_channels.h"
 
 struct WifiAp {
   char ssid[33];     // "" for hidden networks
@@ -24,8 +25,9 @@ enum class WifiScanState : uint8_t { Idle, Running, Done, Failed };
 void wifiRadioOn();
 void wifiRadioOff();
 
-// Full scan of channels 1-13 (hidden networks included). Async.
+// Full scan across the driver's configured channels. Async.
 bool wifiScanStart();
+WifiChannelRange wifiScanChannels();
 // Quick scan of one channel for one BSSID (signal monitor). Async.
 bool wifiScanTarget(const uint8_t bssid[6], uint8_t channel);
 // Call every loop. On the tick a scan finishes it returns Done once
