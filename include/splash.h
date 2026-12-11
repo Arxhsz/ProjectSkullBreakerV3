@@ -4,12 +4,12 @@
 // crack grows down its forehead ONCE, then three signal bars on each side
 // light up inner -> outer and go dark again, SPLASH_CYCLES times. The bars
 // sit at fixed radii (they never travel or overlap). The skull never moves
-// and never fades out. The last cycle leaves all bars lit.
+// and never fades out. The last cycle holds the bars while the wordmark fades in.
 //
 // Boot screen: the held skull + "PROJECT SKULL BREAKER" + the V3 wordmark,
 // then a scrolling log of REAL init steps (main.cpp runs them). Each step
 // shows a spinner while it runs, then OK / FAIL / NC (not connected).
-// The whole composition is centred on the 320x480 panel.
+// The skull stays centered on the 320x480 panel through both stages.
 
 #pragma once
 #include <stdint.h>

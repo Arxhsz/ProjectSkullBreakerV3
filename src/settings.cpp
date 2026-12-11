@@ -13,7 +13,7 @@ const Theme THEMES[THEME_COUNT] = {
     {"Ghost White", 0xEEEEEE},
 };
 
-const char *const LAYOUT_NAMES[LAYOUT_COUNT] = {"Modern List", "Classic V2", "Modern Compact"};
+const char *const LAYOUT_NAMES[LAYOUT_COUNT] = {"Modern List", "Modern Compact"};
 const char *const MODE_NAMES[MODE_COUNT] = {"Dark", "Light"};
 // Index 0 must stay "Never" (stored values are indexes).
 const char *const TIMEOUT_NAMES[TIMEOUT_COUNT] = {"Never", "15 sec", "30 sec", "1 min", "2 min", "5 min"};
@@ -44,7 +44,7 @@ struct Field {
 };
 static const Field FIELDS[] = {
     {"theme", &Settings::theme, THEME_COUNT},
-    {"layout", &Settings::layout, LAYOUT_COUNT},
+    {"layout2", &Settings::layout, LAYOUT_COUNT},
     {"mode", &Settings::mode, MODE_COUNT},
     {"bright", &Settings::brightness, 0},
     {"tmo", &Settings::timeout, TIMEOUT_COUNT}, // "timeout" = old list, see settingsLoad
@@ -67,6 +67,10 @@ bool settingsLoad() {
     for (const Field &f : FIELDS) {
       uint8_t v = p.getUChar(f.key, settings.*f.ptr);
       if (f.max == 0 || v < f.max) settings.*f.ptr = v;
+    }
+    if (!p.isKey("layout2")) {
+      const uint8_t previousLayout = p.getUChar("layout", 0);
+      if (previousLayout == 1 || previousLayout == 2) settings.layout = LAYOUT_MODERN_COMPACT;
     }
     // Older firmware stored the screen-off timeout as "timeout" in a list
     // without "15 sec" (Never, 30s, 1m, 2m, 5m): shift it to the new list.

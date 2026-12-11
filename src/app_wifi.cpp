@@ -70,7 +70,7 @@ void scanEnter() {
 void scanExit() { wifiRadioOff(); }
 
 void listRow(int i, kit::Row &r) {
-  static char sub[64], val[32];
+  static char sub[64];
   const SsidGroup &group = groups[i];
   const WifiAp &a = wifiAp(group.rep);
   char channels[24];
@@ -78,37 +78,31 @@ void listRow(int i, kit::Row &r) {
   r.bars = (int8_t)wifiBars(a.rssi);
   r.label = ssidOr(a);
   r.trail = kit::TR_CHEVRON;
-  if (kit::classic()) { // Classic rows have no 2nd line: value on the right
-    snprintf(val, sizeof val, strlen(channels) > 17 ? "CH%s" : "CH%s %d", channels, a.rssi);
-    r.compactValue = group.channels & (group.channels - 1);
-    r.value = val;
-  } else {
-    snprintf(sub, sizeof sub, "Ch %s   %d dBm   %s", channels, a.rssi, wifiAuthName(a.auth));
-    r.sub = sub;
-  }
+  snprintf(sub, sizeof sub, "Ch %s   %d dBm   %s", channels, a.rssi, wifiAuthName(a.auth));
+  r.sub = sub;
 }
 
 void drawList() {
   char sub[40];
   if (wifiScanning() && groupN == 0) {
     kit::header("Scan networks", "2.4 GHz access points");
-    kit::message(ICON_WIFI, dotsText("Scanning"), kit::classic() ? "CHANNELS 1-13" : "Listening on channels 1-13",
+    kit::message(ICON_WIFI, dotsText("Scanning"), "Listening on channels 1-13",
                  kit::ink());
     kit::footer(nullptr, nullptr, true);
     return;
   }
   snprintf(sub, sizeof sub,
-           wifiScanning() ? "Scanning..." : (kit::classic() ? "%d NETS - HOLD SAVE/SCAN" : "%d nearby  -  hold: save / rescan"),
+           wifiScanning() ? "Scanning..." : "%d nearby  -  hold: save / rescan",
            groupN);
   kit::header("Scan networks", sub);
   kit::list(sel, top, groupN, listRow);
-  kit::footer(kit::classic() ? "MOVE" : "move", kit::classic() ? "OPEN" : "details", true);
+  kit::footer("move", "details", true);
 }
 
 void drawDetail() {
   kit::header(ssidOr(detail), detailCount > 1 ? "Strongest access point" : "Access point");
-  const char *k[7] = {"BSSID", "Channels", "Signal", "Quality", "Security", "Band"};
-  char v[7][28];
+  static const char *const k[6] = {"BSSID", "Channels", "Signal", "Quality", "Security", "Band"};
+  char v[6][28];
   char channels[24];
   formatWifiChannels(detailChMask, channels);
   wifiFormatBssid(detail.bssid, v[0]);
@@ -117,30 +111,21 @@ void drawDetail() {
   snprintf(v[3], 28, "%d%%", wifiQuality(detail.rssi));
   snprintf(v[4], 28, "%s", wifiAuthName(detail.auth));
   snprintf(v[5], 28, "2.4 GHz");
-  int rows = 6;
-  if (kit::classic() && strlen(channels) > 14) {
-    char *split = channels + 14;
-    while (*split != ',') --split;
-    *split++ = '\0';
-    snprintf(v[1], 28, "%s", channels);
-    k[rows] = "More channels";
-    snprintf(v[rows++], 28, "%s", split);
-  }
-  const int y = kit::infoTable(kit::contentTop(), k, v, rows, 2);
+  const int y = kit::infoTable(kit::contentTop(), k, v, 6, 2);
   kit::Row r;
   r.icon = ICON_RADIO;
   r.label = "Signal monitor";
   r.sub = "Live strength, for finding it";
   r.trail = kit::TR_CHEVRON;
-  kit::row(y + 16, r, true);
-  kit::footer(nullptr, kit::classic() ? "OPEN" : "monitor", true);
+  kit::row(y + 8, r, true);
+  kit::footer(nullptr, "monitor", true);
 }
 
 // Live signal: big number, quality bar, scrolling graph.
 void drawMonitor() {
   const kit::Pal &p = kit::pal();
   char sub[40];
-  snprintf(sub, sizeof sub, kit::classic() ? "LIVE  CH %u" : "Live signal  -  channel %u", detail.channel);
+  snprintf(sub, sizeof sub, "Live signal  -  channel %u", detail.channel);
   kit::header(ssidOr(detail), sub);
   const int y0 = kit::contentTop();
   char big[12];
@@ -309,12 +294,12 @@ void chanDraw() {
   char sub[40];
   if (wifiScansDone() == 0) {
     kit::header("Channels", "2.4 GHz channel use");
-    kit::message(ICON_RADIO, dotsText("Scanning"), kit::classic() ? "CHANNELS 1-13" : "Measuring channels 1-13",
+    kit::message(ICON_RADIO, dotsText("Scanning"), "Measuring channels 1-13",
                  kit::ink());
     kit::footer(nullptr, nullptr, true);
     return;
   }
-  snprintf(sub, sizeof sub, kit::classic() ? "%d NETWORKS - LIVE" : "%d networks  -  updates live", wifiApCount());
+  snprintf(sub, sizeof sub, "%d networks  -  updates live", wifiApCount());
   kit::header("Channels", sub);
   const AAFont &fs = kit::fSmall();
   const int x0 = 44, x1 = W - 12, yTop = kit::contentTop() + 6, yBot = 326;
@@ -346,7 +331,7 @@ void chanDraw() {
     float px = chX(a.channel - 2.f), py = base;
     for (int s = 1; s <= 16; s++) {
       const float u = s / 16.f;                  // 0..1 across 4 channels
-      const float h = 1.f - (2 * u - 1) * (2 * u - 1); // parabola
+      const float h = fminf(1.f, 3.2f * fminf(u, 1.f - u));
       const float x = chX(a.channel - 2.f + 4.f * u), y = base - h * (base - peak);
       for (int col = (int)px; col < (int)x; col++) // soft fill under the curve
         rd::line(col, py + (y - py) * (col - px) / (x - px), col, base, c, 28);

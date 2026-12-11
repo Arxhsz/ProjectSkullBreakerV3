@@ -1,8 +1,7 @@
 // Project Skull Breaker v3 — drawing kit for feature apps.
 //
 // Feature screens (WiFi scanner, ...) are AppSpecs (see ui.h). They draw
-// with these helpers so they match the menus in BOTH layouts (Modern List
-// and Classic V2) and both modes, without knowing the details.
+// with these helpers so they match both modern layouts and display modes.
 //
 // Screen frame: the status bar is already drawn; call kit::header() first
 // and kit::footer() last. Content goes between kit::contentTop() and
@@ -18,10 +17,8 @@ struct Pal {
   uint16_t bg, surf, surfSel, border, line, text, label, text2, text3, bar;
 };
 const Pal &pal();
-bool classic();
 uint16_t accent(); // theme accent (fills, bars)
 uint16_t ink();    // accent darkened for text/icons on light backgrounds
-uint16_t onAcc();  // text color on an accent fill
 
 enum Trail : uint8_t { TR_NONE, TR_CHEVRON, TR_CHECK };
 
@@ -31,12 +28,11 @@ struct Row {
   int32_t swatch = -1;             // 0xRRGGBB color dot instead of an icon
   int8_t bars = -1;                // 0..4 signal bars instead of an icon
   const char *label = "";
-  const char *sub = nullptr;       // 2nd line (Modern); hidden in Classic
+  const char *sub = nullptr;       // second line
   const char *value = nullptr;     // right-aligned (or 2nd line if sub set)
   int32_t valueSwatch = -1;
   int toggle = -1;                 // -1 none, 0 off, 1 on
   Trail trail = TR_NONE;
-  bool compactValue = false;       // Classic: use the smaller font for a longer value
 };
 
 void header(const char *title, const char *sub);
@@ -52,7 +48,7 @@ void scrollbar(int top, int count);
 void list(int sel, int &top, int count, void (*rowAt)(int i, Row &r));
 void moveList(int steps, int &sel, int top, int count, void (*rowAt)(int i, Row &r));
 void heroIcon(const AlphaMask *icon, int by, uint16_t tint); // icon: 3-size set
-// Label/value card (Modern) or V2 info rows (Classic). Returns bottom y.
+// Label/value card. Returns bottom y.
 int infoTable(int y0, const char *const *keys, char (*vals)[28], int n, int accentRow);
 // Empty / busy state: big icon + title + one line.
 void message(const AlphaMask *icon, const char *title, const char *line, uint16_t tint);
@@ -61,11 +57,10 @@ void signalBars(int x, int y, int h, int bars, uint16_t on, uint16_t off); // 4 
 int contentTop();    // first y under the header
 int contentBottom(); // last y above the footer
 
-const AAFont &fBody();  // menu text: Chakra Petch (Modern) / V2 pixel (Classic)
+const AAFont &fBody();  // menu text
 const AAFont &fSmall(); // secondary text
 const AAFont &fBig();   // large numbers
 // Copies s into buf, shortened with "..." to fit maxW pixels.
-// (Classic's pixel font draws lowercase as capitals by itself.)
 const char *fit(const AAFont &f, const char *s, int maxW, char *buf, int n);
 
 } // namespace kit

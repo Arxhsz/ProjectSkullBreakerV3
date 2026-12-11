@@ -18,23 +18,21 @@ constexpr uint16_t TEXT2 = hex(0x8B919A);
 constexpr uint16_t TRACK = hex(0x1F2228);
 constexpr uint16_t BAD = hex(0xFF4D5E);
 
-// Skull position: fixed for splash AND boot screen (it never moves).
-// LOGO_Y centres the whole composition: outer bar top ~23 px from the top
-// edge, progress bar ~23 px from the bottom.
-constexpr int LOGO_X = (rd::W - 180) / 2;
-constexpr int LOGO_Y_BASE = 71;
-constexpr int TITLE_Y = LOGO_Y_BASE + 208;    // 8 px under the skull
-constexpr int WORDMARK_Y = LOGO_Y_BASE + 234; // V3 sits right under the title
-constexpr int LINES_Y = LOGO_Y_BASE + 286;    // 12 px under the V3
+const int LOGO_X = (rd::W - LOGO_FULL.w) / 2;
+const int LOGO_Y_BASE = (rd::H - LOGO_FULL.h) / 2;
+constexpr int TITLE_Y = 349;
+constexpr int WORDMARK_Y = 374;
+constexpr int LINES_Y = 410;
 constexpr int LINE_PITCH = 17;
-constexpr int LOG_ROWS = 5;     // visible log lines (older ones scroll away)
-constexpr int PROGRESS_Y = LOGO_Y_BASE + 379;
+constexpr int LOG_ROWS = 3;
+constexpr int PROGRESS_Y = 466;
 constexpr int BLOCK_CHARS = 32; // width of the log block, in mono chars
 constexpr uint16_t WARN = hex(0xFFB020);
 
 // ---- Timeline (ms) ----
 constexpr float T_APPEAR = 260;                 // fade in (once)
 constexpr float T_CRACK0 = 280, T_CRACK1 = 580; // crack grows top -> bottom (once)
+constexpr float T_TITLE = SPLASH_INTRO_MS + SPLASH_CYCLES * SPLASH_CYCLE_MS + 170;
 // Within each bar cycle: bar k lights at k*BAR_STEP over BAR_ON ms; all go
 // dark together from BAR_OFF0 to BAR_OFF1.
 constexpr float BAR_STEP = 145, BAR_ON = 115, BAR_OFF0 = 740, BAR_OFF1 = 950;
@@ -113,9 +111,10 @@ void barLevels(float u, bool stayOn, float level[BARS]) {
 int monoAdvance() { return FONT_MONO.glyphs['M' - 32].advance; }
 int blockX() { return (rd::W - BLOCK_CHARS * monoAdvance()) / 2; }
 
-void drawBootText() {
-  rd::textCentered(FONT_BRAND, rd::W / 2, TITLE_Y, "PROJECT SKULL BREAKER", TEXT, 2);
-  rd::mask(WORDMARK_V3, (rd::W - WORDMARK_V3.w) / 2, WORDMARK_Y, accent565());
+void drawBootText(uint8_t opacity) {
+  rd::textCentered(FONT_BRAND, rd::W / 2, TITLE_Y, "PROJECT SKULL BREAKER",
+                   rd::blend(TEXT, BG, opacity), 2);
+  rd::mask(WORDMARK_V3, (rd::W - WORDMARK_V3.w) / 2, WORDMARK_Y, accent565(), opacity);
 }
 
 // "[    ]" with a sliding bar while running.
@@ -175,9 +174,14 @@ void splashRender(uint32_t tms) {
     const int cycle = (int)(u / SPLASH_CYCLE_MS);
     barLevels(u - cycle * SPLASH_CYCLE_MS, cycle >= SPLASH_CYCLES, level);
   }
+  logoDy = 0;
   rd::clear(BG);
   drawSkull(alpha, crack, accent565());
   drawBars(level, accent565());
+  if (t > T_TITLE) {
+    const float settle = easeOut(clamp01((t - T_TITLE) / (SPLASH_TOTAL_MS - T_TITLE)));
+    drawBootText(static_cast<uint8_t>(settle * 255.f));
+  }
 }
 
 // Screen saver bars, pre-rendered once: coverage masks for each of the 6
@@ -291,7 +295,6 @@ void bootScreenBegin(int totalSteps, bool fromSplash) {
   stepsTotal = totalSteps > 0 ? totalSteps : 1;
   finished = false;
   if (!fromSplash) splashRender(SPLASH_TOTAL_MS); // splash skipped: show the held skull
-  drawBootText();
   drawProgress();
   rd::flush();
 }
@@ -343,7 +346,6 @@ int bootFinish() {
 
 void bootRenderAll() {
   splashRender(SPLASH_TOTAL_MS);
-  drawBootText();
   drawLog(millis());
   drawProgress();
 }

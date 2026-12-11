@@ -1,7 +1,7 @@
 // Project Skull Breaker v3 — menu UI.
 //
 // Controls: turn = move, encoder press = select, BOOT button = back.
-// Two layouts (Modern List, Classic V2), six themes, dark/light mode.
+// Modern List and Modern Compact, six themes, and dark/light mode.
 //
 // Menu CONTENT lives in src/menus.cpp — edit that file to add/rename items
 // or settings. Item kinds below cover everything a setting needs, so a new

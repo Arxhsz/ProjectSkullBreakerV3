@@ -56,7 +56,7 @@ const char *liveSub() {
   static char b[40];
   const SniffTotals &t = sniffTotals();
   const int rate = t.pktRate[t.sampleHead] * 4; // samples are ~250 ms
-  snprintf(b, sizeof b, kit::classic() ? "CH %d - %d/S" : "Ch %d (hopping)  -  %d pkt/s", sniffChannel(), rate);
+  snprintf(b, sizeof b, "Ch %d (hopping)  -  %d pkt/s", sniffChannel(), rate);
   return b;
 }
 
@@ -68,7 +68,7 @@ void rateCard(int x, int y, int w, int h, const uint16_t *s, uint8_t head, int f
   rd::strokeRoundRect(x, y, w, h, 6, 1, p.border);
   int mx = floor;
   for (int i = 0; i < SNIFF_RATE; i++) if (s[i] > mx) mx = s[i];
-  const int gy = y + h - 16, gh = h - 24;
+  const int gy = y + h - 12, gh = h - 37;
   rd::fillRect(x + 6, gy, w - 12, 1, p.line);
   float px = x + 6, py = gy;
   for (int i = 0; i < SNIFF_RATE; i++) {
@@ -87,7 +87,6 @@ void rateCard(int x, int y, int w, int h, const uint16_t *s, uint8_t head, int f
 
 // ---- list row builders ----
 void probeRow(int i, kit::Row &r) {
-  static char v[20];
   const SniffProbe &pr = sniffProbeAt(i);
   r.label = pr.ssid[0] ? pr.ssid : "(broadcast)";
   r.bars = -1;
@@ -95,28 +94,20 @@ void probeRow(int i, kit::Row &r) {
   char mac[18];
   sniffFormatMac(pr.mac, mac);
   const char *vend = sniffVendor(pr.mac);
-  if (kit::classic()) { snprintf(v, sizeof v, "x%u %d", pr.count, pr.rssi); r.value = v; }
-  else { snprintf(s, sizeof s, "%s  -  x%u  -  %d dBm", vend[0] ? vend : mac, pr.count, pr.rssi); r.sub = s; }
+  snprintf(s, sizeof s, "%s   x%u   %d dBm", vend[0] ? vend : mac, pr.count, pr.rssi);
+  r.sub = s;
 }
 
 void beaconRow(int i, kit::Row &r) {
-  static char v[32];
   const SsidGroup &group = beaconGroups[i];
   const BeaconRow &a = beaconRows[i];
   char channels[24];
   formatWifiChannels(group.channels, channels);
   r.label = ssidOr(a.ssid);
   r.bars = a.rssi >= -55 ? 4 : a.rssi >= -67 ? 3 : a.rssi >= -78 ? 2 : a.rssi >= -88 ? 1 : 0;
-  if (kit::classic()) {
-    snprintf(v, sizeof v, strlen(channels) > 17 ? "CH%s" : "CH%s %d", channels, a.rssi);
-    r.compactValue = group.channels & (group.channels - 1);
-    r.value = v;
-  }
-  else {
-    static char s[64];
-    snprintf(s, sizeof s, "Ch %s   %d dBm   %s", channels, a.rssi, sniffAuthName(a.auth));
-    r.sub = s;
-  }
+  static char s[64];
+  snprintf(s, sizeof s, "Ch %s   %d dBm   %s", channels, a.rssi, sniffAuthName(a.auth));
+  r.sub = s;
 }
 
 void hiddenRow(int i, kit::Row &r) {
@@ -125,35 +116,29 @@ void hiddenRow(int i, kit::Row &r) {
   sniffFormatMac(a.bssid, mac);
   if (a.ssid[0]) { snprintf(lb, sizeof lb, "%s", a.ssid); r.label = lb; r.trail = kit::TR_CHECK; }
   else { r.label = "(hidden)"; }
-  snprintf(s, sizeof s, kit::classic() ? "%s" : "%s  -  Ch %u", mac, a.channel);
-  if (kit::classic()) r.value = mac;
-  else r.sub = s;
+  snprintf(s, sizeof s, "%s  -  Ch %u", mac, a.channel);
+  r.sub = s;
 }
 
 void staRow(int i, kit::Row &r) {
   const SniffSta &st = sniffStaAt(i);
-  static char lb[20], s[44], mac[18], apmac[18];
+  static char lb[20], s[44], mac[18];
   sniffFormatMac(st.mac, mac);
   const char *vend = sniffVendor(st.mac);
   snprintf(lb, sizeof lb, "%s", vend[0] ? vend : "Station");
   r.label = lb;
-  if (kit::classic()) { static char v[16]; snprintf(v, sizeof v, "x%u %d", st.pkts, st.rssi); r.value = v; }
-  else {
-    sniffFormatMac(st.ap, apmac);
-    snprintf(s, sizeof s, "%s  -  x%u  -  %d dBm", mac, st.pkts, st.rssi);
-    r.sub = s;
-  }
+  snprintf(s, sizeof s, "%s  -  x%u  -  %d dBm", mac, st.pkts, st.rssi);
+  r.sub = s;
 }
 
 void eapolRow(int i, kit::Row &r) {
   const SniffEapol &e = sniffEapolAt(i);
-  static char lb[24], s[44], bss[18];
+  static char lb[24], bss[18];
   sniffFormatMac(e.bssid, bss);
   snprintf(lb, sizeof lb, e.pmkid ? "PMKID (M%u)" : "Handshake M%u", e.msg);
   r.label = lb;
   r.trail = e.pmkid ? kit::TR_CHECK : kit::TR_NONE;
-  if (kit::classic()) r.value = bss;
-  else { snprintf(s, sizeof s, "%s", bss); r.sub = s; }
+  r.sub = bss;
 }
 
 void pwnName(const char *ssid, char *out, int n) {
@@ -184,15 +169,15 @@ void pwnRowF(int i, kit::Row &r) {
   pwnName(a.ssid, nm, sizeof nm);
   r.label = nm;
   r.icon = ICON_BLUETOOTH;
-  snprintf(s, sizeof s, kit::classic() ? "CH%u %d" : "Ch %u  -  %d dBm", a.channel, a.rssi);
-  if (kit::classic()) r.value = s; else r.sub = s;
+  snprintf(s, sizeof s, "Ch %u  -  %d dBm", a.channel, a.rssi);
+  r.sub = s;
 }
 
 // ---- dashboards ----
 void drawEmpty(const AlphaMask *icon, const char *what) {
   char b[40];
-  snprintf(b, sizeof b, kit::classic() ? "LISTENING... CH %d" : "Listening on channel %d...", sniffChannel());
-  kit::message(icon, kit::classic() ? "NO DATA YET" : "Listening", b, kit::ink());
+  snprintf(b, sizeof b, "Listening on channel %d...", sniffChannel());
+  kit::message(icon, "Listening", b, kit::ink());
 }
 
 void drawList(const char *title, int count, void (*rowAt)(int, kit::Row &), const AlphaMask *emptyIcon) {
@@ -200,7 +185,7 @@ void drawList(const char *title, int count, void (*rowAt)(int, kit::Row &), cons
   if (count <= 0) { drawEmpty(emptyIcon, title); kit::footer(nullptr, nullptr, true); return; }
   if (sel >= count) sel = count - 1;
   kit::list(sel, top, count, rowAt);
-  kit::footer(kit::classic() ? "MOVE" : "move", nullptr, true);
+  kit::footer("move", nullptr, true);
 }
 
 void drawDeauth() {
@@ -208,7 +193,6 @@ void drawDeauth() {
   const SniffTotals &t = sniffTotals();
   kit::header("Deauth detector", liveSub());
   const int y0 = kit::contentTop();
-  const bool alert = t.pktRate[t.sampleHead] >= 0 && t.deauthRate[t.sampleHead] > 0;
   // big count
   char big[12];
   snprintf(big, sizeof big, "%lu", (unsigned long)t.deauths);
@@ -216,13 +200,13 @@ void drawDeauth() {
   const uint16_t red = hex(0xFF304F);
   rd::text(fb, 20, y0 + 2, big, t.deauths ? red : p.text3);
   rd::text(kit::fSmall(), 20 + rd::textWidth(fb, big) + 10, y0 + 2 + fb.ascent - kit::fSmall().ascent,
-           kit::classic() ? "DEAUTH FRAMES" : "deauth / disassoc frames", p.text2);
+           "deauth / disassoc frames", p.text2);
   // rate graph
   rateCard(14, y0 + 62, W - 28, 92, t.deauthRate, t.sampleHead, 4, red,
-           kit::classic() ? "RATE" : "Deauth frames over time");
+           "Deauth frames over time");
   // recent events
   const int ly = y0 + 166;
-  rd::text(kit::fBody(), 16, ly, kit::classic() ? "RECENT" : "Recent events", p.text2);
+  rd::text(kit::fBody(), 16, ly, "Recent events", p.text2);
   int n = sniffDeauthCount();
   if (n > 4) n = 4;
   for (int i = 0; i < n; i++) {
@@ -235,8 +219,58 @@ void drawDeauth() {
     rd::text(kit::fSmall(), 16, ly + 22 + i * 20, kit::fit(kit::fSmall(), line, W - 32, b, sizeof b), p.text);
   }
   if (!sniffDeauthCount())
-    rd::text(kit::fSmall(), 16, ly + 24, kit::classic() ? "NONE - GOOD" : "None seen - looks clean", p.text3);
+    rd::text(kit::fSmall(), 16, ly + 24, "None seen - looks clean", p.text3);
   kit::footer(nullptr, nullptr, true);
+}
+
+// V2's thermal ramp, mapped to fixed powers of two so older rows keep
+// their meaning when traffic spikes.
+constexpr uint16_t HEAT[] = {
+    hex(0x080D18), hex(0x14285A), hex(0x1949A0), hex(0x147BD0),
+    hex(0x1CC4D6), hex(0x57D28A), hex(0xDFCD45), hex(0xFF9638),
+    hex(0xFF575D), hex(0xFFE1C7)};
+
+uint16_t heat(uint16_t count) {
+  unsigned i = count ? 1 : 0;
+  while (count > 1 && i < sizeof HEAT / sizeof HEAT[0] - 1) {
+    count >>= 1;
+    ++i;
+  }
+  return HEAT[i];
+}
+
+void drawWaterfall(int y, const SniffTotals &t) {
+  const kit::Pal &p = kit::pal();
+  constexpr int x = 12, w = W - x * 2, h = 204, inset = 11;
+  constexpr int plotX = x + inset, plotW = w - inset * 2;
+  constexpr int rowH = 5, rows = SNIFF_SWEEPS - 1;
+  const int plotY = y + 43;
+  rd::fillRoundRect(x, y, w, h, 8, p.surf);
+  rd::strokeRoundRect(x, y, w, h, 8, 1, p.border);
+  rd::text(kit::fBody(), plotX, y + 7, "Channel waterfall", p.text);
+  rd::textRight(FONT_MONO, x + w - inset, y + 10, "NEWEST FIRST", p.text2);
+  for (int c = 0; c < SNIFF_CHANNELS; ++c) {
+    const int x0 = plotX + c * plotW / SNIFF_CHANNELS;
+    const int x1 = plotX + (c + 1) * plotW / SNIFF_CHANNELS;
+    char label[3];
+    snprintf(label, sizeof label, "%u", (unsigned)c + 1);
+    const bool current = c + 1 == sniffChannel();
+    rd::textCentered(FONT_MONO, (x0 + x1) / 2, plotY - 20, label, current ? kit::ink() : p.text2);
+    rd::fillRect(x0, plotY, x1 - x0 - 1, rows * rowH, HEAT[0]);
+    for (int age = 0; age < t.sweeps; ++age) {
+      const int slot = (t.sweepHead + SNIFF_SWEEPS - 1 - age) % SNIFF_SWEEPS;
+      rd::fillRect(x0, plotY + age * rowH, x1 - x0 - 1, rowH, heat(t.channelHistory[slot][c]));
+    }
+  }
+  if (!t.sweeps) {
+    rd::textCentered(FONT_MONO, W / 2, plotY + 55, "Waiting for first sweep", hex(0xA9B5C9));
+  }
+  const int legendY = plotY + rows * rowH + 5;
+  rd::text(FONT_MONO, plotX, legendY, "0", p.text2);
+  for (int i = 0; i < static_cast<int>(sizeof HEAT / sizeof HEAT[0]); ++i) {
+    rd::fillRect(plotX + 17 + 10 * i, legendY + 4, 9, 6, HEAT[i]);
+  }
+  rd::textRight(FONT_MONO, x + w - inset, legendY, "256+ pkts/sweep", p.text2);
 }
 
 void drawPackets() {
@@ -244,11 +278,12 @@ void drawPackets() {
   const SniffTotals &t = sniffTotals();
   kit::header("Packet monitor", liveSub());
   const int y0 = kit::contentTop();
-  rateCard(14, y0, W - 28, 96, t.pktRate, t.sampleHead, 8, kit::accent(),
-           kit::classic() ? "PACKETS/S" : "Packets over time");
+  rateCard(12, y0, W - 24, 73, t.pktRate, t.sampleHead, 8, kit::accent(),
+           "Packets per 250 ms");
+  drawWaterfall(y0 + 81, t);
   // type breakdown bar
   const uint32_t tot = t.packets ? t.packets : 1;
-  const int by = y0 + 108, bx = 16, bw = W - 32;
+  const int by = y0 + 294, bx = 16, bw = W - 32;
   struct Seg { const char *n; uint32_t v; uint16_t c; } segs[] = {
       {"MGMT", t.mgmt, kit::accent()}, {"DATA", t.data, hex(0x00D9FF)}, {"CTRL", t.ctrl, hex(0x8858FF)}};
   int sx = bx;
@@ -264,19 +299,6 @@ void drawPackets() {
     snprintf(b, sizeof b, "%s %u%%", s.n, (unsigned)((uint64_t)s.v * 100 / tot));
     rd::fillRect(lx, by + 24, 10, 10, s.c);
     lx = rd::text(kit::fSmall(), lx + 14, by + 24, b, p.text2) + 14;
-  }
-  // per-channel activity bars
-  const int cy = by + 48, ch = kit::contentBottom() - cy - 14;
-  uint16_t mx = 1;
-  for (int c = 1; c <= 13; c++) if (t.chanRate[c] > mx) mx = t.chanRate[c];
-  const int cw = (W - 32) / 13;
-  for (int c = 1; c <= 13; c++) {
-    const int x = 16 + (c - 1) * cw;
-    const int bh = t.chanRate[c] * ch / mx;
-    rd::fillRect(x, cy + ch - bh, cw - 2, bh > 0 ? bh : 1, c == sniffChannel() ? kit::accent() : kit::ink());
-    char n[3];
-    snprintf(n, sizeof n, "%d", c);
-    rd::textCentered(kit::fSmall(), x + cw / 2 - 1, cy + ch + 3, n, c == sniffChannel() ? p.text : p.text3);
   }
   kit::footer(nullptr, nullptr, true);
 }
@@ -303,7 +325,7 @@ void drawSecurity() {
     rd::textRight(kit::fBody(), W - 16, y + 4, n, count[i] ? p.text : p.text3);
   }
   char sub[32];
-  snprintf(sub, sizeof sub, kit::classic() ? "%d APS - %d OPEN" : "%d networks, %d open", total, count[0]);
+  snprintf(sub, sizeof sub, "%d networks, %d open", total, count[0]);
   rd::text(kit::fSmall(), 16, y0 + 6 + 7 * rh + 4, sub, p.text2);
   kit::footer(nullptr, nullptr, true);
 }
