@@ -39,14 +39,14 @@ void startView(View v) {
   view = v;
   sel = top = 0;
   beaconGroupCount = 0;
-  sniffStart();
+  sniffStart(v == V_PACKETS);
 }
 void stopView() { sniffStop(); }
 
 bool tick() {
   sniffPoll();
   const uint32_t now = millis();
-  if (now - lastDraw < 350) return false;
+  if (now - lastDraw < (view == V_PACKETS ? 65U : 350U)) return false;
   lastDraw = now;
   return true;
 }
@@ -223,54 +223,73 @@ void drawDeauth() {
   kit::footer(nullptr, nullptr, true);
 }
 
-// V2's thermal ramp, mapped to fixed powers of two so older rows keep
-// their meaning when traffic spikes.
-constexpr uint16_t HEAT[] = {
-    hex(0x080D18), hex(0x14285A), hex(0x1949A0), hex(0x147BD0),
-    hex(0x1CC4D6), hex(0x57D28A), hex(0xDFCD45), hex(0xFF9638),
-    hex(0xFF575D), hex(0xFFE1C7)};
-
-uint16_t heat(uint16_t count) {
-  unsigned i = count ? 1 : 0;
-  while (count > 1 && i < sizeof HEAT / sizeof HEAT[0] - 1) {
-    count >>= 1;
-    ++i;
+// Palette stops and bilinear history sampling from V2's WiFi waterfall
+// (MainMenu.cpp, d537fe3), adapted to this framebuffer.
+uint16_t waterfallColor(int level) {
+  struct Stop { int level, r, g, b; };
+  static constexpr Stop stops[] = {
+      {7, 0, 0, 0}, {24, 0, 3, 16}, {48, 0, 12, 52}, {76, 0, 42, 135},
+      {104, 0, 125, 225}, {132, 0, 225, 235}, {160, 42, 215, 130},
+      {190, 188, 220, 48}, {218, 255, 174, 30}, {242, 255, 62, 82},
+      {255, 255, 255, 255}};
+  if (level < stops[0].level) return 0;
+  for (unsigned i = 1; i < sizeof stops / sizeof stops[0]; ++i) {
+    const Stop &lo = stops[i - 1], &hi = stops[i];
+    if (level > hi.level) continue;
+    auto mix = [&](int a, int b) { return a + (b - a) * (level - lo.level) / (hi.level - lo.level); };
+    return hex((mix(lo.r, hi.r) << 16) | (mix(lo.g, hi.g) << 8) | mix(lo.b, hi.b));
   }
-  return HEAT[i];
+  return hex(0xFFFFFF);
 }
 
-void drawWaterfall(int y, const SniffTotals &t) {
+void drawWaterfall(int y) {
   const kit::Pal &p = kit::pal();
-  constexpr int x = 12, w = W - x * 2, h = 204, inset = 11;
-  constexpr int plotX = x + inset, plotW = w - inset * 2;
-  constexpr int rowH = 5, rows = SNIFF_SWEEPS - 1;
-  const int plotY = y + 43;
+  const SniffWaterfall &history = sniffWaterfall();
+  constexpr int x = 12, w = W - x * 2, h = 204;
+  constexpr int plotX = x + 11, plotW = w - 22, plotH = 150;
+  const int plotY = y + 33;
   rd::fillRoundRect(x, y, w, h, 8, p.surf);
   rd::strokeRoundRect(x, y, w, h, 8, 1, p.border);
   rd::text(kit::fBody(), plotX, y + 7, "Channel waterfall", p.text);
-  rd::textRight(FONT_MONO, x + w - inset, y + 10, "NEWEST FIRST", p.text2);
-  for (int c = 0; c < SNIFF_CHANNELS; ++c) {
-    const int x0 = plotX + c * plotW / SNIFF_CHANNELS;
-    const int x1 = plotX + (c + 1) * plotW / SNIFF_CHANNELS;
-    char label[3];
-    snprintf(label, sizeof label, "%u", (unsigned)c + 1);
-    const bool current = c + 1 == sniffChannel();
-    rd::textCentered(FONT_MONO, (x0 + x1) / 2, plotY - 20, label, current ? kit::ink() : p.text2);
-    rd::fillRect(x0, plotY, x1 - x0 - 1, rows * rowH, HEAT[0]);
-    for (int age = 0; age < t.sweeps; ++age) {
-      const int slot = (t.sweepHead + SNIFF_SWEEPS - 1 - age) % SNIFF_SWEEPS;
-      rd::fillRect(x0, plotY + age * rowH, x1 - x0 - 1, rowH, heat(t.channelHistory[slot][c]));
+  rd::textRight(FONT_MONO, x + w - 11, y + 10, "NEWEST FIRST", p.text2);
+  rd::fillRect(plotX, plotY, plotW, plotH, 0);
+  if (!history.count) {
+    rd::textCentered(FONT_MONO, W / 2, plotY + 60,
+                     history.rows ? "Waiting for Wi-Fi activity" : "Waterfall unavailable",
+                     hex(0xA9B5C9));
+  } else {
+    static uint16_t palette[256];
+    static bool prepared = false;
+    if (!prepared) {
+      for (int i = 0; i < 256; ++i) palette[i] = waterfallColor(i);
+      prepared = true;
+    }
+    for (int row = 0; row < plotH; ++row) {
+      const int age = row * (WATERFALL_ROWS - 1) * 256 / (plotH - 1);
+      const int age0 = age >> 8, fraction = age & 255;
+      if (age0 >= history.count) break;
+      const int age1 = min(age0 + 1, history.count - 1);
+      const auto &a = history.rows[(history.head + WATERFALL_ROWS - 1 - age0) % WATERFALL_ROWS];
+      const auto &b = history.rows[(history.head + WATERFALL_ROWS - 1 - age1) % WATERFALL_ROWS];
+      uint16_t *dst = rd::buffer() + (plotY + row) * W + plotX;
+      for (int col = 0; col < plotW; ++col) {
+        const int pos = col * (WATERFALL_WIDTH - 1) * 256 / (plotW - 1);
+        const int left = pos >> 8, right = min(left + 1, WATERFALL_WIDTH - 1), offset = pos & 255;
+        const int top = (a[left] * (256 - offset) + a[right] * offset) >> 8;
+        const int bottom = (b[left] * (256 - offset) + b[right] * offset) >> 8;
+        dst[col] = palette[(top * (256 - fraction) + bottom * fraction) >> 8];
+      }
     }
   }
-  if (!t.sweeps) {
-    rd::textCentered(FONT_MONO, W / 2, plotY + 55, "Waiting for first sweep", hex(0xA9B5C9));
+  const int axisY = plotY + plotH;
+  for (int channel : {1, 6, 11, 13}) {
+    const int cx = plotX + (channel - 1) * (plotW - 1) / (SNIFF_CHANNELS - 1);
+    char label[4];
+    snprintf(label, sizeof label, "%d", channel);
+    const int half = rd::textWidth(FONT_MONO, label) / 2;
+    rd::textCentered(FONT_MONO, constrain(cx, plotX + half, plotX + plotW - half),
+                     axisY, label, channel == sniffChannel() ? kit::ink() : p.text2);
   }
-  const int legendY = plotY + rows * rowH + 5;
-  rd::text(FONT_MONO, plotX, legendY, "0", p.text2);
-  for (int i = 0; i < static_cast<int>(sizeof HEAT / sizeof HEAT[0]); ++i) {
-    rd::fillRect(plotX + 17 + 10 * i, legendY + 4, 9, 6, HEAT[i]);
-  }
-  rd::textRight(FONT_MONO, x + w - inset, legendY, "256+ pkts/sweep", p.text2);
 }
 
 void drawPackets() {
@@ -280,7 +299,7 @@ void drawPackets() {
   const int y0 = kit::contentTop();
   rateCard(12, y0, W - 24, 73, t.pktRate, t.sampleHead, 8, kit::accent(),
            "Packets per 250 ms");
-  drawWaterfall(y0 + 81, t);
+  drawWaterfall(y0 + 81);
   // type breakdown bar
   const uint32_t tot = t.packets ? t.packets : 1;
   const int by = y0 + 294, bx = 16, bw = W - 32;
@@ -305,28 +324,54 @@ void drawPackets() {
 
 void drawSecurity() {
   const kit::Pal &p = kit::pal();
-  kit::header("Security overview", liveSub());
-  int count[7] = {0};
-  for (int i = 0; i < sniffApCount(); i++) count[sniffApAt(i).auth % 7]++;
-  int total = 0, mx = 1;
-  for (int i = 0; i < 7; i++) { total += count[i]; if (count[i] > mx) mx = count[i]; }
-  const int y0 = kit::contentTop();
-  if (!total) { drawEmpty(ICON_POWER, "Security overview"); kit::footer(nullptr, nullptr, true); return; }
-  const uint16_t cols[7] = {hex(0xFF304F), hex(0xFF8A00), hex(0xFFE500), hex(0x39FF14),
-                            hex(0x2EE6A8), hex(0x00D9FF), hex(0x8858FF)};
-  const int rh = 28, bx = 96, bw = W - bx - 48;
-  for (int i = 0; i < 7; i++) {
-    const int y = y0 + 6 + i * rh;
-    rd::text(kit::fBody(), 16, y + 4, sniffAuthName(i), count[i] ? p.text : p.text3);
-    rd::fillRoundRect(bx, y + 3, bw, 14, 4, p.surfSel);
-    if (count[i]) rd::fillRoundRect(bx, y + 3, max(6, bw * count[i] / mx), 14, 4, cols[i]);
-    char n[6];
-    snprintf(n, sizeof n, "%d", count[i]);
-    rd::textRight(kit::fBody(), W - 16, y + 4, n, count[i] ? p.text : p.text3);
+  kit::header("Security overview", "Advertised security by access point");
+  const int total = sniffApCount();
+  if (!total) {
+    drawEmpty(ICON_POWER, "Security overview");
+    kit::footer(nullptr, nullptr, true);
+    return;
   }
-  char sub[32];
-  snprintf(sub, sizeof sub, "%d networks, %d open", total, count[0]);
-  rd::text(kit::fSmall(), 16, y0 + 6 + 7 * rh + 4, sub, p.text2);
+
+  int count[AUTH_COUNT]{};
+  for (int i = 0; i < total; ++i) {
+    const uint8_t auth = sniffApAt(i).auth;
+    ++count[auth < AUTH_COUNT ? static_cast<SniffAuth>(auth) : AUTH_UNKNOWN];
+  }
+
+  constexpr int x = 12, w = W - 24;
+  const int y0 = kit::contentTop();
+  rd::fillRoundRect(x, y0, w, 50, 8, p.surf);
+  rd::strokeRoundRect(x, y0, w, 50, 8, 1, p.border);
+  const int stats[] = {total, count[AUTH_OPEN], count[AUTH_UNKNOWN]};
+  const char *const labels[] = {"Seen APs", "Open", "Unknown"};
+  for (int i = 0; i < 3; ++i) {
+    const int cx = x + (2 * i + 1) * w / 6;
+    char n[8];
+    snprintf(n, sizeof n, "%d", stats[i]);
+    rd::textCentered(FONT_MONO, cx, y0 + 6, n, i == 1 && stats[i] ? hex(0xE76A45) : p.text);
+    rd::textCentered(kit::fSmall(), cx, y0 + 25, labels[i], p.text2);
+    if (i) rd::fillRect(x + i * w / 3, y0 + 9, 1, 32, p.line);
+  }
+
+  constexpr int rowH = 29, chartX = 112, chartW = 133;
+  const int yStart = y0 + 59;
+  rd::fillRoundRect(x, yStart, w, AUTH_COUNT * rowH + 5, 8, p.surf);
+  rd::strokeRoundRect(x, yStart, w, AUTH_COUNT * rowH + 5, 8, 1, p.border);
+  for (int i = 0; i < AUTH_COUNT; ++i) {
+    const int y = yStart + i * rowH;
+    const uint16_t ink = count[i] ? p.text : p.text3;
+    rd::text(kit::fSmall(), x + 12, y + 8, sniffAuthName(i), ink);
+    rd::fillRoundRect(chartX, y + 13, chartW, 4, 2, p.surfSel);
+    if (count[i]) {
+      const uint16_t color = i == AUTH_OPEN ? hex(0xE76A45) :
+                             i == AUTH_UNKNOWN ? p.text3 : kit::ink();
+      rd::fillRoundRect(chartX, y + 13, max(4, chartW * count[i] / total), 4, 2, color);
+    }
+    char n[8];
+    snprintf(n, sizeof n, "%d", count[i]);
+    rd::textRight(FONT_MONO, W - x - 14, y + 7, n, ink);
+    if (i + 1 < AUTH_COUNT) rd::fillRect(x + 12, y + rowH, w - 24, 1, p.line);
+  }
   kit::footer(nullptr, nullptr, true);
 }
 
