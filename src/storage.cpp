@@ -123,18 +123,25 @@ static int compareEntries(const void *a, const void *b) {
   return strcasecmp(x->name, y->name);
 }
 
-int storageList(const char *path, DirEntry *out, int max) {
+int storageList(const char *path, DirEntry *out, int max, bool *more, int skip) {
+  if (more) *more = false;
   if (!info.mounted) return -1;
   File dir = SD.open(path);
   if (!dir || !dir.isDirectory()) return -1;
   int n = 0;
-  for (File f = dir.openNextFile(); f && n < max; f = dir.openNextFile()) {
+  for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
     const char *name = f.name();
     const char *slash = strrchr(name, '/');
     if (slash) name = slash + 1;
     if (name[0] == '.' || strcmp(name, "System Volume Information") == 0) {
       f.close();
       continue;
+    }
+    if (strlen(name) >= sizeof out[n].name) continue;
+    if (skip > 0) { --skip; continue; }
+    if (n == max) {
+      if (more) *more = true;
+      break;
     }
     snprintf(out[n].name, sizeof out[n].name, "%s", name);
     out[n].dir = f.isDirectory();
@@ -145,6 +152,128 @@ int storageList(const char *path, DirEntry *out, int max) {
   dir.close();
   qsort(out, n, sizeof(DirEntry), compareEntries);
   return n;
+}
+
+namespace {
+String childPath(const char *folder, const char *name) {
+  String path(folder);
+  if (!path.endsWith("/")) path += '/';
+  path += name;
+  return path;
+}
+
+bool validName(const char *name) {
+  size_t length = 0, units = 0;
+  for (; name[length]; ++length) {
+    const unsigned char c = name[length];
+    if (c < 32 || strchr("\"*/:<>?\\|", c)) return false;
+    if ((c & 0xC0) != 0x80) units += c >= 0xF0 ? 2 : 1;
+  }
+  return length && units <= 255 && name[length - 1] != '.' && name[length - 1] != ' ';
+}
+
+// Return a complete UTF-8 prefix within a FAT UTF-16 length budget.
+size_t namePrefix(const char *name, size_t limit, size_t maxUnits) {
+  size_t bytes = 0;
+  while (bytes < limit && name[bytes] && maxUnits) {
+    const size_t start = bytes++;
+    const size_t units = static_cast<unsigned char>(name[start]) >= 0xF0 ? 2 : 1;
+    if (units > maxUnits) return start;
+    maxUnits -= units;
+    while (bytes < limit && (static_cast<unsigned char>(name[bytes]) & 0xC0) == 0x80) ++bytes;
+  }
+  return bytes;
+}
+
+String availablePath(const char *folder, const char *name) {
+  const char *end = name + strlen(name);
+  const char *ext = strrchr(name, '.');
+  if (!ext || ext == name) ext = end;
+  size_t extUnits = 0;
+  for (const char *p = ext; *p; ++p) {
+    const unsigned char c = *p;
+    if ((c & 0xC0) != 0x80) extUnits += c >= 0xF0 ? 2 : 1;
+  }
+  if (extUnits > 247) { ext = end; extUnits = 0; }
+  for (int i = 1; i <= 999; ++i) {
+    char suffix[8];
+    snprintf(suffix, sizeof suffix, " (%d)", i);
+    const size_t stem = namePrefix(name, ext - name, 255 - extUnits - strlen(suffix));
+    String candidate = String(name).substring(0, stem);
+    candidate += suffix;
+    candidate += ext;
+    if (!validName(candidate.c_str())) return {};
+    const String path = childPath(folder, candidate.c_str());
+    if (!SD.exists(path.c_str())) return path;
+  }
+  return {};
+}
+
+bool removeTree(const String &path, int depth) {
+  if (!depth) return false;
+  File entry = SD.open(path.c_str());
+  if (!entry) return false;
+  if (!entry.isDirectory()) {
+    entry.close();
+    return SD.remove(path.c_str());
+  }
+
+  for (;;) {
+    File child = entry.openNextFile();
+    if (!child) break;
+    const String childName(child.name());
+    const String childPathName = childPath(path.c_str(), childName.c_str());
+    child.close();
+    entry.close();
+    if (!removeTree(childPathName, depth - 1)) return false;
+    yield();
+    // Reopen after changing entries so the iterator cannot skip children.
+    entry = SD.open(path.c_str());
+    if (!entry) return false;
+  }
+  entry.close();
+  return SD.rmdir(path.c_str());
+}
+}
+
+RenameResult storageRename(const char *folder, const char *oldName, const char *newName,
+                           RenameMode mode) {
+  if (!info.mounted) return RenameResult::Failed;
+  if (!validName(newName)) return RenameResult::Invalid;
+  if (!strcmp(oldName, newName)) return RenameResult::Ok;
+  const String source = childPath(folder, oldName);
+  const String target = childPath(folder, newName);
+  if (!SD.exists(source.c_str())) return RenameResult::Failed;
+  const bool caseOnly = !strcasecmp(oldName, newName);
+  if (!caseOnly && !SD.exists(target.c_str()))
+    return SD.rename(source.c_str(), target.c_str()) ? RenameResult::Ok : RenameResult::Failed;
+
+  if (!caseOnly && mode == RenameMode::Check) return RenameResult::Exists;
+  if (!caseOnly && mode == RenameMode::KeepBoth) {
+    const String unique = availablePath(folder, newName);
+    return unique.length() && SD.rename(source.c_str(), unique.c_str()) ?
+        RenameResult::Ok : RenameResult::Failed;
+  }
+  if (!caseOnly) {
+    File original = SD.open(source.c_str());
+    File existing = SD.open(target.c_str());
+    if (!original || !existing || original.isDirectory() || existing.isDirectory())
+      return RenameResult::Failed;
+  }
+  const String backup = availablePath(folder, "SB3 rename backup");
+  const String displaced = caseOnly ? source : target;
+  if (!backup.length() || !SD.rename(displaced.c_str(), backup.c_str())) return RenameResult::Failed;
+  const String moving = caseOnly ? backup : source;
+  if (!SD.rename(moving.c_str(), target.c_str()))
+    return SD.rename(backup.c_str(), displaced.c_str()) ? RenameResult::Failed : RenameResult::BackupKept;
+  if (!caseOnly && !SD.remove(backup.c_str())) return RenameResult::BackupKept;
+  return RenameResult::Ok;
+}
+
+bool storageDelete(const char *folder, const char *name) {
+  if (!info.mounted || !name[0] || !strcmp(name, ".") || !strcmp(name, "..") || strchr(name, '/'))
+    return false;
+  return removeTree(childPath(folder, name), 24);
 }
 
 // ------------------------------------------------------------ folder tree
