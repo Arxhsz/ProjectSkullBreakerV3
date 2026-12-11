@@ -210,7 +210,7 @@ static const Menu SYSTEM_MENU = {"System", "Device and firmware", SYSTEM_ITEMS, 
 
 static const MenuItem WIFI_SNIFF_ITEMS[] = {
     {"Scan networks", "Nearby access points", ItemKind::App, &WIFI_SCAN_APP, ICON_WIFI},
-    {"Channels", "Channel use, best channel", ItemKind::App, &WIFI_CHANNELS_APP, ICON_RADIO},
+    {"Channels", "Channel graph and live waterfall", ItemKind::App, &WIFI_CHANNELS_APP, ICON_RADIO},
     {"Probe requests", "Devices searching for networks", ItemKind::App, &WIFI_PROBES_APP, ICON_WIFI},
     {"Beacons", "Access-point beacon frames", ItemKind::App, &WIFI_BEACONS_APP, ICON_RADIO},
     {"Stations", "Clients seen on networks", ItemKind::App, &WIFI_STATIONS_APP, ICON_SYSTEM},
@@ -240,10 +240,10 @@ static const Menu WIFI_ATTACK_MENU = {"Attacks", "Interface only - inert", WIFI_
                                       COUNT(WIFI_ATTACK_ITEMS)};
 
 static const MenuItem WIFI_ITEMS[] = {
-    {"Sniffers", "Passive, listen-only tools", ItemKind::Submenu, &WIFI_SNIFF_MENU, ICON_WIFI},
-    {"Attacks", "Interface only - not built", ItemKind::Submenu, &WIFI_ATTACK_MENU, ICON_ABOUT},
+    {"Sniffers", "Listen-only tools", ItemKind::Submenu, &WIFI_SNIFF_MENU, ICON_RADIO},
+    {"Attacks", "Interface previews", ItemKind::Submenu, &WIFI_ATTACK_MENU, ICON_ATTACK},
 };
-static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS)};
+static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS), MenuLayout::Cards};
 
 // =============================================================== Settings
 static const MenuItem SETTINGS_ITEMS[] = {

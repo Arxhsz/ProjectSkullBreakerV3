@@ -367,6 +367,28 @@ void cardGrid(int i, const MenuItem &it, bool sel) {
 }
 
 // ------------------------------------------------------------------ screens
+void drawMenuCards(const Menu &menu, int selected) {
+  constexpr int gap = 12, bottom = 433, pad = 14, iconSize = 72;
+  constexpr int iconX = M_X + pad + 4, textX = iconX + iconSize + pad + 3;
+  const int cardH = (bottom - M_LIST_Y + gap) / menu.count - gap;
+  const Pal &p = P();
+  for (int i = 0; i < menu.count; ++i) {
+    const MenuItem &item = menu.items[i];
+    const bool sel = i == selected;
+    const uint16_t tint = item.icon == ICON_ATTACK
+        ? (settings.mode == MODE_LIGHT ? hex(0xA82742) : hex(0xFF657D)) : INK();
+    const int y = M_LIST_Y + i * (cardH + gap), centerY = y + cardH / 2;
+    rd::fillRoundRect(M_X, y, M_W, cardH, 10, sel ? p.surfSel : p.surf);
+    rd::strokeRoundRect(M_X, y, M_W, cardH, 10, 1, sel ? tint : p.border);
+    if (sel) rd::fillRoundRect(M_X + 4, centerY - 22, 2, 44, 1, tint);
+    rd::fillRoundRect(iconX - 4, centerY - 40, 80, 80, 12, rd::blend(tint, p.bg, 27));
+    if (item.icon) rd::mask(item.icon[I72], iconX, centerY - iconSize / 2, tint);
+    rd::text(FONT_TITLE, textX, centerY - 24, item.label, p.text);
+    if (item.subtitle) rd::text(FONT_SMALL, textX, centerY + 9, item.subtitle, p.text2);
+    rd::mask(ICON_CHEVRON[I20], M_X + M_W - 29, centerY - 10, sel ? tint : p.text3);
+  }
+}
+
 void drawMenu() {
   Level &L = stack[depth];
   const Menu *m = L.menu;
@@ -377,6 +399,11 @@ void drawMenu() {
     return;
   }
   header(m->title, m->subtitle);
+  if (m->layout == MenuLayout::Cards) {
+    drawMenuCards(*m, L.sel);
+    footer("move", "select", depth > 0);
+    return;
+  }
   keepVisible(L.sel, L.top, m->count);
   int end = L.top + visibleRows();
   if (end > m->count) end = m->count;
