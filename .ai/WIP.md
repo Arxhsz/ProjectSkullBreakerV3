@@ -6,6 +6,22 @@ pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
 
+### Numbered WiFi menus, type and vendor data
+
+- Matched V2's two-digit WiFi menu rows. Replaced repeating Settings
+  action icons with distinct glyphs and removed repeated picker icons.
+  Regenerated the Oxanium headings and labels with its bundled OFL file.
+- Downloaded IEEE MA-L, MA-M, MA-S and IAB, then embedded 59,313
+  prefixes and 34,124 distinct display names in 1,181,316 bytes. Ran a
+  host fixture against the actual generated data for each prefix width,
+  local, group and explicitly random BLE addresses.
+- Routed vendor results to Scan Networks, named beacon lists, AP details
+  and Vendor Summary. A grouped SSID displays the strongest seen AP's
+  registrant. Vendor Summary allows scrolling through all observed groups.
+- Built and flashed to COM11. Verified both numbered menus, the vendor
+  on live Scan Networks and Beacons rows and details, Vendor Summary
+  navigation, and the refreshed Display menu.
+
 ### Attacks icon refinement
 
 - Replaced the reticle with a fractured WiFi signal, using the skull's

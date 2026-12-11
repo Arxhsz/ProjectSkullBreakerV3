@@ -48,6 +48,9 @@
       karma, channel switch). UI mockups only, per AGENTS.md scope.
   - Both display layouts use large WiFi cards with icons drawn directly
     on the card. Attacks uses a fractured WiFi signal icon.
+  - Sniffers and Attacks submenus use V2-style row numbers. Network
+    discovery, Beacons and Vendor Summary use a flash-resident IEEE MAC
+    registry, with Vendor fields on the access point details screens.
 - Verified on the device: 7-10 networks found, monitor tracks live RSSI.
 - Scan Networks and Beacons group exact matching SSIDs into one row and
   show observed 2.4 GHz channels. Hidden APs get separate rows. Scan
@@ -91,8 +94,8 @@
   Tools are `Placeholder` items.
 - Screenshots: `docs/ui/` (captured from the real board).
 - Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
-- Fonts: Inter for headings, labels and large figures. JetBrains Mono for
-  diagnostics. The V3 wordmark is traced from the user's image
+- Fonts: Oxanium for headings, labels and large figures, Inter for
+  secondary text and JetBrains Mono for diagnostics. The V3 wordmark is traced from the user's image
   `assets/v3_wordmark_reference.webp`. Font licenses are in `assets/fonts/`.
 - Layouts (Settings → Display → Layout):
   - **Modern List**: up to six two-line rows.

@@ -10,6 +10,7 @@
   "wifi_channel_plan": "Discovery and receive-only hopping use the ESP32-S3 driver's configured country range.",
   "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
   "wifi_attacks_icon": "Fractured WiFi signal with an angular cut modeled on the skull logo.",
+  "mac_vendor_database": "59,313 IEEE MA-L, MA-M, MA-S and IAB prefixes embedded in flash; longest prefix first.",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {
@@ -19,7 +20,7 @@
     "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h",
     "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)",
     "psram": "enabled (qio_opi, BOARD_HAS_PSRAM); UI framebuffer lives there",
-    "fonts": "Inter and JetBrains Mono, generated from the bundled font sources."
+    "fonts": "Oxanium for titles, labels and large figures, Inter for secondary text, and JetBrains Mono for diagnostics."
   },
   "confirmed_hardware": {
     "mcu": "ESP32-S3-N16R8",

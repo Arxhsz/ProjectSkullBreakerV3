@@ -380,3 +380,10 @@ any single AI's context window.
 
 - Replaced the reticle with fractured WiFi arcs that echo the skull logo.
 
+## 2026-12-10 (numbered menus and MAC vendors) — Codex
+
+- Replaced Sniffers and Attacks row icons with V2-style numbers.
+- Used Oxanium for display lettering and added distinct Settings glyphs.
+- Embedded IEEE MA-L, MA-M, MA-S and IAB vendor prefixes. Scan and
+  beacon rows, AP details and Vendor Summary use longest-prefix lookup.
+
