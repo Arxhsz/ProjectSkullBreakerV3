@@ -6,6 +6,14 @@ pick up if usage runs out mid-task.
 
 ## Current task (2026-12-10)
 
+### Attacks icon refinement
+
+- Replaced the reticle with a fractured WiFi signal, using the skull's
+  angular crack as the cut across the signal arcs. Generated the icon in
+  all firmware sizes from the same source.
+- Built and flashed on COM11. The selected Attacks tile in the framebuffer
+  matched the generated icon silhouette.
+
 ### Driver channel coverage and display timing
 
 - Kept native all-channel discovery and made the receiver and plot axes use

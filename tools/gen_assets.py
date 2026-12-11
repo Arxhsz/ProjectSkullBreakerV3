@@ -194,12 +194,11 @@ def icon_radio(pen):
 
 
 def icon_attack(pen):
-    pen.ring(50, 50, 30, w=7)
-    pen.line([(50, 9), (50, 31)], w=7)
-    pen.line([(50, 69), (50, 91)], w=7)
-    pen.line([(9, 50), (31, 50)], w=7)
-    pen.line([(69, 50), (91, 50)], w=7)
-    pen.dot(50, 50, 6)
+    icon_wifi(pen)
+    # Carry the skull's angular crack through the signal arcs.
+    crack = [(57, 15), (43, 43), (54, 43), (45, 71),
+             (66, 35), (55, 35), (69, 15)]
+    pen.d.polygon([pen.p(x, y) for x, y in crack], fill=0)
 
 
 def wrench_shape(pen, fill=255):

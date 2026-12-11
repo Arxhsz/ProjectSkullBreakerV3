@@ -9,6 +9,7 @@
   "wifi_channels_controls": "Press the knob to alternate between the channel graph and the shared receive-only waterfall.",
   "wifi_channel_plan": "Discovery and receive-only hopping use the ESP32-S3 driver's configured country range.",
   "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
+  "wifi_attacks_icon": "Fractured WiFi signal with an angular cut modeled on the skull logo.",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {

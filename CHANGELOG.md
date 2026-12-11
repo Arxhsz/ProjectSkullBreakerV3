@@ -376,3 +376,7 @@ any single AI's context window.
 - Anchored the screen-off delay to saver activation, or to last
   activity when the saver is off.
 
+## 2026-12-10 (Attacks icon) — Codex
+
+- Replaced the reticle with fractured WiFi arcs that echo the skull logo.
+
