@@ -193,6 +193,14 @@ def icon_radio(pen):
         pen.arc(50, 38, r, -40, 40)
 
 
+def icon_attack(pen):
+    shield = [(50, 10), (81, 22), (81, 45), (76, 62), (65, 76),
+              (50, 87), (35, 76), (24, 62), (19, 45), (19, 22), (50, 10)]
+    pen.line(shield, w=7)
+    bolt = [(53, 23), (36, 48), (49, 48), (42, 68), (66, 39), (53, 39), (59, 23)]
+    pen.d.polygon([pen.p(x, y) for x, y in bolt], fill=255)
+
+
 def wrench_shape(pen, fill=255):
     """Open-end wrench on a 45 degree diagonal: jaw top-right, handle to bottom-left."""
     d = 1 / math.sqrt(2)
@@ -400,6 +408,7 @@ def icon_power(pen):
 
 ICONS = [
     ("wifi", icon_wifi), ("bluetooth", icon_bluetooth), ("radio", icon_radio),
+    ("attack", icon_attack),
     ("tools", icon_tools), ("settings", icon_settings),
     ("appearance", icon_appearance), ("layout", icon_layout), ("theme", icon_theme),
     ("brightness", icon_brightness), ("about", icon_about),

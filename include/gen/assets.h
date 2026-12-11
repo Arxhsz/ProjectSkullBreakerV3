@@ -26,6 +26,7 @@ constexpr uint8_t ICON_SIZES[ICON_SIZE_COUNT] = {20, 24, 40, 72};
 extern const AlphaMask ICON_WIFI[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_BLUETOOTH[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_RADIO[ICON_SIZE_COUNT];
+extern const AlphaMask ICON_ATTACK[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_TOOLS[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_SETTINGS[ICON_SIZE_COUNT];
 extern const AlphaMask ICON_APPEARANCE[ICON_SIZE_COUNT];
