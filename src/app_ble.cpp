@@ -9,9 +9,15 @@
 
 namespace {
 using rd::W;
-enum class View { Devices, Activity, Companies };
+enum class View { Devices, Activity, Companies, Analyzer, Signal, Services, Filter };
+constexpr const char *TITLES[] = {"Nearby advertisers", "Advertisement monitor",
+    "Vendor summary", "BLE analyzer", "Signal distribution", "Advertised services",
+    "Company ID filter"};
 View view = View::Devices;
-int sel = 0, top = 0, companyCount = 0;
+int sel = 0, top = 0, companyCount = 0, listCount = 0;
+uint16_t activeCompany = BLE_NO_COMPANY;
+uint16_t companyIds[BLE_DEVICE_LIMIT];
+int filteredDevices[BLE_DEVICE_LIMIT];
 uint32_t drawnAt = 0;
 bool details = false;
 BleAdvertiser selected;
@@ -26,7 +32,8 @@ const char *advertiserVendor(const BleAdvertiser &d) {
 
 void enter(View next) {
   view = next;
-  sel = top = companyCount = 0;
+  sel = top = companyCount = listCount = 0;
+  activeCompany = BLE_NO_COMPANY;
   details = false;
   drawnAt = millis();
   bleSurveyStart();
@@ -41,7 +48,7 @@ bool tick() {
 }
 
 void deviceRow(int i, kit::Row &row) {
-  const BleAdvertiser &d = bleAdvertiserAt(i);
+  const BleAdvertiser &d = bleAdvertiserAt(view == View::Filter ? filteredDevices[i] : i);
   static char address[18], stats[32];
   wifiFormatBssid(d.address, address);
   row.label = d.name[0] ? d.name : address;
@@ -113,7 +120,7 @@ void drawActivity() {
   int scale = 4;
   for (uint16_t rate : t.rate) scale = max(scale, static_cast<int>(rate));
   for (int i = 0; i <= 4; ++i) rd::fillRect(plotX, plotY + i * plotH / 4, plotW, 1, p.line);
-  char maxRate[12];
+  char maxRate[18];
   snprintf(maxRate, sizeof maxRate, "%d/s max", scale);
   rd::textRight(FONT_MONO, plotX + plotW, chartY + 34, maxRate, p.text3);
   auto valueY = [&](int i) {
@@ -138,7 +145,7 @@ void companyRow(int i, kit::Row &row) {
 }
 
 void drawCompanies() {
-  kit::header("BLE manufacturers", "Advertised Company ID or public MAC");
+  kit::header("Vendor summary", "Advertised Company ID or public MAC");
   companyCount = 0;
   for (int i = 0; i < bleAdvertiserCount(); ++i) {
     const char *name = advertiserVendor(bleAdvertiserAt(i));
@@ -155,12 +162,123 @@ void drawCompanies() {
   kit::footer("move", nullptr, true);
 }
 
+void drawAnalyzer() {
+  const auto &totals = bleSurveyTotals();
+  int connectable = 0, random = 0, named = 0, company = 0, service = 0;
+  const int count = bleAdvertiserCount();
+  for (int i = 0; i < count; ++i) {
+    const auto &d = bleAdvertiserAt(i);
+    connectable += d.connectable;
+    random += bleAdvertiserIsRandom(d);
+    named += d.name[0] != 0;
+    company += d.company != BLE_NO_COMPANY;
+    service += d.serviceWidth != 0;
+  }
+  kit::header("BLE analyzer", "Advertisement mix  |  hold knob to clear");
+  const char *const labels[] = {"Reports", "Addresses", "Random addresses",
+      "Public addresses", "Connectable", "Named", "Company ID present",
+      "Service present", "Queue drops"};
+  const unsigned long counts[] = {totals.reports, (unsigned long)count, (unsigned long)random,
+      (unsigned long)(count - random), (unsigned long)connectable, (unsigned long)named,
+      (unsigned long)company, (unsigned long)service, totals.dropped};
+  char values[9][28];
+  for (int i = 0; i < 9; ++i) snprintf(values[i], sizeof values[i], "%lu", counts[i]);
+  kit::infoTable(kit::contentTop(), labels, values, 9, 0);
+  kit::footer(nullptr, nullptr, true);
+}
+
+void drawSignal() {
+  const int lowerBounds[] = {-100, -89, -79, -69, -59};
+  const char *const labels[] = {"-90 and below", "-89 to -80", "-79 to -70",
+      "-69 to -60", "-59 and above"};
+  int counts[5]{};
+  int scale = 1;
+  int observed = 0;
+  const uint32_t now = millis();
+  for (int i = 0; i < bleAdvertiserCount(); ++i) {
+    const auto &d = bleAdvertiserAt(i);
+    if (d.rssi == 127 || now - d.lastSeen > 10000) continue;
+    int bucket = 4;
+    while (bucket > 0 && d.rssi < lowerBounds[bucket]) --bucket;
+    scale = max(scale, ++counts[bucket]);
+    ++observed;
+  }
+  char subtitle[48];
+  snprintf(subtitle, sizeof subtitle, "%d addresses over the last 10 s", observed);
+  kit::header("Signal distribution", subtitle);
+  const auto &p = kit::pal();
+  const int content = kit::contentTop();
+  constexpr int barWidth = W - 50;
+  for (int i = 0; i < 5; ++i) {
+    const int y = content + 10 + i * 58;
+    char count[12];
+    snprintf(count, sizeof count, "%d", counts[i]);
+    rd::text(kit::fBody(), 25, y, labels[i], p.text);
+    rd::textRight(FONT_MONO, W - 25, y, count, p.text);
+    rd::fillRoundRect(25, y + 27, barWidth, 8, 4, p.line);
+    if (counts[i]) rd::fillRoundRect(25, y + 27, barWidth * counts[i] / scale, 8, 4, kit::ink());
+  }
+  kit::footer(nullptr, nullptr, true);
+}
+
+void serviceRow(int i, kit::Row &row) {
+  const auto &d = bleAdvertiserAt(filteredDevices[i]);
+  static char address[18], service[16];
+  wifiFormatBssid(d.address, address);
+  row.label = d.name[0] ? d.name : address;
+  row.sub = advertiserVendor(d);
+  if (d.serviceWidth == 16) snprintf(service, sizeof service, "0x%04X", static_cast<unsigned>(d.service));
+  else snprintf(service, sizeof service, "%u-bit UUID", static_cast<unsigned>(d.serviceWidth));
+  row.subValue = service;
+  row.trail = kit::TR_CHEVRON;
+}
+
+void companyIdRow(int i, kit::Row &row) {
+  static char id[12];
+  snprintf(id, sizeof id, "0x%04X", static_cast<unsigned>(companyIds[i]));
+  row.label = bleCompanyName(companyIds[i]);
+  row.sub = id;
+  if (!row.label) row.label = "Unknown company";
+  row.trail = kit::TR_CHEVRON;
+}
+
+void drawFiltered() {
+  if (details) { drawDevice(); return; }
+  listCount = 0;
+  const bool services = view == View::Services;
+  const bool companyPicker = !services && activeCompany == BLE_NO_COMPANY;
+  for (int i = 0; i < bleAdvertiserCount(); ++i) {
+    const auto &d = bleAdvertiserAt(i);
+    if (companyPicker) {
+      if (d.company != BLE_NO_COMPANY &&
+          std::find(companyIds, companyIds + listCount, d.company) == companyIds + listCount)
+        companyIds[listCount++] = d.company;
+    } else if (services ? d.serviceWidth != 0 : d.company == activeCompany) {
+      filteredDevices[listCount++] = i;
+    }
+  }
+  const char *title = TITLES[static_cast<int>(view)];
+  const char *sub = services ? "One service UUID per address" : "Advertised companies";
+  if (!services && !companyPicker) sub = bleCompanyName(activeCompany);
+  kit::header(title, sub ? sub : "Matching advertisers");
+  if (listCount) {
+    sel = constrain(sel, 0, listCount - 1);
+    kit::list(sel, top, listCount, companyPicker ? companyIdRow : services ? serviceRow : deviceRow);
+  } else {
+    kit::message(ICON_BLUETOOTH, "Listening",
+                 services ? "Waiting for service UUIDs" : "Waiting for company IDs", kit::ink());
+  }
+  kit::footer(listCount ? "move" : nullptr,
+              listCount ? (companyPicker ? "filter" : "details") : nullptr, true);
+}
+
 void draw() {
   const bool ready = bleSurveyStatus() == BleSurveyStatus::Listening;
-  if (!ready || (view != View::Activity && !details && !bleAdvertiserCount())) {
+  const bool emptyList = (view == View::Devices || view == View::Companies) &&
+                         !details && !bleAdvertiserCount();
+  if (!ready || emptyList) {
     const bool failed = bleSurveyStatus() == BleSurveyStatus::Failed;
-    kit::header(view == View::Activity ? "Advertisement monitor" :
-                view == View::Companies ? "BLE manufacturers" : "Nearby advertisers", "Receive-only");
+    kit::header(TITLES[static_cast<int>(view)], "Receive-only");
     kit::message(ICON_BLUETOOTH, failed ? "Bluetooth unavailable" : "Listening",
                  failed ? "Press BOOT and reopen" : "Waiting for advertisements", kit::ink());
     kit::footer(nullptr, nullptr, true);
@@ -170,29 +288,52 @@ void draw() {
     case View::Devices: drawDevices(); break;
     case View::Activity: drawActivity(); break;
     case View::Companies: drawCompanies(); break;
+    case View::Analyzer: drawAnalyzer(); break;
+    case View::Signal: drawSignal(); break;
+    case View::Services:
+    case View::Filter: drawFiltered(); break;
   }
 }
 
 void move(int steps) {
-  if (details || view == View::Activity) return;
-  const int count = view == View::Devices ? bleAdvertiserCount() : companyCount;
+  if (details) return;
+  int count = listCount;
+  if (view == View::Devices) count = bleAdvertiserCount();
+  if (view == View::Companies) count = companyCount;
   sel = constrain(sel + steps, 0, max(0, count - 1));
 }
 void select() {
-  if (view != View::Devices || details || sel >= bleAdvertiserCount()) return;
-  selected = bleAdvertiserAt(sel);
+  if (details || bleSurveyStatus() != BleSurveyStatus::Listening) return;
+  if (view == View::Devices) {
+    if (sel >= bleAdvertiserCount()) return;
+    selected = bleAdvertiserAt(sel);
+  } else {
+    if (sel >= listCount) return;
+    if (view == View::Filter && activeCompany == BLE_NO_COMPANY) {
+      activeCompany = companyIds[sel];
+      sel = top = listCount = 0;
+      return;
+    }
+    selected = bleAdvertiserAt(filteredDevices[sel]);
+  }
   details = true;
 }
 bool back() {
-  if (!details) return false;
-  details = false;
+  if (details) {
+    details = false;
+    return true;
+  }
+  if (activeCompany == BLE_NO_COMPANY) return false;
+  activeCompany = BLE_NO_COMPANY;
+  sel = top = listCount = 0;
   return true;
 }
 bool awake() { return true; }
 void hold(int which) {
   if (which != 0 || details || bleSurveyStatus() != BleSurveyStatus::Listening) return;
   bleSurveyReset();
-  sel = top = companyCount = 0;
+  sel = top = companyCount = listCount = 0;
+  activeCompany = BLE_NO_COMPANY;
   uiToast("BLE observations cleared");
 }
 }
@@ -200,3 +341,7 @@ void hold(int which) {
 const AppSpec BLE_DEVICES_APP = {[] { enter(View::Devices); }, bleSurveyStop, draw, tick, move, select, back, awake, hold};
 const AppSpec BLE_ACTIVITY_APP = {[] { enter(View::Activity); }, bleSurveyStop, draw, tick, nullptr, nullptr, nullptr, awake, hold};
 const AppSpec BLE_COMPANIES_APP = {[] { enter(View::Companies); }, bleSurveyStop, draw, tick, move, nullptr, nullptr, awake, hold};
+const AppSpec BLE_ANALYZER_APP = {[] { enter(View::Analyzer); }, bleSurveyStop, draw, tick, nullptr, nullptr, nullptr, awake, hold};
+const AppSpec BLE_SIGNAL_APP = {[] { enter(View::Signal); }, bleSurveyStop, draw, tick, nullptr, nullptr, nullptr, awake, hold};
+const AppSpec BLE_SERVICES_APP = {[] { enter(View::Services); }, bleSurveyStop, draw, tick, move, select, back, awake, hold};
+const AppSpec BLE_FILTER_APP = {[] { enter(View::Filter); }, bleSurveyStop, draw, tick, move, select, back, awake, hold};
