@@ -105,7 +105,7 @@ void uiInvalidate();    // force a full redraw
 // Notification banner that slides in at the top for ~3 s. A leading '!'
 // marks an error (red banner). icon = 3-size icon set, or nullptr.
 void uiToast(const char *msg, const AlphaMask *icon = nullptr);
-void uiStorageChanged();       // SD card pulled out: refresh + tell the user
+void uiStorageChanged();       // SD mount state changed: refresh Files and show a toast
 void uiBusy(const char *msg);  // full-screen "working" card, drawn and flushed now
 void uiAppRedraw();            // an app's state changed: redraw on the next tick
 bool uiKeepAwake();            // the open app wants the screen kept on

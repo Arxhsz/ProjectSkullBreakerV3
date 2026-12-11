@@ -13,7 +13,11 @@
 #include "pins.h"
 #include "sd_diskio.h"
 
+static constexpr uint32_t POLL_MS = 1500;
+static constexpr uint32_t MOUNT_RETRY_MS = 30000;
 static StorageInfo info;
+static uint32_t lastPoll, lastMount;
+static bool mountFailedWithCard;
 
 const StorageInfo &storageInfo() { return info; }
 
@@ -30,7 +34,7 @@ void formatBytes(uint64_t b, char *out, int n) {
 }
 
 // Raw CMD0 probe: 0x01 = card answers (so it's a format issue), 0xFF = no
-// answer (wiring / no card). Only used when SD.begin() fails.
+// answer (wiring / no card). Run only when no filesystem is mounted.
 static uint8_t probeSdRaw() {
   pinMode(PIN_SD_CS, OUTPUT);
   digitalWrite(PIN_SD_CS, HIGH);
@@ -58,8 +62,11 @@ bool storageMount() {
       break;
     }
   }
+  lastMount = lastPoll = millis();
+  mountFailedWithCard = false;
   if (!info.mounted) {
     info.probe = probeSdRaw();
+    mountFailedWithCard = info.probe == 0x01;
     snprintf(info.desc, sizeof info.desc, info.probe == 0x01 ? "card not FAT32" : "no card / wiring");
     Serial.printf("SD: mount failed, raw probe 0x%02X\n", info.probe);
     return false;
@@ -83,10 +90,23 @@ bool storageMount() {
   return true;
 }
 
-bool storageCheckRemoved() {
-  static uint32_t last = 0;
-  if (!info.mounted || millis() - last < 1500) return false;
-  last = millis();
+bool storagePoll() {
+  const uint32_t now = millis();
+  if (now - lastPoll < POLL_MS) return false;
+  lastPoll = now;
+  if (!info.mounted) {
+    if (probeSdRaw() != 0x01) {
+      mountFailedWithCard = false;
+      return false;
+    }
+    if (mountFailedWithCard && now - lastMount < MOUNT_RETRY_MS) return false;
+    const bool wasRemoved = info.removed;
+    if (storageMount()) return true;
+    info.removed = wasRemoved;
+    mountFailedWithCard = true;
+    return false;
+  }
+
   static uint8_t sector[512];
   if (SD.readRAW(sector, 0)) return false;
   SD.end();
