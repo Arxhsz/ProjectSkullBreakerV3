@@ -10,6 +10,7 @@
 // compact record into a lock-free ring; sniffPoll() (called from the main
 // loop) drains the ring and updates the tables.
 #pragma once
+#include "wifi_waterfall.h"
 #include <stdint.h>
 #include "wifi_channels.h"
 
@@ -66,15 +67,6 @@ struct SniffEapol {
   uint32_t ms;
 };
 
-constexpr int WATERFALL_WIDTH = 216;
-constexpr int WATERFALL_ROWS = 128;
-
-struct SniffWaterfall {
-  uint8_t (*rows)[WATERFALL_WIDTH];
-  int head;  // next row to write
-  int count;
-};
-
 // Live totals since the last sniffStart().
 struct SniffTotals {
   uint32_t packets, mgmt, data, ctrl, beacons, probes, deauths, eapol;
@@ -94,7 +86,7 @@ void sniffPoll();             // main loop: drain ring, hop and sample rates
 void sniffReset();            // clear all tables/counters (keeps running)
 
 const SniffTotals &sniffTotals();
-const SniffWaterfall &sniffWaterfall();
+const WaterfallHistory &sniffWaterfall();
 int sniffApCount();     const SniffAp &sniffApAt(int i);
 int sniffStaCount();    const SniffSta &sniffStaAt(int i);
 int sniffProbeCount();  const SniffProbe &sniffProbeAt(int i);

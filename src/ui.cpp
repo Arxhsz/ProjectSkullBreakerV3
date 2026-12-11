@@ -6,6 +6,7 @@
 // Modern List and Modern Compact share the same theme and screen model.
 
 #include "ui.h"
+#include "apps.h"
 #include <Arduino.h>
 #include <string.h>
 #include "render.h"
@@ -46,7 +47,6 @@ constexpr int COMPACT_ROW_H = 34, COMPACT_ROW_PITCH = 37, COMPACT_VISIBLE = 9;
 constexpr int M_X = 12, M_W = W - 24;
 
 constexpr int MAX_DEPTH = 6;
-constexpr int MAX_FILES = 64;
 
 // ---------------------------------------------------------------- state
 struct Level {
@@ -56,7 +56,7 @@ struct Level {
 Level stack[MAX_DEPTH];
 int depth = 0;
 
-enum class Screen : uint8_t { Menu, Placeholder, Option, Slider, Confirm, About, Storage, Files, App };
+enum class Screen : uint8_t { Menu, Placeholder, Option, Slider, Confirm, About, Storage, App };
 Screen screen = Screen::Menu;
 const MenuItem *openItem = nullptr;
 const AppSpec *app = nullptr; // open feature app (Screen::App)
@@ -81,12 +81,6 @@ const AlphaMask *toastIcon = nullptr;
 constexpr uint32_t T_SLIDE = 200, T_HOLD = 2600;
 constexpr uint32_t T_TOAST = T_SLIDE + T_HOLD + T_SLIDE;
 constexpr uint16_t ERR_RED = hex(0xE5374A);
-
-// File browser
-char filePath[128] = "/";
-DirEntry files[MAX_FILES];
-int fileCount = 0; // -1 = can't open
-int fileSel = 0, fileTop = 0;
 
 // Hover animation
 const IconAnim *hoverAnim = nullptr;
@@ -203,7 +197,7 @@ void statusBar() {
   rd::fillRect(0, BAR_H - 1, W, 1, p.line);
   // left: brand
   rd::mask(LOGO_SMALL, 14, cy - LOGO_SMALL.h / 2, light ? INK() : A());
-  rd::text(FONT_MONO, 14 + LOGO_SMALL.w + 9, cy - rd::lineHeight(FONT_MONO) / 2, "SKULL BREAKER",
+  rd::text(FONT_BRAND, 14 + LOGO_SMALL.w + 9, cy - rd::lineHeight(FONT_BRAND) / 2, "SKULL BREAKER",
            p.text2, 1);
   // right: SD icon grouped with the battery
   const int bx = battery(W - 14, cy, p.text2, FONT_SMALL);
@@ -580,44 +574,6 @@ void drawStorage() {
   footer(nullptr, nullptr, true);
 }
 
-void loadFiles() {
-  fileCount = storageList(filePath, files, MAX_FILES);
-  fileSel = fileTop = 0;
-}
-
-void drawFiles() {
-  const Pal &p = P();
-  char sub[40];
-  header(openItem->label, fit(fSmall(), filePath, W - 40, sub, sizeof sub));
-  if (fileCount <= 0) {
-    heroIcon(fileCount < 0 ? ICON_SD : ICON_FOLDER, 132, p.text3);
-    const char *msg = fileCount < 0 ? (storageInfo().mounted ? "Can't open folder" : "No card mounted")
-                                    : "Empty folder";
-    rd::textCentered(FONT_TITLE, W / 2, 284, msg, p.text);
-    footer(nullptr, nullptr, true);
-    return;
-  }
-  keepVisible(fileSel, fileTop, fileCount);
-  int end = fileTop + visibleRows();
-  if (end > fileCount) end = fileCount;
-  for (int i = fileTop; i < end; i++) {
-    Row r;
-    r.label = files[i].name;
-    r.icon = files[i].dir ? ICON_FOLDER : ICON_FILE;
-
-    if (files[i].dir) {
-      r.trail = TR_CHEVRON;
-    } else {
-      char *b = valueBuf();
-      formatBytes(files[i].size, b, 24);
-      r.value = b;
-    }
-    rowModern(rowY(i - fileTop), r, i == fileSel);
-  }
-  scrollbar(fileTop, fileCount);
-  footer("move", files[fileSel].dir ? "open" : nullptr, true);
-}
-
 void drawToast() {
   if (!toastMsg[0]) return;
   const uint32_t t = millis() - toastStart;
@@ -662,7 +618,6 @@ void render() {
     case Screen::Confirm: drawConfirm(); break;
     case Screen::About: drawAbout(); break;
     case Screen::Storage: drawStorage(); break;
-    case Screen::Files: drawFiles(); break;
     case Screen::App: app->draw(); break;
   }
   drawToast();
@@ -715,12 +670,6 @@ void openItemAt(const MenuItem &it) {
     case ItemKind::Slider: screen = Screen::Slider; break;
     case ItemKind::About: screen = Screen::About; break;
     case ItemKind::StorageInfo: screen = Screen::Storage; break;
-    case ItemKind::Files:
-      screen = Screen::Files;
-      openItem = &it;
-      snprintf(filePath, sizeof filePath, "/");
-      loadFiles();
-      return;
     case ItemKind::App:
       screen = Screen::App;
       openItem = &it;
@@ -740,6 +689,8 @@ void openItemAt(const MenuItem &it) {
 } // namespace
 
 void uiBegin() {
+  if (app && app->exit) app->exit();
+  app = nullptr;
   depth = 0;
   stack[0] = {&MAIN_MENU, 0, 0};
   screen = Screen::Menu;
@@ -774,9 +725,6 @@ void uiMove(int steps) {
       s->set(constrain(s->get() + steps * s->step, s->min, 255));
       break;
     }
-    case Screen::Files:
-      if (fileCount > 0) fileSel = constrain(fileSel + steps, 0, fileCount - 1);
-      break;
     case Screen::App:
       if (app->move) app->move(steps);
       break;
@@ -805,13 +753,6 @@ void uiSelect() {
     case Screen::Confirm:
       screen = Screen::Menu;
       runAction(*openItem);
-      break;
-    case Screen::Files:
-      if (fileCount > 0 && files[fileSel].dir) {
-        size_t len = strlen(filePath);
-        snprintf(filePath + len, sizeof filePath - len, "%s%s", len > 1 ? "/" : "", files[fileSel].name);
-        loadFiles();
-      }
       break;
     case Screen::App:
       if (app->select) app->select();
@@ -842,12 +783,7 @@ void uiBack() {
     invalidate();
     return;
   }
-  if (screen == Screen::Files && strcmp(filePath, "/") != 0) {
-    char *slash = strrchr(filePath, '/');
-    if (slash == filePath) filePath[1] = 0;
-    else *slash = 0;
-    loadFiles();
-  } else if (screen != Screen::Menu) {
+  if (screen != Screen::Menu) {
     if (screen == Screen::Slider) settingsSave();
     screen = Screen::Menu;
   } else if (depth > 0) {
@@ -905,10 +841,7 @@ void uiBusy(const char *msg) {
 }
 
 void uiStorageChanged() {
-  if (screen == Screen::Files) {
-    snprintf(filePath, sizeof filePath, "/");
-    loadFiles();
-  }
+  if (screen == Screen::App && app == &FILES_APP) filesAppStorageChanged();
   uiToast(storageInfo().mounted ? "SD card mounted" : "!SD card removed", ICON_SD);
 }
 

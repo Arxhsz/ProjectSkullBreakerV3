@@ -52,7 +52,6 @@ enum class ItemKind : uint8_t {
   Action,      // ref = const ActionSpec*
   About,       // device information
   StorageInfo, // SD card details
-  Files,       // SD card file browser
   App,         // ref = const AppSpec*: a feature screen with its own drawing
   AttackStub,  // UI-only attack mockup: shows "interface only, does not transmit"
 };

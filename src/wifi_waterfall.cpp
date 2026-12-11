@@ -30,21 +30,21 @@ uint16_t waterfallColor(int level) {
 
 } // namespace
 
-void drawWifiWaterfall(int y, int height) {
+WaterfallAxis drawWaterfall(const WaterfallHistory &history, int y, int height,
+                           const char *title, const char *emptyText) {
   const kit::Pal &p = kit::pal();
-  const SniffWaterfall &history = sniffWaterfall();
   constexpr int x = 12, w = W - x * 2;
   const int plotH = height - 54;
   constexpr int plotX = x + 11, plotW = w - 22;
   const int plotY = y + 33;
   rd::fillRoundRect(x, y, w, height, 8, p.surf);
   rd::strokeRoundRect(x, y, w, height, 8, 1, p.border);
-  rd::text(kit::fBody(), plotX, y + 7, "Channel waterfall", p.text);
+  rd::text(kit::fBody(), plotX, y + 7, title, p.text);
   rd::textRight(FONT_MONO, x + w - 11, y + 10, "NEWEST FIRST", p.text2);
   rd::fillRect(plotX, plotY, plotW, plotH, 0);
   if (!history.count) {
     rd::textCentered(FONT_MONO, W / 2, plotY + (plotH - rd::lineHeight(FONT_MONO)) / 2,
-                     history.rows ? "Waiting for Wi-Fi activity" : "Waterfall unavailable",
+                     history.rows ? emptyText : "Waterfall unavailable",
                      hex(0xA9B5C9));
   } else {
     static uint16_t palette[256];
@@ -70,7 +70,14 @@ void drawWifiWaterfall(int y, int height) {
       }
     }
   }
-  const int axisY = plotY + plotH + 1;
+  return {plotX, plotY + plotH + 1, plotW};
+}
+
+void drawWifiWaterfall(int y, int height) {
+  const auto axis = drawWaterfall(sniffWaterfall(), y, height,
+      "Channel waterfall", "Waiting for Wi-Fi activity");
+  const auto &p = kit::pal();
+  const int plotX = axis.x, axisY = axis.y, plotW = axis.width;
   const WifiChannelRange channels = sniffChannels();
   for (int channel = channels.first; channel <= channels.last; ++channel) {
     if (channel != channels.first && channel != channels.last && channel != 6 && channel != 11) continue;

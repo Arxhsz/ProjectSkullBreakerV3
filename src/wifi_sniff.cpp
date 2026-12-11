@@ -38,7 +38,7 @@ uint32_t lastHop = 0, lastSample = 0;
 uint32_t secPackets = 0, secDeauth = 0;
 constexpr uint32_t WATERFALL_PERIOD = 50;
 constexpr uint32_t WATERFALL_DWELL = 120;
-SniffWaterfall waterfall{};
+WaterfallHistory waterfall{};
 bool waterfallActive = false;
 uint32_t lastWaterfall = 0;
 uint16_t visitPackets = 0, samplePackets = 0;
@@ -421,7 +421,7 @@ void sniffPoll() {
 }
 
 const SniffTotals &sniffTotals() { return totals; }
-const SniffWaterfall &sniffWaterfall() { return waterfall; }
+const WaterfallHistory &sniffWaterfall() { return waterfall; }
 int sniffApCount() { return apN; }
 const SniffAp &sniffApAt(int i) { return aps[i]; }
 int sniffStaCount() { return staN; }

@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "wifi_waterfall.h"
 
 constexpr int BLE_DEVICE_LIMIT = 64;
 constexpr int BLE_RATE_SAMPLES = 64;
@@ -12,6 +13,7 @@ struct BleAdvertiser {
   uint8_t addressType;
   int8_t rssi;
   int8_t peakRssi;
+  int16_t smoothedRssi; // eighths of a dBm
   bool connectable;
   char name[30];
   uint16_t company;
@@ -28,7 +30,8 @@ struct BleSurveyTotals {
   uint8_t head;
 };
 
-void bleSurveyStart();
+void bleSurveyStart(bool waterfall = false);
+const WaterfallHistory &bleSurveyWaterfall();
 void bleSurveyStop();
 void bleSurveyPoll();
 void bleSurveyReset();
