@@ -273,3 +273,35 @@ Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 - Shortened two BLE Sniffers subtitles after checking the 320x480 screen.
 - With a real card and Files open, physically remove and insert it to
   complete the electrical hotplug check.
+
+## 2026-12-11 — BLE radar, vendor search and file actions
+
+- Reviewed the existing NimBLE scan, V2-style waterfall renderer,
+  Oxanium boot title, UI dispatch and SD file browser.
+- Reused one waterfall renderer for BLE and WiFi. BLE collects 250 ms
+  rows of advertisement density by RSSI in analyzer mode. Radar uses
+  recent smoothed RSSI and a nominal reference for coarse range. Dot
+  angles only separate identities because the board lacks bearing input.
+- Added the shared knob keyboard to Company ID search and Files rename.
+  The Company ID search includes all registry entries. Hold a vendor row
+  to toggle favorite. Favorites save to the sb3 NVS namespace.
+- Converted both Files entry points to one app. Hold the knob for actions.
+  Batch marks are scoped to a shown page. Directory deletion walks the
+  tree with a depth limit. File replacement first moves the existing file
+  to a unique backup path, and reports if recovery requires that backup.
+- Applied the boot Oxanium face to captions and titles. Fixed stale
+  file-action state on hotplug and app cleanup on serial Home.
+- A temporary native FAT stub exercised invalid names, numeric suffix
+  collisions, case-only and long-name renames, replace success and
+  rollback, recovery backup retention, recursive deletion and paging.
+- COM11 captures showed live BLE reports, radar details, a Bluetooth
+  registry query, NVS favorite reload, and a live WiFi Channel waterfall.
+  The Files smoke test opened rename, marked two directories and
+  canceled at the delete confirmation. Existing card contents were
+  left intact. During capture review, split radar circles into four
+  arcs to match the renderer and amplified sparse BLE waterfall bins.
+- The final PlatformIO build uploaded and verified on COM11. Verified
+  visible radar rings, waterfall intensity, and the updated delete
+  confirmation via the framebuffer. The temporary test favorite
+  survived hardware reset and was then removed. The final image uses
+  3,095,174 bytes of flash (92.6%) and 113,840 bytes of static RAM (34.7%).

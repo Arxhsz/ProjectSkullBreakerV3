@@ -11,7 +11,7 @@
   "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
   "wifi_attacks_icon": "Fractured WiFi signal with an angular cut modeled on the skull logo.",
   "mac_vendor_database": "59,313 IEEE MA-L, MA-M, MA-S and IAB prefixes embedded in flash; longest prefix first.",
-  "bluetooth_sniffers": "Seven receive-only NimBLE views with numbered menus and seven inert attack previews. Advertised services replaces the V2 tag monitor.",
+  "bluetooth_sniffers": "Seven receive-only views. BLE Radar uses RSSI range with no bearing. BLE Analyzer switches between summary and 32-second RSSI waterfall. The Company ID filter searches the embedded registry and saves favorites to NVS.",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {
@@ -21,7 +21,7 @@
     "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h",
     "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)",
     "psram": "enabled (qio_opi, BOARD_HAS_PSRAM); UI framebuffer lives there",
-    "fonts": "Oxanium for titles, labels and large figures, Inter for secondary text, and JetBrains Mono for diagnostics."
+    "fonts": "Oxanium matching the boot title for interface text, with JetBrains Mono for technical values."
   },
   "confirmed_hardware": {
     "mcu": "ESP32-S3-N16R8",
@@ -102,7 +102,7 @@
       "Battery (placeholder)",
       "System"
     ],
-    "fonts": "Inter for display text, JetBrains Mono for diagnostics."
+    "fonts": "Oxanium matching the boot title for interface text, with JetBrains Mono for technical values."
   },
   "local_paths": {
     "mac": "~/ProjectSkullBreakerV3",
@@ -111,9 +111,12 @@
   "sd_hotplug": "SPI polls every 1.5 s and mounts on insertion, with 30 s backoff for a detected card that fails to mount. Files refreshes on mount changes.",
   "hardware_verification": {
     "serial_port": "COM11",
-    "bluetooth": "All seven live receive-only tools received advertisements and stopped on exit. Attack preview left scanning off.",
+    "bluetooth": "Radar, device details, analyzer pages, vendor search and favorite persistence verified on COM11.",
     "sd": "Files listed the card's root directories following a detected disconnect during serial verification. Controlled physical hotplug remains to be tested.",
-    "flash_percent": 92.1,
-    "static_ram_percent": 35.4
-  }
+    "flash_percent": 92.6,
+    "static_ram_percent": 34.7,
+    "wifi": "WiFi Channel waterfall verified after sharing the renderer.",
+    "files": "Rename editor, batch marking and canceling delete verified on COM11. Actual mutations and rollback exercised with a native FAT stub."
+  },
+  "file_actions": "Hold knob for actions. Knob text entry, FAT collision suffixes and guarded replace, paged browsing, and confirmed single and batch deletion."
 }

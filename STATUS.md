@@ -93,27 +93,49 @@
   with numbered submenus. V2 commit `d537fe3` lists seven entries per
   submenu in `src/ui/MainMenu.cpp`. The seven V3 attack previews use
   `ItemKind::AttackStub` with no radio callbacks.
-- Seven V3 receive-only tools: BLE analyzer for advertisement mix and
-  totals, live RSSI distribution over the last ten seconds, Nearby
-  advertisers with details, Advertisement monitor with a rolling graph,
-  Advertised services, Company ID filter, and Vendor summary. The service
-  view displays one advertised UUID per address and replaces V2's
-  tag-specific monitor. Vendor summary uses advertised Company IDs and
-  public MAC registrants.
+- Seven receive-only tools include BLE Radar, which replaces Signal
+  Distribution. It shows up to twelve recent advertisers, the selected
+  identity, and a rough distance based on smoothed RSSI. Angular
+  placement only separates dots. The ESP32-S3 board's single antenna
+  cannot measure bearing from these advertisements. Distances use a
+  nominal -59 dBm at one metre and an indoor path-loss model.
+- Press the knob in BLE Analyzer to switch between the summary and
+  the WiFi-style thermal waterfall. The BLE waterfall plots report
+  density by RSSI across nominally 32 seconds of 250 ms samples.
+  Press again or use BOOT to return to the summary.
+- Company ID Filter searches all embedded Bluetooth SIG entries by name
+  or hex ID. Hold the knob on a vendor to toggle its favorite. Favorites
+  are stored in NVS. On the default view, favorites precede live
+  observed companies. A vendor's live filter uses its advertised ID.
+- Nearby Advertisers, Advertisement Monitor, Advertised Services and
+  Vendor Summary still share the receive-only survey.
 - The common ESP32-S3 NimBLE passive discovery session keeps up to 64
   current addresses in RAM. Press BOOT to exit, or hold the knob to clear
   observations. App screens keep the display awake.
 - Verified on COM11: all seven tools received live advertisements and
   stopped on exit. Opening a Bluetooth attack preview left scanning off.
+- Latest serial check covered Radar and device details, the BLE summary
+  and RSSI waterfall, Company ID search and favorite persistence, and
+  the existing WiFi Channel waterfall. It also covered the Files rename
+  editor, marking two items and canceling the deletion confirmation.
+  Rename/delete mutations ran on a native simulated FAT filesystem.
 
 ## UI
-- WiFi, Bluetooth, Files (SD browser) and Settings work. 2.4 GHz and
-  Tools are `Placeholder` items.
+- WiFi, Bluetooth, Files (SD browser) and Settings work. Files now
+  supports a knob-controlled editor, paging, rename with numbered
+  collision handling or explicit file replacement, and confirmed
+  deletion for single items or marked items on the current page.
+  Hold the knob for actions. BOOT cancels editing or confirmation.
+  Replacing a file stages the destination under an SB3 rename backup
+  name until success and attempts to restore it on error. A backup
+  that could not be restored stays on the card for recovery.
+- 2.4 GHz and Tools are `Placeholder` items.
 - Screenshots: `docs/ui/` (captured from the real board).
 - Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
-- Fonts: Oxanium for headings, labels and large figures, Inter for
-  secondary text and JetBrains Mono for diagnostics. The V3 wordmark is traced from the user's image
-  `assets/v3_wordmark_reference.webp`. Font licenses are in `assets/fonts/`.
+- Interface lettering uses the boot title's Oxanium face. The status bar
+  uses the boot title's font directly, and technical values use JetBrains
+  Mono. The V3 wordmark is traced from `assets/v3_wordmark_reference.webp`.
+  Font licenses are in `assets/fonts/`.
 - Layouts (Settings → Display → Layout):
   - **Modern List**: up to six two-line rows.
   - **Modern Compact**: a two-column home grid and up to nine two-line rows.
