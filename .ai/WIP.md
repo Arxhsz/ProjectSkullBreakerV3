@@ -305,3 +305,23 @@ Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
   confirmation via the framebuffer. The temporary test favorite
   survived hardware reset and was then removed. The final image uses
   3,095,174 bytes of flash (92.6%) and 113,840 bytes of static RAM (34.7%).
+
+## 2026-12-11 — Status icons and Files selection
+
+- Rebuilt the Bluetooth and Attacks masks from the existing asset
+  generator. Updated Bluetooth hover frames to match its static mask.
+  Moved the microSD beside the skull, removed the status bar title
+  and increased the mounted icon's contrast.
+- Reworked Files around the existing paged directory list. A long press
+  starts with the focused item checked. Files and folders both have
+  outlined or checked boxes. A second long press exits selection.
+- A 320 ms same-row double press restores the initial checkbox state
+  and focuses inline actions. Delete still requires confirmation.
+  Rename uses the sole checked item even when another row is focused.
+  Select all and Clear all operate on the current page.
+- Built and flashed the final image on COM11. Framebuffer captures
+  verified the new icons and top bar. In Files, verified hold to enter
+  and exit, mixed file and folder checks, select/clear all, delete
+  confirmation, and the correct rename target when the cursor was on
+  an unchecked row. Canceled both operations before writing to the card.
+  Flash usage was 92.6%, and static RAM usage was 34.7%.

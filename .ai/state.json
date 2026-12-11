@@ -9,7 +9,7 @@
   "wifi_channels_controls": "Press the knob to alternate between the channel graph and the shared receive-only waterfall.",
   "wifi_channel_plan": "Discovery and receive-only hopping use the ESP32-S3 driver's configured country range.",
   "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
-  "wifi_attacks_icon": "Fractured WiFi signal with an angular cut modeled on the skull logo.",
+  "wifi_attacks_icon": "Lightning bolt centered in split WiFi arcs.",
   "mac_vendor_database": "59,313 IEEE MA-L, MA-M, MA-S and IAB prefixes embedded in flash; longest prefix first.",
   "bluetooth_sniffers": "Seven receive-only views. BLE Radar uses RSSI range with no bearing. BLE Analyzer switches between summary and 32-second RSSI waterfall. The Company ID filter searches the embedded registry and saves favorites to NVS.",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
@@ -116,7 +116,9 @@
     "flash_percent": 92.6,
     "static_ram_percent": 34.7,
     "wifi": "WiFi Channel waterfall verified after sharing the renderer.",
-    "files": "Rename editor, batch marking and canceling delete verified on COM11. Actual mutations and rollback exercised with a native FAT stub."
+    "files": "Verified checkbox selection on a mixed folder/file list, inline actions, single-item rename, select all and clear all, and canceling delete on COM11. No files were changed during the check.",
+    "icons": "Verified the skull, white mounted SD, Bluetooth glyph and Attacks card on the framebuffer."
   },
-  "file_actions": "Hold knob for actions. Knob text entry, FAT collision suffixes and guarded replace, paged browsing, and confirmed single and batch deletion."
+  "file_actions": "Hold to start checkbox mode on the highlighted row or to exit. Turn and press to check rows, double press to focus in-place actions. Rename requires one checked item, while delete accepts multiple and requires confirmation.",
+  "status_bar": "The skull and brighter mounted microSD sit together on the left, with the battery on the right."
 }
