@@ -12,6 +12,9 @@ off items here. Keep it current — this is read alongside STATUS.md.
       packet/EAPOL/pwnagotchi/hidden/security/vendor (2026-12-10)
 - [x] Group matching SSIDs and show their channels in Scan Networks and Beacons
 - [x] Add Modern Compact as the third layout option
+- [x] Add V2-style waterfall and channel shapes to WiFi diagnostics
+- [x] Refresh firmware fonts and spacing, and retire Classic V2
+- [x] Center the animated and stationary boot logo and add the title fade
 - [ ] Check physical panel quality at 60 MHz while scrolling
 - [ ] (attacks stay UI-only unless the user scopes an authorized lab build)
 

@@ -342,3 +342,12 @@ any single AI's context window.
 - Built and flashed the ESP32-S3 on COM11. See `.ai/WIP.md` for the
   source and on-device verification.
 
+## 2026-12-10 (visual refinement) — Codex
+
+- Adapted the V2 thermal waterfall and channel graph shapes. Packet
+  Monitor renders real channel sweeps, the rate trace and the traffic mix.
+- Replaced the old display fonts with Inter and JetBrains Mono. Tightened
+  both modern layouts, removed Classic V2 and migrated its settings.
+- Centered the skull and faded in the title and V3 wordmark during the
+  final bar pulse. The logo stays aligned as hardware diagnostics begin.
+

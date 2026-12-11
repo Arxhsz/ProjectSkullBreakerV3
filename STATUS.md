@@ -48,6 +48,10 @@
   show observed 2.4 GHz channels. Hidden APs get separate rows. Scan
   details and live signal use the group's strongest AP. The CSV and
   channel analyzer operate on the individual AP records.
+- Packet Monitor includes a thermal waterfall of real counts from recent
+  13-channel sweeps. One row represents one sweep, newest at the top.
+  It retains the rate trace and frame composition bar. Channels uses
+  V2-style trapezoids for the access point map.
 
 ## Input & performance (2026-12-10)
 - Long-press: Button::poll() (src/main.cpp) distinguishes short (on release)
@@ -61,6 +65,9 @@
   stays in place. Measured render and flush on COM11 before and after:
   Modern List scan 52.3 → 17.6 ms, Modern Compact scan 46.2 → 17.6 ms,
   and Modern Compact Beacons 46.0 → 17.7 ms (median).
+- After the visual refresh, the Compact scan median was 15.7 ms. Serial
+  verification confirmed a live waterfall, both dark layouts, Compact
+  in light mode and matching skull pixels at the animation/boot boundary.
 
 ## Apps (feature screens)
 - `ItemKind::App` + `AppSpec` (include/ui.h): enter/exit/draw/tick/move/
@@ -73,22 +80,14 @@
   Tools are `Placeholder` items.
 - Screenshots: `docs/ui/` (captured from the real board).
 - Controls: turn = move, knob press = select, **BOOT (GPIO0) = back**.
-- Fonts (user asked for "scary and upbeat, not goofy"): Russo One
-  (headings, logo text), Chakra Petch (menu text), Share Tech Mono (boot
-  log, values). The V3 wordmark is traced from the user's image
-  `assets/v3_wordmark_reference.webp`. All OFL, licenses in assets/fonts/.
+- Fonts: Inter for headings, labels and large figures. JetBrains Mono for
+  diagnostics. The V3 wordmark is traced from the user's image
+  `assets/v3_wordmark_reference.webp`. Font licenses are in `assets/fonts/`.
 - Layouts (Settings → Display → Layout):
-  - **Modern List**: rounded cards, icon tiles, two-line rows (value on
-    the 2nd line), pill switches.
-  - **Modern Compact**: the V2 home grid and eight visible list rows with
-    the modern fonts, accent colors, icons, and rounded selection.
-  - **Classic V2**: rebuilt to match the user's real V2 repo
-    (github.com/Arxhsz/Project-SKULLBREAKER-v2, src/ui/MainMenu.cpp and its
-    GitHub Pages menu preview): V2's 5x7 pixel font (FONT_PX2/PX3), V2 grey
-    palette (dark + light), hairline rows with outlined selection, thin
-    chevrons, focus rail on cards, 3x2 home card grid scaled from V2's
-    104x60 cards, "BOOT: BACK / SELECT: OPEN" footer (hints <= 5 letters
-    or they collide).
+  - **Modern List**: up to six two-line rows.
+  - **Modern Compact**: a two-column home grid and up to nine two-line rows.
+    Both layouts share insets, typography, dividers and outlined selection.
+    The former Classic V2 selection migrates to Modern Compact.
 - Themes: Toxic Yellow, Toxic Green, Cosmic Purple, Arctic Blue, Crimson
   Red, **Ghost White** (monochrome, = V2's look). **Mode: Dark / Light.**
   In light mode bright accents are darkened for text (`accentInk()`).
@@ -128,7 +127,8 @@
   full-width strip per 16 rows); build uses -O2.
 - Hover animations on main-menu icons (wifi reveal, bluetooth trace,
   radio waves, wrench rock, gear spin). ~32 ms per animated frame.
-- Boot: splash (~4.3 s, slower per user) → boot screen runs REAL steps
+- Boot: the skull is centered throughout the splash (~4.3 s). The title and
+  V3 wordmark fade in as the radio bars settle, then boot runs real steps
   with spinners: NVS, PSRAM 256 KB test, display, framebuffer, SD mount,
   controls stuck-check, LED, WiFi init (then off), BT controller (then
   off), NRF24 x3 write/readback probe, MAX17048 I2C probe. Results OK /
@@ -149,8 +149,8 @@
 - `src/storage.cpp` — SD mount (cached size/used), listing, unplug check.
 - `src/settings.cpp` — settings fields, themes, accent/ink colors.
 - `tools/gen_assets.py` → `include/gen/assets.h` + `src/gen/assets.cpp`
-  (logo, V3 wordmark, icons + hover-animation frames drawn in code,
-  fonts, V2 pixel font). Re-run after changing assets. Never hand-edit gen/.
+  (logo, V3 wordmark, icons, hover frames and fonts). Re-run after
+  changing assets. Never hand-edit gen/.
 - `tools/devscreen.py COM11 shot|keys|anim` — screenshots, remote key
   presses, splash capture over serial (firmware debug commands n/p/e/b/s/a/r/B).
 - PSRAM enabled in platformio.ini (`qio_opi` + `BOARD_HAS_PSRAM`).
@@ -212,16 +212,14 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## Next step (concrete)
-1. Review V2 radio graphs and the ESP32-DIV visual reference. Then refine
-   the modern layouts, update the fonts, retire Classic V2, and center
-   the animated splash and its transition to the stationary logo.
-2. User hand-tests the knob (one row per click, direction) and BOOT = back.
+1. User hand-tests the knob (one row per click, direction), BOOT = back,
+   and panel quality at the current 60 MHz.
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
-3. Then, as the user decides: wire the NRF24L01 radios (one per commit,
+2. Then, as the user decides: wire the NRF24L01 radios (one per commit,
    shared SPI bus, check bulk capacitor needs for PA/LNA modules), or
    build real screens behind the module placeholders.
-4. Confirm the exact rotary encoder model.
+3. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision
 - User said "the screen is inverted" (2026-12-10). ips was flipped to
