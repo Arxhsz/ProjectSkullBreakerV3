@@ -392,3 +392,11 @@ any single AI's context window.
 - Added receive-only advertiser discovery and details, a live advertisement
   monitor and a manufacturer summary with Bluetooth SIG Company IDs.
 
+## 2026-12-11 (Bluetooth menus and SD hotplug) — Codex
+
+- Matched the WiFi card layout and numbered submenus in Bluetooth. Added
+  an analyzer, RSSI distribution, service advertiser list and company ID
+  filter. V2's seven BLE attack names are interface previews.
+- Added SPI hotplug checks so a supported SD card mounts on insertion
+  during runtime. Files refreshes on mount changes. Failed mounts back
+  off while the same card remains detected.

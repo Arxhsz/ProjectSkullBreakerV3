@@ -4,7 +4,7 @@
 > the full protocol. This is the single source of truth for "what's going
 > on right now" — more current than anyone's chat history.
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-11
 **Last updated by:** Codex
 **Project phase:** Core peripherals, UI, WiFi and BLE diagnostics
 **Repo:** https://github.com/Arxhsz/ProjectSkullBreakerV3 (private)
@@ -18,10 +18,8 @@
   banner.** Verified by device screenshots. **"Format card" was NOT run on
   hardware by Claude**; the user has since formatted their card on the
   device and the folder tree is there (verified in Files).
-- **Big UI update (2026-12-10, 2nd pass) verified by device screenshots
-  only.** Not yet confirmed by the user's hands: knob one-row-per-click,
-  BOOT = back, live SD unplug detection (needs a real card pull), and
-  which display fix they need (see open questions).
+- A physical SD removal and reinsertion is still pending. The polling
+  transitions passed a native C++ test with a simulated card.
 
 ## WiFi module (first real feature, 2026-12-10)
 - WiFi diagnostics use standard network discovery and receive-only
@@ -91,15 +89,22 @@
 
 ## Bluetooth (BLE)
 
-- Bluetooth opens a numbered BLE Sniffers menu. Nearby Advertisers shows
-  signal, vendor and reports per address. Press the knob for RSSI/peak,
-  last seen, advertised services, address type and Company ID details.
-- Advertisement Monitor charts the receive rate and shows report and queue
-  totals. Manufacturer Summary groups by advertised Bluetooth company
-  and falls back to public MAC registrants.
-- The receiver is an ESP32-S3 NimBLE passive discovery session. It keeps
-  up to 64 current advertiser records in RAM. BOOT exits and stops the
-  session; holding the knob clears the current observations.
+- Bluetooth opens the same full-width Sniffers and Attacks cards as WiFi,
+  with numbered submenus. V2 commit `d537fe3` lists seven entries per
+  submenu in `src/ui/MainMenu.cpp`. The seven V3 attack previews use
+  `ItemKind::AttackStub` with no radio callbacks.
+- Seven V3 receive-only tools: BLE analyzer for advertisement mix and
+  totals, live RSSI distribution over the last ten seconds, Nearby
+  advertisers with details, Advertisement monitor with a rolling graph,
+  Advertised services, Company ID filter, and Vendor summary. The service
+  view displays one advertised UUID per address and replaces V2's
+  tag-specific monitor. Vendor summary uses advertised Company IDs and
+  public MAC registrants.
+- The common ESP32-S3 NimBLE passive discovery session keeps up to 64
+  current addresses in RAM. Press BOOT to exit, or hold the knob to clear
+  observations. App screens keep the display awake.
+- Verified on COM11: all seven tools received live advertisements and
+  stopped on exit. Opening a Bluetooth attack preview left scanning off.
 
 ## UI
 - WiFi, Bluetooth, Files (SD browser) and Settings work. 2.4 GHz and
@@ -159,9 +164,15 @@
   off), NRF24 x3 write/readback probe, MAX17048 I2C probe. Results OK /
   FAIL (red) / NC (amber, "not connected"). Log scrolls (5 rows). A FAIL
   never blocks boot: it holds 2.5 s then continues.
-- Live SD unplug: `storageCheckRemoved()` reads sector 0 every 1.5 s;
-  on failure unmounts, toast "SD card removed", user remounts in
-  Settings → Storage → Remount card.
+- SD hotplug: `storagePoll()` checks the card every 1.5 s. It reads
+  sector zero while mounted and probes over SPI with CMD0 while unmounted,
+  since the DET line is unwired. Healthy cards mount automatically in
+  either case, from an empty boot or after removal. A detected card with a
+  failed mount waits 30 s before retrying while continuously present.
+  Mount changes refresh Files and show a toast. Manual remount is still
+  available under Settings → Storage. On COM11, the card recovered from
+  a detected disconnect during BLE testing and Files loaded the root
+  directories without using the manual Remount action.
 - Display: `ips=false` in main.cpp. Runtime fixes in Settings → Display:
   Invert colors / Rotate 180.
 
@@ -237,8 +248,9 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## Next step (concrete)
-1. User hand-tests the knob (one row per click, direction), BOOT = back,
-   and panel quality at the current 60 MHz.
+1. With Files open, remove and reinsert an idle microSD card and check the
+   removal and mounted toasts and the restored directory list. User
+   hand-tests the knob, BOOT, and panel quality at the current 60 MHz.
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
 2. Then, as the user decides: wire the NRF24L01 radios (one per commit,
