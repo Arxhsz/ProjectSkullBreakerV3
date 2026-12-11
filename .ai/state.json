@@ -1,7 +1,7 @@
 {
   "project": "Project Skull Breaker v3",
   "schema_version": 1,
-  "last_updated": "2026-12-10",
+  "last_updated": "2026-12-11",
   "last_updated_by": "Codex",
   "phase": "wifi_ble_diagnostics_and_ui",
   "build_status": "firmware_build_and_serial_hardware_checks",
@@ -11,7 +11,7 @@
   "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
   "wifi_attacks_icon": "Fractured WiFi signal with an angular cut modeled on the skull logo.",
   "mac_vendor_database": "59,313 IEEE MA-L, MA-M, MA-S and IAB prefixes embedded in flash; longest prefix first.",
-  "bluetooth_sniffers": "NimBLE receive-only advertiser list and details, advertisement-rate monitor, manufacturer summary, and 3,982 Company IDs.",
+  "bluetooth_sniffers": "Seven receive-only NimBLE views with numbered menus and seven inert attack previews. Advertised services replaces the V2 tag monitor.",
   "repo_url": "https://github.com/Arxhsz/ProjectSkullBreakerV3",
   "repo_visibility": "private",
   "decisions": {
@@ -35,9 +35,10 @@
   },
   "pin_map_file": "include/pins.h",
   "in_progress": [
-    "Physical panel quality at 60 MHz and rotary/BOOT feel still need hands-on verification."
+    "Physical panel quality at 60 MHz and rotary/BOOT feel still need hands-on verification.",
+    "Physical SD removal and reinsertion in Files remains to be checked. Simulated SPI hotplug passed."
   ],
-  "next_step": "Hands-on check of the physical display at 60 MHz, the rotary encoder and the BOOT button.",
+  "next_step": "Physically reinsert the card with Files open and verify both toasts and directory refresh. Check physical display, encoder, and BOOT.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"
@@ -106,5 +107,13 @@
   "local_paths": {
     "mac": "~/ProjectSkullBreakerV3",
     "windows": "%USERPROFILE%\\\\OneDrive\\\\Documents\\\\Skull Breaker V3\\\\ProjectSkullBreakerV3"
+  },
+  "sd_hotplug": "SPI polls every 1.5 s and mounts on insertion, with 30 s backoff for a detected card that fails to mount. Files refreshes on mount changes.",
+  "hardware_verification": {
+    "serial_port": "COM11",
+    "bluetooth": "All seven live receive-only tools received advertisements and stopped on exit. Attack preview left scanning off.",
+    "sd": "Files listed the card's root directories following a detected disconnect during serial verification. Controlled physical hotplug remains to be tested.",
+    "flash_percent": 92.1,
+    "static_ram_percent": 35.4
   }
 }

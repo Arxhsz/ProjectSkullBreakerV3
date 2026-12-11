@@ -250,8 +250,8 @@ static const MenuItem BLE_SNIFF_ITEMS[] = {
     {"Signal distribution", "Nearby signal strength by range", ItemKind::App, &BLE_SIGNAL_APP, nullptr},
     {"Nearby advertisers", "Names, vendors and live signal", ItemKind::App, &BLE_DEVICES_APP, nullptr},
     {"Advertisement monitor", "Live traffic and report history", ItemKind::App, &BLE_ACTIVITY_APP, nullptr},
-    {"Advertised services", "Services reported by nearby devices", ItemKind::App, &BLE_SERVICES_APP, nullptr},
-    {"Company ID filter", "Browse advertisers by Bluetooth company ID", ItemKind::App, &BLE_FILTER_APP, nullptr},
+    {"Advertised services", "Broadcast service UUIDs", ItemKind::App, &BLE_SERVICES_APP, nullptr},
+    {"Company ID filter", "Filter by advertised company", ItemKind::App, &BLE_FILTER_APP, nullptr},
     {"Vendor summary", "Group addresses by vendor", ItemKind::App, &BLE_COMPANIES_APP, nullptr},
 };
 static const Menu BLE_SNIFF_MENU = {"Sniffers", "Passive - listen only", BLE_SNIFF_ITEMS,

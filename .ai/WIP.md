@@ -247,3 +247,29 @@ User, in order, asked for:
 - (pending) sniffer engine + 10 passive sniffer screens
 Author: -c user.email="kanaantheking@gmail.com" -c user.name="arxhsz"
 Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 2026-12-11 — Bluetooth menu parity and SD hotplug
+
+- Reviewed the seven Bluetooth sniffer and seven attack rows in V2
+  (`d537fe3`, `src/ui/MainMenu.cpp`).
+- `e1f7aff` reuses the existing SD mount path after the unmounted SPI
+  probe sees CMD0 idle. On removal or mount, Files returns to its root
+  and reloads. The mount path preserves the existing shared SPI settings
+  and uses the Arduino SD driver's default, which leaves formatting off.
+- `18271c3` splits Bluetooth into Sniffers and Attacks. The added
+  receive-only views share the existing NimBLE survey. Advertised
+  Services reports one service field per device. The RSSI screen uses
+  five ranges and only counts entries heard within ten seconds.
+- PlatformIO built and flashed via COM11. Flash usage is 92.1% and
+  static RAM usage is 35.4%. A temporary native C++ test exercised the
+  production SPI poll code with an absent, readable and unreadable card.
+  It passed boot without media, insertion, removal, reinsertion, failed
+  mount backoff and a replacement before the retry deadline.
+- Serial navigation on COM11 confirmed live reports and clean exit in all
+  seven BLE tools. Attack preview left scanning off. The SD icon indicated
+  a disconnect during the tests, then returned to mounted, and Files
+  listed the root directory without a manual mount. The cause of the
+  disconnect was unobserved.
+- Shortened two BLE Sniffers subtitles after checking the 320x480 screen.
+- With a real card and Files open, physically remove and insert it to
+  complete the electrical hotplug check.
