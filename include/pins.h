@@ -16,13 +16,9 @@
 //     standard EC11-style mechanical encoder (A, B, SW, GND, VCC).
 //     Update this comment once the exact part is confirmed.
 //
-// Design decision: the TFT, the microSD card, and all three NRF24L01
-// radios share ONE physical SPI bus (SCK/MOSI/MISO). This is standard
-// practice — each device gets its own CS (and the NRF24 modules also
-// their own CE) pin, and SPI.beginTransaction() per-library call swaps
-// clock speed/mode per device automatically. Never assert two CS/CSN
-// pins at once. See README/STATUS for the longer explanation.
-//
+// SPI2 serves the TFT and microSD. SPI3 is dedicated to the three radios.
+// Use separate chip selects on each bus and independent radio CE lines.
+
 // Pins avoided on purpose (ESP32-S3-N16R8):
 //   GPIO 0, 3          - strapping pins (boot mode)
 //   GPIO 19, 20        - native USB D-/D+
@@ -32,7 +28,7 @@
 
 #pragma once
 
-// ---- Shared SPI bus (TFT + microSD + all NRF24 radios) ----
+// ---- SPI2 / FSPI (TFT + microSD) ----
 #define PIN_SPI_SCK      12
 #define PIN_SPI_MOSI     11
 #define PIN_SPI_MISO     13
@@ -62,6 +58,11 @@
 // GPIO0 is a strapping pin: holding it during reset enters download mode,
 // which is normal. After boot it's a plain input (board has a pull-up).
 #define PIN_BOOT_BTN       0
+
+// ---- SPI3 / HSPI (NRF24 radios only) ----
+#define PIN_NRF_SCK       40
+#define PIN_NRF_MOSI      41
+#define PIN_NRF_MISO      42
 
 // ---- NRF24L01+ PA/LNA radio #1 ----
 #define PIN_NRF1_CE        4

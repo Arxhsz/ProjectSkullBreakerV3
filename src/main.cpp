@@ -5,8 +5,7 @@
 // A step that fails says FAIL; hardware that simply isn't wired yet says NC.
 //
 // Hardware notes:
-// - Display, SD and the 3 NRF24L01 radios share ONE SPI bus, each with its
-//   own CS. Arduino_HWSPI with is_shared_interface=true.
+// - TFT and SD share SPI2. All three NRF24s share SPI3.
 // - SD wiring: see src/storage.cpp.
 // - Controls: knob turn = move, knob press = select, BOOT (GPIO0) = back.
 //
@@ -170,6 +169,7 @@ bool psramTest(char *out, int n) {
   return ok;
 }
 
+SPIClass radioSPI(HSPI); // ESP32-S3 SPI3. The global SPI object uses SPI2.
 struct RadioPins { uint8_t csn, ce; };
 constexpr RadioPins radios[] = {
     {PIN_NRF1_CSN, PIN_NRF1_CE},
@@ -178,7 +178,7 @@ constexpr RadioPins radios[] = {
 };
 
 // Deselect every peripheral before the first display or storage transfer.
-void prepareSharedBus() {
+void prepareSpiPins() {
   pinMode(PIN_SD_CS, OUTPUT);
   digitalWrite(PIN_SD_CS, HIGH);
   pinMode(PIN_TFT_CS, OUTPUT);
@@ -197,12 +197,12 @@ void prepareSharedBus() {
 bool nrfProbe(uint8_t csn) {
   delay(2);
   auto xfer = [&](uint8_t cmd, uint8_t val) {
-    SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
+    radioSPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
     digitalWrite(csn, LOW);
-    SPI.transfer(cmd);
-    uint8_t r = SPI.transfer(val);
+    radioSPI.transfer(cmd);
+    uint8_t r = radioSPI.transfer(val);
     digitalWrite(csn, HIGH);
-    SPI.endTransaction();
+    radioSPI.endTransaction();
     return r;
   };
   const uint8_t SETUP_AW = 0x03, W_REG = 0x20, R_REG = 0x00;
@@ -268,11 +268,18 @@ void runBootChecks(bool firstBoot) {
   if (ok) btStop();
   bootStepDone(ok ? BootState::Ok : BootState::Fail, ok ? "controller ok" : "init failed");
 
+  const bool busReady = radioSPI.begin(PIN_NRF_SCK, PIN_NRF_MISO, PIN_NRF_MOSI, -1);
+  Serial.printf("NRF24 SPI3: %s SCK=%d MOSI=%d MISO=%d\n", busReady ? "ready" : "failed",
+                PIN_NRF_SCK, PIN_NRF_MOSI, PIN_NRF_MISO);
   int radioNumber = 0;
   for (const auto &radio : radios) {
     char label[12];
     snprintf(label, sizeof label, "NRF24 #%d", ++radioNumber);
     bootStep(label, "probing");
+    if (!busReady) {
+      bootStepDone(BootState::Fail, "SPI3 init failed");
+      continue;
+    }
     bool found = nrfProbe(radio.csn);
     bootStepDone(found ? BootState::Ok : BootState::NotConnected, found ? "detected" : "not connected");
   }
@@ -355,7 +362,7 @@ void fatal(const char *msg) {
 }
 
 void setup() {
-  prepareSharedBus();
+  prepareSpiPins();
   Serial.begin(115200);
   delay(200);
   Serial.println("\nProject Skull Breaker v3");
