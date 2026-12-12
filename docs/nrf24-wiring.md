@@ -1,0 +1,30 @@
+# V3 radio wiring
+
+Check the model and pin 1 marking against the [Ebyte E01-2G4M27D drawing and pin table](https://www.ebyte.com/Uploadfiles/Files/2019-4-19/201941917633515.pdf#page=5).
+Use the signal names if your module differs. The table uses ESP32-S3 GPIO numbers.
+
+| Module pin | Radio 1 | Radio 2 | Radio 3 |
+| --- | --- | --- | --- |
+| 1 GND | GND | GND | GND |
+| 2 VCC | 3.3 V | 3.3 V | 3.3 V |
+| 3 CE | 4 | 6 | 15 |
+| 4 CSN | 5 | 7 | 16 |
+| 5 SCK | 12 | 12 | 12 |
+| 6 MOSI | 11 | 11 | 11 |
+| 7 MISO | 13 | 13 | 13 |
+| 8 IRQ | unused | unused | unused |
+
+1. Disconnect battery, charger, USB and regulator power before wiring.
+2. Start with radio 1. Keep SPI wires short. The display and SD card
+   stay connected. Only SCK, MOSI and MISO are shared data signals.
+3. Use a regulated 3.3 V supply with a common ground. Verify polarity
+   and rail voltage before connecting VCC. Never parallel regulator
+   outputs or feed external 3.3 V into a USB-powered dev board.
+   If using a separate radio regulator, run its output to the radios only.
+   The Ebyte manual lists 490 mA per module during transmission at 3.3 V
+   and recommends over 30% supply margin. For all three that implies
+   roughly 2 A available for radios alone. The boot check does not transmit.
+4. Boot and check for NRF24 #1 detected along with a working TFT and SD.
+   Power off before adding each subsequent radio. A missing radio reports
+   NC. The boot probe verifies SPI register access only. It cannot verify
+   CE wiring, antenna operation or sustained supply capacity.

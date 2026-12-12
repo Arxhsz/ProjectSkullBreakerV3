@@ -170,16 +170,31 @@ bool psramTest(char *out, int n) {
   return ok;
 }
 
+struct RadioPins { uint8_t csn, ce; };
+constexpr RadioPins radios[] = {
+    {PIN_NRF1_CSN, PIN_NRF1_CE},
+    {PIN_NRF2_CSN, PIN_NRF2_CE},
+    {PIN_NRF3_CSN, PIN_NRF3_CE},
+};
+
+// Deselect every peripheral before the first display or storage transfer.
+void prepareSharedBus() {
+  pinMode(PIN_SD_CS, OUTPUT);
+  digitalWrite(PIN_SD_CS, HIGH);
+  pinMode(PIN_TFT_CS, OUTPUT);
+  digitalWrite(PIN_TFT_CS, HIGH);
+  for (const auto &radio : radios) {
+    pinMode(radio.ce, OUTPUT);
+    digitalWrite(radio.ce, LOW);
+    pinMode(radio.csn, OUTPUT);
+    digitalWrite(radio.csn, HIGH);
+  }
+}
+
 // NRF24L01+: write a distinctive value to SETUP_AW and read it back, then
 // restore the default. A floating/shared MISO can read 0x00 or 0xFF, which
 // a single register read would mistake for a radio.
-bool nrfProbe(uint8_t csn, uint8_t ce) {
-  pinMode(ce, OUTPUT);
-  digitalWrite(ce, LOW);
-  pinMode(csn, OUTPUT);
-  digitalWrite(csn, HIGH);
-  digitalWrite(PIN_SD_CS, HIGH);
-  digitalWrite(PIN_TFT_CS, HIGH);
+bool nrfProbe(uint8_t csn) {
   delay(2);
   auto xfer = [&](uint8_t cmd, uint8_t val) {
     SPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
@@ -253,13 +268,12 @@ void runBootChecks(bool firstBoot) {
   if (ok) btStop();
   bootStepDone(ok ? BootState::Ok : BootState::Fail, ok ? "controller ok" : "init failed");
 
-  const uint8_t csn[3] = {PIN_NRF1_CSN, PIN_NRF2_CSN, PIN_NRF3_CSN};
-  const uint8_t ce[3] = {PIN_NRF1_CE, PIN_NRF2_CE, PIN_NRF3_CE};
-  for (int i = 0; i < 3; i++) {
+  int radioNumber = 0;
+  for (const auto &radio : radios) {
     char label[12];
-    snprintf(label, sizeof label, "NRF24 #%d", i + 1);
+    snprintf(label, sizeof label, "NRF24 #%d", ++radioNumber);
     bootStep(label, "probing");
-    bool found = nrfProbe(csn[i], ce[i]);
+    bool found = nrfProbe(radio.csn);
     bootStepDone(found ? BootState::Ok : BootState::NotConnected, found ? "detected" : "not connected");
   }
 
@@ -341,6 +355,7 @@ void fatal(const char *msg) {
 }
 
 void setup() {
+  prepareSharedBus();
   Serial.begin(115200);
   delay(200);
   Serial.println("\nProject Skull Breaker v3");
