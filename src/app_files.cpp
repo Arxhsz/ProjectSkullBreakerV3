@@ -110,7 +110,7 @@ void drawBatchActions(int total) {
   BatchAction actions[3];
   const int options = batchActions(total, actions);
   for (int i = 0; i < options; ++i) {
-    const char *label;
+    const char *label = "";
     switch (actions[i]) {
       case BatchAction::Delete: label = deleteLabel; break;
       case BatchAction::Rename: label = "Rename"; break;
@@ -148,7 +148,7 @@ void drawSnapshot() {
   if (comparing) {
     char name[49], fitted[49];
     for (int i = 0; i < 2; ++i) {
-      snprintf(name, sizeof name, "%c  %s", 'A' + i, snapshotNames[i]);
+      snprintf(name, sizeof name, "%c  %.40s", 'A' + i, snapshotNames[i]);
       rd::text(kit::fSmall(), 16, y + 2 + i * 20,
           kit::fit(kit::fSmall(), name, rd::W - 32, fitted, sizeof fitted), p.text2);
     }
