@@ -6,7 +6,7 @@
 namespace {
 void draw() {
   const auto &gauge = fuelGaugeReading();
-  kit::header("Battery", "MAX17048 fuel gauge");
+  kit::header("Battery", chargerInputPresent() ? "Charger USB connected" : "MAX17048 fuel gauge");
   if (gauge.state != GaugeState::Ready) {
     kit::message(ICON_BATTERY, gauge.state == GaugeState::NoReading ? "Cell reading unavailable" :
         "Gauge unavailable", "Check cell and I2C connections", kit::ink());
@@ -24,9 +24,9 @@ void draw() {
   rd::fillRoundRect(26, y + 92, rd::W - 52, 10, 5, p.line);
   const int width = (rd::W - 52) * gauge.percent / 100;
   if (width) rd::fillRoundRect(26, y + 92, width, 10, 5, kit::ink());
-  static const char *const labels[] = {"Cell voltage", "Estimated charge trend"};
-  const char *const values[] = {volts, rate};
-  kit::infoTable(y + 122, labels, values, 2, 0);
+  static const char *const labels[] = {"Cell voltage", "Estimated charge trend", "Charger USB"};
+  const char *const values[] = {volts, rate, chargerInputPresent() ? "Detected" : "Undetected"};
+  kit::infoTable(y + 122, labels, values, 3, 0);
   kit::footer(nullptr, nullptr, true);
 }
 }

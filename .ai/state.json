@@ -38,7 +38,7 @@
     "Physical panel quality at 60 MHz and rotary/BOOT feel still need hands-on verification.",
     "Physical SD removal and reinsertion in Files remains to be checked. Simulated SPI hotplug passed."
   ],
-  "next_step": "Confirm charger markings and battery rating, measure the 3.3 V regulator, and verify the gauge with a cell. Continue physical SD and control checks afterward.",
+  "next_step": "Verify charger USB input pads and cell rating, measure regulator output and test the isolated GPIO39 sense circuit. Physical SD and control checks remain.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"
@@ -119,7 +119,7 @@
     "files": "Verified checkbox selection on a mixed folder/file list, inline actions, single-item rename, select all and clear all, and canceling delete on COM11. No files were changed during the check.",
     "icons": "Verified three-contact microSD, warning and curved arrows on COM11. The removed X status mask was verified in generated assets and the firmware binary.",
     "radio_snapshots": "Verified WiFi save, reopen and per-channel selection, plus BLE save, reopen and two-snapshot comparison on COM11.",
-    "fuel_gauge": "COM11 flash verified. The gauge was unavailable on the board; live cell telemetry awaits wiring. Conversion and recovery passed on a mock I2C bus.",
+    "fuel_gauge": "MAX17048 passed boot on COM11 (version 0x0012, 4148 mV, 96%). Serial F and the Battery screen agree. GPIO39 senses an optional isolated active-low charger USB signal. Mock tests passed for debounce, removal, gauge recovery and signed trend. Physical charger detection awaits verified input pads and an interface.",
     "sleep": "COM11 confirmed timeout, actual light sleep, and display resume. Physical control wake and SD hotplug await a hands-on check."
   },
   "file_actions": "Hold to start checkbox mode on the highlighted row or to exit. Turn and press to check rows, double press to focus in-place actions. Rename requires one checked item, while delete accepts multiple and requires confirmation.",

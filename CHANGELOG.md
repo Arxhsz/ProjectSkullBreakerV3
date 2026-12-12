@@ -454,3 +454,7 @@ any single AI's context window.
 
 - Enlarged both top-bar SD states from 16 to 20 pixels.
 - Documented the pictured MAX17048 breakout's Bat and GND solder pads.
+
+## 2026-12-12 — Charger sensing and live battery test
+
+MAX17048 passed boot on COM11 (version 0x0012, 4148 mV, 96%). Serial F and the Battery screen agree. GPIO39 senses an optional isolated active-low charger USB signal. Mock tests passed for debounce, removal, gauge recovery and signed trend. Physical charger detection awaits verified input pads and an interface.

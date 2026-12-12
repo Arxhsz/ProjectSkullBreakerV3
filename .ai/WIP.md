@@ -1,5 +1,8 @@
 # WIP handoff log (live — another AI can resume from here)
 
+## 2026-12-12 — Battery
+Checked register scales, sequenced I2C reads, added optional USB sense and wake notifications, built and flashed via COM11. MAX17048 passed boot on COM11 (version 0x0012, 4148 mV, 96%). Serial F and the Battery screen agree. GPIO39 senses an optional isolated active-low charger USB signal. Mock tests passed for debounce, removal, gauge recovery and signed trend. Physical charger detection awaits verified input pads and an interface.
+
 Keep this current as work proceeds. Newest notes at the top of each section.
 This file is the step-by-step record the user asked for so a different AI can
 pick up if usage runs out mid-task.

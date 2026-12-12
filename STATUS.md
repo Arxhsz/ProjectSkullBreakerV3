@@ -43,8 +43,7 @@
 - Settings → Battery shows cell voltage, percentage, and gauge-estimated
   SOC trend. The top bar uses the same reading. The MAX17048 register
   driver polls every two seconds and retries when the gauge is absent.
-  The firmware was flashed on COM11. The gauge did not respond during
-  the board check, and the Battery screen showed the unavailable state.
+- MAX17048 passed boot on COM11 (version 0x0012, 4148 mV, 96%). Serial F and the Battery screen agree. GPIO39 senses an optional isolated active-low charger USB signal. Mock tests passed for debounce, removal, gauge recovery and signed trend. Physical charger detection awaits verified input pads and an interface.
 - Wired I2C uses GPIO8 for SDA and GPIO18 for SCL. See
   [power setup](docs/power-setup.md) for the gauge and power-path plan.
 - The blue charger is provisionally TP-series. Confirm the marking,
@@ -329,7 +328,7 @@ silkscreen labels of the specific board.
 
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the
-   regulator by meter and verify the connected gauge in Settings → Battery
+   regulator by meter and identify the USB input pads
    before testing charger operation under load.
 2. With Files open, remove and reinsert an idle microSD card and check the
    removal and mounted toasts and the restored directory list. User
