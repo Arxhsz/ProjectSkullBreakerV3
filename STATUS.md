@@ -326,6 +326,9 @@ silkscreen labels of the specific board.
   onboard NeoPixel. I2C SCL moved GPIO9 → GPIO18 to free it (I2C not
   wired yet). `include/pins.h` is authoritative.
 
+## NRF24 wiring
+Prepared all radio CE low and CSN high before display and SD startup. COM11 upload verified. Display and SD OK, NRF24 #1–3 NC. Wire radio 1 per docs/nrf24-wiring.md with all power off, then check boot before adding others. Separate WiFi netstack callback error 12308 logged during boot despite MAC check passing.
+
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the
    regulator by meter and identify the USB input pads

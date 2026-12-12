@@ -478,3 +478,7 @@ Hardware messages use a centered pill at x=160 for 2.2 s, with 260 ms eased fade
 ## 2026-12-12 — Battery alignment
 
 Battery ends 14 px from the right edge in both states. The bolt fades in before the percentage. COM11 upload verified, USB undetected at 99%. Checked 0–100% with the longest notice, at least 10 px clearance.
+
+## 2026-12-12 — Shared SPI startup
+
+Prepared all radio CE low and CSN high before display and SD startup. COM11 upload verified. Display and SD OK, NRF24 #1–3 NC. Wire radio 1 per docs/nrf24-wiring.md with all power off, then check boot before adding others. Separate WiFi netstack callback error 12308 logged during boot despite MAC check passing.
