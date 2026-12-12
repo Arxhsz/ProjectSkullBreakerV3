@@ -434,3 +434,11 @@ any single AI's context window.
 - Updated BLE Radar with freshness, vendor and a sampled signal trend.
   Added advertisement filters for RSSI, connectable status and 16-bit services.
 - Added versioned aggregate SD snapshots with Files viewing and comparison.
+
+## 2026-12-12 (fuel gauge) — Codex
+
+- Added read-only MAX17048 voltage, state of charge, and estimated trend.
+- Replaced the Battery placeholder and connected the top-bar indicator
+  to the sampled percentage.
+- Documented the module connections and charger identification needed
+  for the physical power setup.
