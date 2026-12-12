@@ -34,9 +34,16 @@
     again, Save to SD → details (BSSID, channel, signal, quality,
     security) → **Signal monitor** (live dBm, quality bar, graph; keeps
     the screen awake).
-  - **Channels**: opens on the analyzer, with one hump per AP, auto-rescan
-    every 4 seconds and least crowded of 1/6/11. Press the knob to switch
-    to the shared V2 waterfall. Press again to resume the graph.
+  - **Channels** opens on the graph and refreshes the AP scan every
+    four seconds. Press the knob to switch between graph and waterfall.
+    Hold the knob for a channel comparison with dwell-normalized frames
+    per second, same-channel and overlapping AP counts, and the three
+    strongest nearby APs on the detail page. The observation window is
+    60 seconds and fills while the passive waterfall or comparison
+    runs. Hold the knob again in comparison to save a snapshot.
+  - Hold the knob in a named SSID's details to pin it. Detected pinned
+    networks sort first and keep up to 16 full-scan RSSI readings in
+    RAM. Pin names persist in NVS. Hold BOOT to rescan while in details.
   - Split into two sections (like Marauder / ESP32-DIV / SB v1-v2):
     - **Sniffers**: Scan networks and Channels, plus the ten receive-only
       views committed in `f87f588`. See `.ai/WIP.md` for the screen list.
@@ -93,20 +100,21 @@
   with numbered submenus. V2 commit `d537fe3` lists seven entries per
   submenu in `src/ui/MainMenu.cpp`. The seven V3 attack previews use
   `ItemKind::AttackStub` with no radio callbacks.
-- Seven receive-only tools include BLE Radar, which replaces Signal
-  Distribution. It shows up to twelve recent advertisers, the selected
-  identity, and a rough distance based on smoothed RSSI. Angular
-  placement only separates dots. The ESP32-S3 board's single antenna
-  cannot measure bearing from these advertisements. Distances use a
-  nominal -59 dBm at one metre and an indoor path-loss model.
+- BLE Radar shows up to twelve recent advertisers with Near, Medium and
+  Far bands. The selected device shows vendor, time last heard and a
+  24-second RSSI trace with gaps for missing samples. Stale dots fade
+  and expire after 20 seconds. Details include the estimated distance.
+  The ESP32-S3's single antenna supplies RSSI. Dot angles only provide
+  layout spacing and the estimate uses a nominal -59 dBm at one metre.
 - Press the knob in BLE Analyzer to switch between the summary and
   the WiFi-style thermal waterfall. The BLE waterfall plots report
   density by RSSI across nominally 32 seconds of 250 ms samples.
   Press again or use BOOT to return to the summary.
 - Company ID Filter searches all embedded Bluetooth SIG entries by name
   or hex ID. Hold the knob on a vendor to toggle its favorite. Favorites
-  are stored in NVS. On the default view, favorites precede live
-  observed companies. A vendor's live filter uses its advertised ID.
+  are stored in NVS. Advertisement filters add a minimum RSSI,
+  connectable status and a 16-bit service UUID. Active filters apply to
+  both the all-matches view and selected-company results.
 - Nearby Advertisers, Advertisement Monitor, Advertised Services and
   Vendor Summary still share the receive-only survey.
 - The common ESP32-S3 NimBLE passive discovery session keeps up to 64
@@ -119,6 +127,10 @@
   the existing WiFi Channel waterfall. It also covered the Files rename
   editor, marking two items and canceling the deletion confirmation.
   Rename/delete mutations ran on a native simulated FAT filesystem.
+- Final diagnostics verification covered live channel comparison and
+  waterfall, SSID pinning and scan trend, BLE radar and filter controls,
+  plus WiFi and BLE snapshot saves and reopens on the device. A pair of
+  BLE snapshots compared successfully in Files.
 
 ## UI
 - WiFi, Bluetooth, Files (SD browser) and Settings work. Files now
@@ -131,6 +143,10 @@
   or hold to exit. Rename is available with one item checked. BOOT
   cancels editing or confirmation. The new controls and icons were
   verified on COM11 with existing files left intact.
+  Files opens versioned `.sb3` radio snapshots and compares two checked
+  snapshots of the same radio in the same folder. WiFi saves in
+  `/wifi/scans`. Hold BOOT in BLE Analyzer, Radar or Nearby Advertisers
+  to save in `/bluetooth/scans`. Snapshots store aggregate metrics.
   Replacing a file stages the destination under an SB3 rename backup
   name until success and attempts to restore it on error. A backup
   that could not be restored stays on the card for recovery.
