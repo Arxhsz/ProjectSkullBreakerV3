@@ -75,7 +75,11 @@ struct SniffTotals {
   uint8_t sampleHead;             // index just written
 };
 
-void sniffStart(bool waterfall = false);
+constexpr uint32_t WIFI_OBSERVATION_MS = 60000;
+struct WifiChannelObservation { uint32_t frames, listenMs; };
+
+void sniffStart(bool waterfall = false, bool channelComparison = false);
+void sniffChannelObservations(WifiChannelObservation (&out)[WIFI_MAX_CHANNEL + 1]);
 void sniffStop();
 bool sniffRunning();
 void sniffSetChannel(int ch); // 0 = hop across the driver range, else lock to ch

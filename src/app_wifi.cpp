@@ -2,11 +2,14 @@
 // live signal monitor) and channel analyzer with a receive-only waterfall.
 
 #include <Arduino.h>
+#include <Preferences.h>
+#include <algorithm>
 #include <math.h>
 #include <string.h>
 #include "apps.h"
 #include "mac_vendor.h"
 #include "render.h"
+#include "radio_snapshot.h"
 #include "settings.h"
 #include "storage.h"
 #include "ui_kit.h"
@@ -47,7 +50,6 @@ View view = View::List;
 int sel = 0, top = 0;
 WifiAp detail; // copy: stays valid while a rescan replaces the list
 uint16_t detailChMask = 0; // channels of the selected SSID group
-int detailCount = 0;
 // Scan again / Save to SD are long-press actions, not list rows (knob held =
 // save, BOOT held = rescan), so the list is nothing but networks.
 
@@ -55,9 +57,77 @@ int detailCount = 0;
 // one row that shows their channels. Keep unnamed entries separate.
 SsidGroup groups[WIFI_MAX_APS];
 int groupN = 0;
+constexpr int PIN_LIMIT = 12, PIN_HISTORY = 16;
+char pinnedNames[PIN_LIMIT][sizeof(WifiAp::ssid)]{};
+int8_t pinnedSignal[PIN_LIMIT][PIN_HISTORY]{};
+bool pinsLoaded;
+
+int pinIndex(const char *name) {
+  if (!name[0]) return -1;
+  for (int i = 0; i < PIN_LIMIT; ++i) if (!strcmp(name, pinnedNames[i])) return i;
+  return -1;
+}
+
+void loadPins() {
+  if (pinsLoaded) return;
+  Preferences prefs;
+  if (prefs.begin("sb3", true) && prefs.getBytesLength("wifiPins") == sizeof pinnedNames) {
+    prefs.getBytes("wifiPins", pinnedNames, sizeof pinnedNames);
+    for (auto &name : pinnedNames) name[sizeof name - 1] = 0;
+  }
+  pinsLoaded = true;
+}
+
+void updatePinHistory() {
+  for (int i = 0; i < PIN_LIMIT; ++i) {
+    if (!pinnedNames[i][0]) continue;
+    int8_t reading = 0;
+    for (int j = 0; j < groupN; ++j) {
+      const auto &a = wifiAp(groups[j].rep);
+      if (!strcmp(a.ssid, pinnedNames[i])) { reading = a.rssi; break; }
+    }
+    auto &history = pinnedSignal[i];
+    memmove(history, history + 1, sizeof history - 1);
+    history[PIN_HISTORY - 1] = reading;
+  }
+}
+
+void refreshGroups();
+
+void togglePin() {
+  if (!detail.ssid[0]) { uiToast("Hidden SSIDs cannot be pinned"); return; }
+  int i = pinIndex(detail.ssid);
+  const bool removing = i >= 0;
+  if (!removing) {
+    for (i = 0; i < PIN_LIMIT && pinnedNames[i][0]; ++i) {}
+    if (i == PIN_LIMIT) { uiToast("!WiFi pins full"); return; }
+  }
+  char previous[sizeof pinnedNames[0]];
+  memcpy(previous, pinnedNames[i], sizeof previous);
+  memset(pinnedNames[i], 0, sizeof pinnedNames[i]);
+  if (!removing) snprintf(pinnedNames[i], sizeof pinnedNames[i], "%s", detail.ssid);
+  Preferences prefs;
+  if (!prefs.begin("sb3", false) || prefs.putBytes("wifiPins", pinnedNames, sizeof pinnedNames) != sizeof pinnedNames) {
+    memcpy(pinnedNames[i], previous, sizeof previous);
+    uiToast("!Could not save WiFi pins");
+    return;
+  }
+  memset(pinnedSignal[i], 0, sizeof pinnedSignal[i]);
+  if (!removing) pinnedSignal[i][PIN_HISTORY - 1] = detail.rssi;
+  refreshGroups();
+  for (int n = 0; n < groupN; ++n)
+    if (!strcmp(wifiAp(groups[n].rep).ssid, detail.ssid)) { sel = n; break; }
+  uiToast(removing ? "WiFi network unpinned" : "WiFi network pinned");
+}
 
 void refreshGroups() {
   groupN = groupWifiSsids(wifiAp, wifiApCount(), groups);
+  int pinned = 0;
+  for (int i = 0; i < groupN; ++i) {
+    if (pinIndex(wifiAp(groups[i].rep).ssid) < 0) continue;
+    std::rotate(groups + pinned, groups + i, groups + i + 1);
+    ++pinned;
+  }
   sel = constrain(sel, 0, max(0, groupN - 1));
 }
 
@@ -70,6 +140,7 @@ int8_t lastRssi = 0;
 void scanEnter() {
   view = View::List;
   sel = top = 0;
+  loadPins();
   refreshGroups();
   wifiRadioOn();
   wifiScanStart();
@@ -78,7 +149,7 @@ void scanEnter() {
 void scanExit() { wifiRadioOff(); }
 
 void listRow(int i, kit::Row &r) {
-  static char facts[48];
+  static char facts[48], vendor[64];
   const SsidGroup &group = groups[i];
   const WifiAp &a = wifiAp(group.rep);
   char channels[24];
@@ -88,6 +159,10 @@ void listRow(int i, kit::Row &r) {
   r.trail = kit::TR_CHEVRON;
   snprintf(facts, sizeof facts, "Ch %s  |  %d dBm", channels, a.rssi);
   r.sub = macVendor(a.bssid);
+  if (pinIndex(a.ssid) >= 0) {
+    snprintf(vendor, sizeof vendor, "Pinned | %s", r.sub);
+    r.sub = vendor;
+  }
   r.subValue = facts;
 }
 
@@ -109,7 +184,9 @@ void drawList() {
 }
 
 void drawDetail() {
-  kit::header(ssidOr(detail), detailCount > 1 ? "Strongest access point" : "Access point");
+  const int pin = pinIndex(detail.ssid);
+  kit::header(ssidOr(detail), !detail.ssid[0] ? "Hidden access point" :
+      pin >= 0 ? "Pinned  |  Hold knob to unpin" : "Hold knob to pin network");
   static const char *const keys[] = {"BSSID", "Vendor", "Channels", "Signal", "Quality", "Security", "Band"};
   char bssid[18], signal[16], quality[8];
   char channels[24];
@@ -119,7 +196,25 @@ void drawDetail() {
   snprintf(quality, sizeof quality, "%d%%", wifiQuality(detail.rssi));
   const char *const values[] = {bssid, macVendor(detail.bssid), channels, signal, quality,
                                wifiAuthName(detail.auth), "2.4 GHz"};
-  const int y = kit::infoTable(kit::contentTop(), keys, values, 7, 1);
+  int y = kit::infoTable(kit::contentTop(), keys, values, pin >= 0 ? 6 : 7, 1);
+  if (pin >= 0) {
+    const auto &p = kit::pal();
+    rd::text(kit::fSmall(), 16, y + 3, "Signal across last 16 scans", p.text2);
+    constexpr int x = 16, w = W - 32, height = 23;
+    const int plotY = y + 23;
+    rd::fillRect(x, plotY + height, w, 1, p.line);
+    int prevY = 0;
+    for (int i = 0; i < PIN_HISTORY; ++i) {
+      const int dbm = pinnedSignal[pin][i];
+      const int px = x + i * (w - 1) / (PIN_HISTORY - 1);
+      const int py = plotY + (-30 - constrain(dbm, -100, -30)) * height / 70;
+      if (dbm && i && pinnedSignal[pin][i - 1])
+        rd::line(x + (i - 1) * (w - 1) / (PIN_HISTORY - 1), prevY, px, py, kit::ink());
+      else if (dbm) rd::fillCircle(px, py, 1.5f, kit::ink());
+      prevY = py;
+    }
+    y += 52;
+  }
   kit::Row r;
   r.icon = ICON_RADIO;
   r.label = "Signal monitor";
@@ -201,7 +296,19 @@ bool scanTick() {
   const uint32_t previousScans = wifiScansDone();
   const WifiScanState st = wifiScanPoll();
   const bool fullScanFinished = wifiScansDone() != previousScans;
-  if (fullScanFinished) refreshGroups();
+  if (fullScanFinished) {
+    refreshGroups();
+    updatePinHistory();
+    if (view == View::Detail && detail.ssid[0]) {
+      for (int i = 0; i < groupN; ++i) {
+        const auto &group = groups[i];
+        if (strcmp(wifiAp(group.rep).ssid, detail.ssid)) continue;
+        detail = wifiAp(group.rep);
+        detailChMask = group.channels;
+        break;
+      }
+    }
+  }
   if (view == View::Monitor) {
     if (st == WifiScanState::Done && !fullScanFinished) {
       lastRssi = wifiTargetRssi();
@@ -231,13 +338,17 @@ void scanSelect() {
     const SsidGroup &group = groups[sel];
     detail = wifiAp(group.rep);
     detailChMask = group.channels;
-    detailCount = group.count;
     view = View::Detail;
   }
 }
 
 // Long-press actions (knob held = save to SD, BOOT held = rescan).
 void scanHold(int which) {
+  if (view == View::Detail) {
+    if (which == 0) togglePin();
+    else wifiScanStart();
+    return;
+  }
   if (view != View::List) return;
   if (which == 0) {
     char msg[44];
@@ -265,48 +376,217 @@ bool scanAwake() { return true; } // keep the screen on while browsing the list
 // ========================================================== Channels
 // Each AP is a hump over the channels it occupies (20 MHz = +-2 channels),
 // as high as its signal. Rescans every few seconds while open.
-uint32_t lastChanScan = 0;
-uint32_t lastChanWaterfallDraw = 0;
-bool chanWaterfall = false;
+enum class ChannelView { Graph, Waterfall, Comparison, Detail };
+ChannelView channelView, comparisonReturn;
+uint32_t lastChanScan, lastChanDraw, chanBaseline;
+bool chanHasScan;
+int channelSelected, channelTop;
 
-void chanEnter() {
-  chanWaterfall = false;
+void startChannelGraph() {
+  channelView = ChannelView::Graph;
   wifiRadioOn();
   wifiScanStart();
   lastChanScan = millis();
 }
 
+void chanEnter() {
+  chanBaseline = wifiScansDone();
+  chanHasScan = false;
+  channelSelected = 1;
+  channelTop = 0;
+  startChannelGraph();
+}
+
 void chanExit() {
-  if (chanWaterfall) sniffStop();
-  else wifiRadioOff();
+  if (channelView == ChannelView::Graph) wifiRadioOff();
+  else sniffStop();
+}
+
+void startPassiveChannels() {
+  wifiRadioOff();
+  sniffSetChannel(0);
+  sniffStart(true, true);
+  channelSelected = constrain(channelSelected, sniffChannels().first, sniffChannels().last);
+  lastChanDraw = millis();
 }
 
 void chanSelect() {
-  chanExit();
-  if (chanWaterfall) {
-    chanEnter();
-  } else {
-    chanWaterfall = true;
-    sniffStart(true);
-    lastChanWaterfallDraw = millis();
+  switch (channelView) {
+    case ChannelView::Graph:
+      startPassiveChannels();
+      channelView = ChannelView::Waterfall;
+      break;
+    case ChannelView::Waterfall:
+      sniffStop();
+      startChannelGraph();
+      break;
+    case ChannelView::Comparison: channelView = ChannelView::Detail; break;
+    case ChannelView::Detail: channelView = ChannelView::Comparison; break;
   }
 }
 
-bool chanTick() {
-  if (chanWaterfall) {
-    sniffPoll();
-    const uint32_t now = millis();
-    if (now - lastChanWaterfallDraw < 65) return false;
-    lastChanWaterfallDraw = now;
+void saveChannelSnapshot();
+
+void chanHold(int which) {
+  if (which != 0) return;
+  if (channelView == ChannelView::Comparison || channelView == ChannelView::Detail) {
+    saveChannelSnapshot();
+    return;
+  }
+  comparisonReturn = channelView;
+  if (channelView == ChannelView::Graph) startPassiveChannels();
+  channelView = ChannelView::Comparison;
+  channelTop = 0;
+}
+
+void chanMove(int steps) {
+  if (channelView != ChannelView::Comparison && channelView != ChannelView::Detail) return;
+  const auto range = sniffChannels();
+  channelSelected = constrain(channelSelected + steps, range.first, range.last);
+}
+
+bool chanBack() {
+  if (channelView == ChannelView::Detail) {
+    channelView = ChannelView::Comparison;
     return true;
   }
-  const WifiScanState st = wifiScanPoll();
-  if (st == WifiScanState::Idle && millis() - lastChanScan > 4000) {
+  if (channelView != ChannelView::Comparison) return false;
+  if (comparisonReturn == ChannelView::Graph) {
+    sniffStop();
+    startChannelGraph();
+  } else {
+    channelView = comparisonReturn;
+  }
+  return true;
+}
+
+bool chanTick() {
+  if (channelView != ChannelView::Graph) {
+    sniffPoll();
+    const uint32_t now = millis();
+    const uint32_t interval = channelView == ChannelView::Waterfall ? 65 : 400;
+    if (now - lastChanDraw < interval) return false;
+    lastChanDraw = now;
+    return true;
+  }
+  const WifiScanState state = wifiScanPoll();
+  if (state == WifiScanState::Idle && millis() - lastChanScan > 4000) {
     wifiScanStart();
     lastChanScan = millis();
   }
-  if (st == WifiScanState::Done) return true;
-  return wifiScansDone() == 0 && animTick();
+  if (state == WifiScanState::Done) {
+    chanHasScan = wifiScansDone() != chanBaseline;
+    return true;
+  }
+  return !chanHasScan && animTick();
+}
+
+struct OverlapStats {
+  int onChannel, nearby;
+  const SniffAp *strongest[3];
+};
+OverlapStats overlapStats[WIFI_MAX_CHANNEL + 1];
+WifiChannelObservation channelObservation[WIFI_MAX_CHANNEL + 1];
+
+int channelMHz(int channel) { return channel == 14 ? 2484 : 2407 + 5 * channel; }
+
+void collectChannelStats() {
+  sniffChannelObservations(channelObservation);
+  memset(overlapStats, 0, sizeof overlapStats);
+  const auto range = sniffChannels();
+  const uint32_t now = millis();
+  for (int i = 0; i < sniffApCount(); ++i) {
+    const SniffAp &ap = sniffApAt(i);
+    if (!range.contains(ap.channel) || now - ap.lastMs >= WIFI_OBSERVATION_MS) continue;
+    const int freq = channelMHz(ap.channel);
+    for (int ch = range.first; ch <= range.last; ++ch) {
+      if (abs(channelMHz(ch) - freq) >= 22) continue;
+      auto &stats = overlapStats[ch];
+      if (ch == ap.channel) ++stats.onChannel;
+      else ++stats.nearby;
+      for (int pos = 0; pos < 3; ++pos) {
+        if (stats.strongest[pos] && ap.rssi <= stats.strongest[pos]->rssi) continue;
+        for (int next = 2; next > pos; --next) stats.strongest[next] = stats.strongest[next - 1];
+        stats.strongest[pos] = &ap;
+        break;
+      }
+    }
+  }
+}
+
+void saveChannelSnapshot() {
+  collectChannelStats();
+  RadioSnapshot result{};
+  result.kind = RadioKind::Wifi;
+  for (int ch = 1; ch <= WIFI_MAX_CHANNEL; ++ch) {
+    const auto &sample = channelObservation[ch];
+    result.channels[ch] = {sample.frames, sample.listenMs};
+    result.reports += sample.frames;
+    const auto &stats = overlapStats[ch];
+    result.devices += stats.onChannel;
+    if (stats.strongest[0] && (!result.strongestDbm || stats.strongest[0]->rssi > result.strongestDbm))
+      result.strongestDbm = stats.strongest[0]->rssi;
+  }
+  char msg[44];
+  saveRadioSnapshot(result, msg, sizeof msg);
+  uiToast(msg, ICON_SD);
+}
+
+void observedRate(int ch, char *buf, size_t size) {
+  const auto &sample = channelObservation[ch];
+  if (!sample.listenMs) { snprintf(buf, size, "Sampling"); return; }
+  const auto rate = snapshotRate({sample.frames, sample.listenMs});
+  snprintf(buf, size, "%lu fr/s", static_cast<unsigned long>(rate));
+}
+
+void comparisonRow(int index, kit::Row &row) {
+  static char label[24], counts[32], rate[20];
+  const int ch = sniffChannels().first + index;
+  const auto &stats = overlapStats[ch];
+  snprintf(label, sizeof label, "Channel %d", ch);
+  snprintf(counts, sizeof counts, "%d on ch / %d overlap", stats.onChannel, stats.nearby);
+  observedRate(ch, rate, sizeof rate);
+  row.label = label;
+  row.sub = counts;
+  row.subValue = rate;
+  row.trail = kit::TR_CHEVRON;
+}
+
+void channelDetail() {
+  const int ch = channelSelected;
+  const auto &stats = overlapStats[ch];
+  const auto &sample = channelObservation[ch];
+  const auto &p = kit::pal();
+  char title[24];
+  snprintf(title, sizeof title, "Channel %d", ch);
+  kit::header(title, "Last 60 s  |  20 MHz overlap estimate");
+  static const char *const keys[] = {"Observed WiFi rate", "Listening time", "On-channel APs", "Overlapping APs"};
+  char values[4][28];
+  observedRate(ch, values[0], sizeof values[0]);
+  snprintf(values[1], sizeof values[1], "%.1f s", sample.listenMs / 1000.f);
+  snprintf(values[2], sizeof values[2], "%d", stats.onChannel);
+  snprintf(values[3], sizeof values[3], "%d", stats.nearby);
+  const int y = kit::infoTable(kit::contentTop(), keys, values, 4, 0);
+  rd::text(kit::fBody(), 16, y + 10, "Strongest nearby APs", p.text);
+  if (!stats.strongest[0]) rd::text(kit::fSmall(), 16, y + 39, "Waiting for beacons", p.text2);
+  for (int i = 0; i < 3 && stats.strongest[i]; ++i) {
+    const auto &ap = *stats.strongest[i];
+    char apName[36], facts[32];
+    snprintf(facts, sizeof facts, "Ch %d  %d dBm", ap.channel, ap.rssi);
+    rd::text(kit::fSmall(), 16, y + 38 + 26 * i, kit::fit(kit::fSmall(),
+        ap.ssid[0] ? ap.ssid : "Hidden network", W - 153, apName, sizeof apName), p.text2);
+    rd::textRight(FONT_MONO, W - 16, y + 38 + 26 * i, facts, p.text);
+  }
+  kit::footer("channel", "compare", true);
+}
+
+void drawChannelComparison() {
+  collectChannelStats();
+  if (channelView == ChannelView::Detail) { channelDetail(); return; }
+  const auto range = sniffChannels();
+  kit::header("Channel comparison", "60 s RX history  |  Hold knob to save");
+  kit::list(channelSelected - range.first, channelTop, range.last - range.first + 1, comparisonRow);
+  kit::footer("channel", "details", true);
 }
 
 // Overlap-weighted crowding of channel ch (lower = better).
@@ -324,10 +604,14 @@ const uint32_t HUMP_COLORS[] = {0x39FF14, 0x00D9FF, 0xFF304F, 0xB66CFF, 0xFFE500
                                 0xFF8A00, 0x2EE6A8, 0xFF5CC8, 0x6C8CFF, 0xEEEEEE};
 
 void chanDraw() {
-  if (chanWaterfall) {
+  if (channelView == ChannelView::Comparison || channelView == ChannelView::Detail) {
+    drawChannelComparison();
+    return;
+  }
+  if (channelView == ChannelView::Waterfall) {
     char sub[40];
     const WifiChannelRange channels = sniffChannels();
-    snprintf(sub, sizeof sub, "Ch %d-%d   |   Listening on %d", channels.first, channels.last, sniffChannel());
+    snprintf(sub, sizeof sub, "Ch %d-%d  |  Rx %d  |  Hold to compare", channels.first, channels.last, sniffChannel());
     kit::header("Channels", sub);
     drawWifiWaterfall(kit::contentTop(), kit::contentBottom() - kit::contentTop() - 9);
     kit::footer(nullptr, "channel graph", true);
@@ -335,15 +619,15 @@ void chanDraw() {
   }
   const kit::Pal &p = kit::pal();
   char sub[40];
-  if (wifiScansDone() == 0) {
-    kit::header("Channels", "2.4 GHz channel use");
+  if (!chanHasScan) {
+    kit::header("Channels", "2.4 GHz  |  Hold knob to compare");
     scanRangeText(sub, sizeof sub);
     kit::message(ICON_RADIO, dotsText("Scanning"), sub, kit::ink());
     kit::footer(nullptr, "waterfall", true);
     return;
   }
   const WifiChannelRange channels = wifiScanChannels();
-  snprintf(sub, sizeof sub, "%d networks   |   Ch %d-%d", wifiApCount(), channels.first, channels.last);
+  snprintf(sub, sizeof sub, "%d APs  |  Ch %d-%d  |  Hold to compare", wifiApCount(), channels.first, channels.last);
   kit::header("Channels", sub);
   const AAFont &fs = kit::fSmall();
   const int x0 = 44, x1 = W - 12, yTop = kit::contentTop() + 6, yBot = 326;
@@ -426,5 +710,5 @@ void chanDraw() {
 
 const AppSpec WIFI_SCAN_APP = {scanEnter, scanExit,  scanDraw,  scanTick, scanMove,
                                scanSelect, scanBack, scanAwake, scanHold};
-const AppSpec WIFI_CHANNELS_APP = {chanEnter, chanExit, chanDraw, chanTick, nullptr, chanSelect, nullptr,
-                                   [] { return true; }};
+const AppSpec WIFI_CHANNELS_APP = {chanEnter, chanExit, chanDraw, chanTick, chanMove, chanSelect, chanBack,
+                                   [] { return true; }, chanHold};
