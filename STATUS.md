@@ -21,6 +21,24 @@
 - A physical SD removal and reinsertion is still pending. The polling
   transitions passed a native C++ test with a simulated card.
 
+## Low-power timeout (2026-12-12)
+- Display → Sleep timeout turns off the backlight, puts the panel to
+  sleep, clears the NeoPixel, and enters ESP32-S3 light sleep. The
+  current UI stays in memory. Live diagnostic views still stay awake.
+- Encoder movement, an encoder press, and BOOT wake the UI. An input
+  used to wake the display is consumed.
+- With the SD detect pin unwired, a timer briefly wakes the CPU for
+  the next card check (about every 1.5 seconds). A reported card
+  insertion or removal restores the display and shows the notification.
+  Timeout timing still starts when the saver begins, or at last
+  activity when the saver is disabled.
+- Peripheral boards share a powered rail. Total battery current
+  savings depend on the hardware and need an external meter.
+- Flashed on COM11 and verified light-sleep entry and a resumed UI in
+  a USB serial test. Physical wake controls and SD hotplug still need
+  on-device handling checks.
+  [ESP32-S3 sleep modes](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32s3/api-reference/system/sleep_modes.html)
+
 ## Battery power (2026-12-12)
 - Settings → Battery shows cell voltage, percentage, and gauge-estimated
   SOC trend. The top bar uses the same reading. The MAX17048 register
@@ -177,7 +195,7 @@
   Red, **Ghost White** (monochrome, = V2's look). **Mode: Dark / Light.**
   In light mode bright accents are darkened for text (`accentInk()`).
 - Settings groups (V2-style): **Display** (brightness, theme, mode,
-  layout, screen timeout, boot animation on/off, invert colors, rotate
+  layout, sleep timeout, boot animation on/off, invert colors, rotate
   180), **LED** (on/off, color = theme or fixed, brightness, effect
   solid/breathe/flash-on-input), **Storage** (card info, browse files,
   remount), **Battery** (MAX17048 telemetry), **System** (about,

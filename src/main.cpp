@@ -22,6 +22,8 @@
 #include "fuel_gauge.h"
 #include <WiFi.h>
 #include <esp_wifi.h>
+#include <esp_sleep.h>
+#include <driver/gpio.h>
 #include <Arduino_GFX_Library.h>
 #include <ESP32Encoder.h>
 #include <Adafruit_NeoPixel.h>
@@ -71,6 +73,7 @@ Adafruit_NeoPixel onboardPixel(1, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
 bool screenAsleep = false;
 uint32_t lastInputMs = 0;
 uint32_t ledFlashUntil = 0;
+bool sleptSinceTimeout = false;
 
 void ledShow(float level) { // level 0..1 on top of the LED brightness setting
   uint32_t c = ledColorRgb();
@@ -110,6 +113,13 @@ struct Button {
   bool lastRaw = HIGH, stable = HIGH, down = false, longFired = false;
   uint32_t lastChange = 0, downAt = 0;
   explicit Button(uint8_t p) : pin(p) {}
+
+  void discardWakePress() {
+    stable = lastRaw = digitalRead(pin);
+    lastChange = millis();
+    down = false;
+    longFired = false;
+  }
   // 0 = nothing, 1 = short click (on release), 2 = long press (while held).
   // Short fires on release so we can tell it apart from a long press; a quick
   // tap still registers immediately.
@@ -358,6 +368,62 @@ void setup() {
   Serial.println("Menu UI running.");
 }
 
+void wakeDisplay() {
+  screenAsleep = false;
+  lastInputMs = millis();
+  gfx->displayOn();
+  ledRefresh();
+  uiInvalidate();
+  uiTick();
+  rd::flushAll();
+  ledcWrite(PIN_TFT_BL, settings.brightness);
+  Serial.println("display: awake");
+}
+
+void wakeForNotification() {
+  if (screenAsleep) wakeDisplay();
+}
+
+void sleepUntilInputOrStorage() {
+  static constexpr gpio_num_t pins[] = {static_cast<gpio_num_t>(PIN_ENC_A), static_cast<gpio_num_t>(PIN_ENC_B),
+      static_cast<gpio_num_t>(PIN_ENC_SW), static_cast<gpio_num_t>(PIN_BOOT_BTN)};
+  gpio_int_type_t level[4] = {GPIO_INTR_LOW_LEVEL, GPIO_INTR_LOW_LEVEL,
+                            GPIO_INTR_LOW_LEVEL, GPIO_INTR_LOW_LEVEL};
+  for (int i = 0; i < 2; ++i)
+    if (!gpio_get_level(pins[i])) level[i] = GPIO_INTR_HIGH_LEVEL;
+
+  esp_err_t result = ESP_OK;
+  for (int i = 0; i < 4 && result == ESP_OK; ++i)
+    result = gpio_wakeup_enable(pins[i], level[i]);
+  if (result == ESP_OK) result = esp_sleep_enable_gpio_wakeup();
+  // DET is unwired. Wake the CPU for the next SD check without lighting the display.
+  if (result == ESP_OK)
+    result = esp_sleep_enable_timer_wakeup(max<uint32_t>(10, storagePollDelayMs()) * 1000ULL);
+  if (result == ESP_OK) result = esp_light_sleep_start();
+
+  for (gpio_num_t pin : pins) gpio_wakeup_disable(pin);
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+
+  bool controlWake = result == ESP_OK && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO;
+  if (result == ESP_OK && !sleptSinceTimeout) {
+    sleptSinceTimeout = true;
+    Serial.println("power: light sleep confirmed");
+  }
+  if (result != ESP_OK) {
+    // A control can become active before the CPU actually enters sleep.
+    for (int i = 0; i < 4; ++i)
+      controlWake |= gpio_get_level(pins[i]) == (level[i] == GPIO_INTR_HIGH_LEVEL);
+    if (!controlWake) delay(25); // SDK veto: keep checking storage without busy-spinning
+  }
+  if (controlWake) {
+    lastEncoderCount = encoder.getCount();
+    selectBtn.discardWakePress();
+    backBtn.discardWakePress();
+    wakeDisplay();
+  }
+}
+
 // Any input: wakes the screen / ends the screen saver (and is swallowed),
 // or else counts as activity.
 bool inputWake() {
@@ -370,10 +436,7 @@ bool inputWake() {
     swallowed = true;
   }
   if (screenAsleep) {
-    screenAsleep = false;
-    uiInvalidate();
-    uiTick(); // frame ready before the light comes on
-    ledcWrite(PIN_TFT_BL, settings.brightness);
+    wakeDisplay();
     swallowed = true;
   }
   return swallowed;
@@ -414,12 +477,19 @@ void loop() {
   if (!keepAwake && timeoutS && !screenAsleep && timeoutArmed &&
       millis() - timeoutAnchor >= timeoutS * 1000UL) {
     screenAsleep = true;
+    sleptSinceTimeout = false;
     saverStop();
     ledcWrite(PIN_TFT_BL, 0);
+    onboardPixel.clear();
+    onboardPixel.show();
+    gfx->displayOff();
     Serial.println("display: off");
   }
+  if (screenAsleep) {
+    sleepUntilInputOrStorage();
+    return;
+  }
   ledTick();
-  if (screenAsleep) return;
   if (saverActive()) saverTick();
   else uiTick();
 }

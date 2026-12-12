@@ -101,6 +101,7 @@ void uiHold(int which); // long-press: 0 = knob, 1 = BOOT (only apps use it)
 void uiTick();          // redraws if something changed (and runs icon animations)
 void uiTimeFrames();    // log the next 20 render and flush times
 void uiInvalidate();    // force a full redraw
+void wakeForNotification(); // power on a timed-out display when a toast is posted
 // Notification banner that slides in at the top for ~3 s. A leading '!'
 // marks an error (red banner). icon = 3-size icon set, or nullptr.
 void uiToast(const char *msg, const AlphaMask *icon = nullptr);

@@ -90,6 +90,11 @@ bool storageMount() {
   return true;
 }
 
+uint32_t storagePollDelayMs() {
+  const uint32_t elapsed = millis() - lastPoll;
+  return elapsed < POLL_MS ? POLL_MS - elapsed : 0;
+}
+
 bool storagePoll() {
   const uint32_t now = millis();
   if (now - lastPoll < POLL_MS) return false;
