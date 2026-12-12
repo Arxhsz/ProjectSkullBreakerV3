@@ -320,14 +320,13 @@ silkscreen labels of the specific board.
   the GitHub repo; other machines stay in sync via `git pull` / `git push`.
 - **v3 starts fresh — not ported from v1/v2.** User decided 2026-12-09.
   `docs/PRIOR_VERSIONS.md` is reference only.
-- **TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus**
-  with per-device CS (and CE for radios). Never assert two CS lines at once.
+- TFT and SD on SPI2 (SCK 12, MOSI 11, MISO 13). All three NRF24s on SPI3 (SCK 40, MOSI 41, MISO 42).
 - **SD CS moved GPIO48 → GPIO9** (2026-12-10) because GPIO48 is the
   onboard NeoPixel. I2C SCL moved GPIO9 → GPIO18 to free it (I2C not
   wired yet). `include/pins.h` is authoritative.
 
 ## NRF24 wiring
-Prepared all radio CE low and CSN high before display and SD startup. COM11 upload verified. Display and SD OK, NRF24 #1–3 NC. Wire radio 1 per docs/nrf24-wiring.md with all power off, then check boot before adding others. Separate WiFi netstack callback error 12308 logged during boot despite MAC check passing.
+COM11 flashed. SPI3 initialized successfully, display and SD passed. All three radios reported NC. Power off, wire radio 1 per docs/nrf24-wiring.md and verify detection before adding the others. Prior WiFi callback error did not recur in this boot.
 
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the
@@ -339,7 +338,7 @@ Prepared all radio CE low and CSN high before display and SD startup. COM11 uplo
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
 3. Then, as the user decides: wire the NRF24L01 radios (one per commit,
-   shared SPI bus, check bulk capacitor needs for PA/LNA modules), or
+   dedicated SPI3 bus, check bulk capacitor needs for PA/LNA modules), or
    build real screens behind the module placeholders.
 4. Confirm the exact rotary encoder model.
 

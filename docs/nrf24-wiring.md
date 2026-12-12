@@ -9,14 +9,16 @@ Use the signal names if your module differs. The table uses ESP32-S3 GPIO number
 | 2 VCC | 3.3 V | 3.3 V | 3.3 V |
 | 3 CE | 4 | 6 | 15 |
 | 4 CSN | 5 | 7 | 16 |
-| 5 SCK | 12 | 12 | 12 |
-| 6 MOSI | 11 | 11 | 11 |
-| 7 MISO | 13 | 13 | 13 |
+| 5 SCK | 40 | 40 | 40 |
+| 6 MOSI | 41 | 41 | 41 |
+| 7 MISO | 42 | 42 | 42 |
 | 8 IRQ | unused | unused | unused |
 
 1. Disconnect battery, charger, USB and regulator power before wiring.
 2. Start with radio 1. Keep SPI wires short. The display and SD card
-   stay connected. Only SCK, MOSI and MISO are shared data signals.
+   stay on SPI2 (SCK 12, MOSI 11, MISO 13). All three radios share SPI3
+   (SCK 40, MOSI 41, MISO 42). Remove any old radio connections to
+   GPIO12/11/13 before connecting SPI3. Keep CE and CSN separate.
 3. Use a regulated 3.3 V supply with a common ground. Verify polarity
    and rail voltage before connecting VCC. Never parallel regulator
    outputs or feed external 3.3 V into a USB-powered dev board.
