@@ -32,3 +32,5 @@ void filesAppStorageChanged();
 extern const AppSpec BATTERY_APP;
 
 extern const AppSpec RADIOS_APP;
+
+extern const AppSpec RF_SPECTRUM_APP, RF_NOISE_APP, RF_BANDS_APP, RF_ESB_APP;

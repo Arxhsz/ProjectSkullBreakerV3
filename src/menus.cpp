@@ -274,6 +274,34 @@ static const MenuItem BLE_ITEMS[] = {
 static const Menu BLE_MENU = {"Bluetooth", "Bluetooth Low Energy", BLE_ITEMS,
                               COUNT(BLE_ITEMS), MenuLayout::Cards};
 
+static const MenuItem RF_RX_ITEMS[] = {
+    {"Spectrum scanner", "Live bars and waterfall", ItemKind::App, &RF_SPECTRUM_APP},
+    {"Noise analyzer", "Band activity over time", ItemKind::App, &RF_NOISE_APP},
+    {"Channel activity", "WiFi, BLE and Zigbee bands", ItemKind::App, &RF_BANDS_APP},
+    {"ESB receiver", "V2 diagnostic frames", ItemKind::App, &RF_ESB_APP},
+};
+static const Menu RF_RX_MENU = {"Receivers", "2.4 GHz  /  Listen only", RF_RX_ITEMS,
+                                COUNT(RF_RX_ITEMS), MenuLayout::NumberedList};
+static const MenuItem RF_PREVIEWS[] = {
+    {"Protokill", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"ESB replay", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"MouseJack scan", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"MouseJack inject", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"BT noise test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"WiFi noise test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"BT + BLE test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"BT + WiFi test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"All band test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"Packet flood", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+};
+static const Menu RF_PREVIEW_MENU = {"Attacks", "Interface only - inert", RF_PREVIEWS,
+                                     COUNT(RF_PREVIEWS), MenuLayout::NumberedList};
+static const MenuItem RF_ITEMS[] = {
+    {"Receivers", "Live activity", ItemKind::Submenu, &RF_RX_MENU, ICON_RADIO},
+    {"Attacks", "Interface previews", ItemKind::Submenu, &RF_PREVIEW_MENU, ICON_ATTACK},
+};
+static const Menu RF_MENU = {"2.4 GHz", "NRF24  /  SPI3", RF_ITEMS, COUNT(RF_ITEMS), MenuLayout::Cards};
+
 // =============================================================== Settings
 static const MenuItem SETTINGS_ITEMS[] = {
     {"Display", "Brightness, theme, layout", ItemKind::Submenu, &DISPLAY_MENU, ICON_DISPLAY},
@@ -290,7 +318,7 @@ static const Menu SETTINGS_MENU = {"Settings", "Configure the device", SETTINGS_
 static const MenuItem MAIN_ITEMS[] = {
     {"WiFi", "Wireless networks", ItemKind::Submenu, &WIFI_MENU, ICON_WIFI},
     {"Bluetooth", "Bluetooth tools", ItemKind::Submenu, &BLE_MENU, ICON_BLUETOOTH},
-    {"2.4 GHz", "NRF24 radios", ItemKind::Placeholder, nullptr, ICON_RADIO},
+    {"2.4 GHz", "NRF24 radios", ItemKind::Submenu, &RF_MENU, ICON_RADIO},
     {"Tools", "Utilities", ItemKind::Placeholder, nullptr, ICON_TOOLS},
     {"Files", "Browse the SD card", ItemKind::App, &FILES_APP, ICON_FOLDER},
     {"Settings", "Display, LED, storage", ItemKind::Submenu, &SETTINGS_MENU, ICON_SETTINGS},

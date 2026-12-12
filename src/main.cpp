@@ -262,6 +262,7 @@ void handleSerial() {
         uiInvalidate();
         break;
       case 'r':
+        uiBegin(); // release any active receiver before boot probes
         runIntro(false);
         uiInvalidate();
         break;

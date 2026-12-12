@@ -44,3 +44,32 @@ controller is now off. Active means the controller is running. These
 checks do not establish network connectivity or test antenna performance.
 
 Press the knob to repeat all five checks. BOOT returns to Settings.
+
+## 2.4 GHz receivers
+
+Open **2.4 GHz → Receivers**. Each view checks SPI3 again and uses the
+modules that answer. The radio configuration is receive-only with automatic
+acknowledgement disabled. Leaving a view lowers CE and powers down the
+receiver chips. This does not disconnect the module power rail.
+
+- **Spectrum scanner** sweeps channels 0 through 125 (2400–2525 MHz).
+  Turn to inspect a channel and press for a larger waterfall. The newest
+  sample is at the top. Color progresses from teal to yellow to red with
+  increasing detector hit rate.
+- **Noise analyzer** plots the band mean and the busiest channel's hit
+  rate over time, with the same waterfall below. Press to pause or resume.
+- **Channel activity** groups readings by nearby frequency ranges. Turn
+  between WiFi, BLE advertising and Zigbee. Press to pause or resume.
+  Overlapping bands can all respond to the same signal.
+- **ESB receiver** counts V2 SBT2 diagnostic frames per receiver. Turn to
+  choose the test channel (initially 76) and press to reset. Counts are
+  per module, so one frame can appear on multiple receivers. No payloads
+  are retained.
+
+One hit means the NRF24L01+ received power detector tripped during a
+sample. Percentages describe samples with hits. They cannot establish
+signal strength in dBm, decode a protocol, or identify a device. See the
+[Nordic specification, section 6.4](https://docs-be.nordicsemi.com/bundle/nRF24L01P_PS_v1.0/raw/resource/enus/nRF24L01P_PS_v1.0.pdf#page=25).
+The [ESP32-DIV feature list](https://github.com/cifertech/ESP32-DIV)
+and local V2 scanner, waterfall and SBT2 test format informed these views.
+The Attacks menu uses only inert preview items.

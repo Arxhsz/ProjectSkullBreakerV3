@@ -1,5 +1,8 @@
 # WIP handoff log (live — another AI can resume from here)
 
+## 2026-12-12 — Passive 2.4 GHz receivers
+All three NRF24s passed SPI3 on COM11. Flashed 2.4 GHz Receivers (spectrum, expanded waterfall, noise, channel groups, V2 SBT2 counters) and ten inert Attacks previews. Verified all views and energy hits on hardware. Mock tests passed all eight module combinations, channel coverage, SBT2 filtering and shutdown. Next check reception with a known V2 diagnostic source. Energy bins do not identify devices or protocols.
+
 ## 2026-12-12 — Radio diagnostics
 Settings → Radios checks SPI3 on entry. Press to retest all five. COM11 boot, screen and knob recheck verified WiFi and BLE idle, NRF24 #1 online, #2 and #3 offline (FF/FF at 4 MHz and 1 MHz). Mock tests passed for slow retry, missing device, bus failure, restoration and recovery. Power off and check supply, ground, CSN 7/16 and the shared SPI3 branches to #2 and #3. Recheck after power-up.
 
