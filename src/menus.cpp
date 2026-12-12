@@ -95,7 +95,7 @@ static const MenuItem DISPLAY_ITEMS[] = {
     {"Screen saver", "Animation when idle", ItemKind::Option, &SAVER, ICON_SAVER},
     {"Saver starts", "Idle time before the saver", ItemKind::Option, &SAVER_WAIT, ICON_CLOCK},
     {"Preview saver", "Any input to exit", ItemKind::Action, &SAVER_PREVIEW, ICON_PLAY},
-    {"Screen off", "Delay after saver or last input", ItemKind::Option, &TIMEOUT, ICON_POWER},
+    {"Sleep timeout", "Delay after saver or last input", ItemKind::Option, &TIMEOUT, ICON_POWER},
     {"Boot animation", "Skull splash at power on", ItemKind::Toggle, &SPLASH, ICON_BOOT},
     {"Invert colors", "If colors look inverted", ItemKind::Toggle, &INVERT, ICON_APPEARANCE},
     {"Rotate 180", "If the screen is upside down", ItemKind::Toggle, &ROTATE, ICON_ROTATE},

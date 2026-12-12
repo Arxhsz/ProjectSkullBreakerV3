@@ -387,3 +387,19 @@ Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
 - Flashed on COM11 and checked the Battery screen. The gauge was
   unavailable on the test setup, so live telemetry and charge operation
   still need the physical cell and charger connections verified.
+
+## 2026-12-12 — Low-power timeout
+
+- Kept saver-based timeout timing and the stay-awake behavior of live
+  diagnostics. Changed the idle path to explicit light sleep with
+  per-pin GPIO wake and a timer scheduled at the SD poll deadline.
+- Disabled the panel, backlight and NeoPixel before sleeping. Restored
+  the current frame before turning on the backlight. The first wake
+  input is consumed and SD toasts also wake a timed-out display.
+- Native mocks exercised timer-only wake, notification wake, GPIO
+  press swallowing and the fallback when the SDK rejects sleep.
+  Physical SD hotplug still needs hands-on verification.
+- PlatformIO built and flashed successfully on COM11. Serial emitted
+  display off, power light sleep confirmed and display awake. Took a
+  framebuffer capture after resume. Battery screen still showed gauge
+  unavailable in the USB setup. Flash 93.4%, static RAM 38.3%.

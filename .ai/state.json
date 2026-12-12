@@ -8,7 +8,7 @@
   "wifi_waterfall_reference": "Project-SKULLBREAKER-v2 d537fe3, src/ui/MainMenu.cpp and src/wifi/WifiTools.cpp",
   "wifi_channels_controls": "Press to toggle graph and waterfall. Hold for comparison, then hold again to save the last 60 seconds of dwell-normalized channel data.",
   "wifi_channel_plan": "Discovery and receive-only hopping use the ESP32-S3 driver's configured country range.",
-  "display_timeout_anchor": "Screen saver start when enabled, otherwise last activity.",
+  "display_timeout_anchor": "Sleep timeout starts when the screen saver begins, or at last activity when the saver is disabled.",
   "wifi_attacks_icon": "Lightning bolt centered in split WiFi arcs.",
   "mac_vendor_database": "59,313 IEEE MA-L, MA-M, MA-S and IAB prefixes embedded in flash; longest prefix first.",
   "bluetooth_sniffers": "Seven receive-only views with radar bands, fading dots and a 24-second RSSI history. Company ID filter supports signal, connectable status and 16-bit service UUID.",
@@ -113,18 +113,20 @@
     "serial_port": "COM11",
     "bluetooth": "Verified live radar and details, the 24-second trace, filter controls, and SD snapshot comparison on COM11.",
     "sd": "Files listed the card's root directories following a detected disconnect during serial verification. Controlled physical hotplug remains to be tested.",
-    "flash_percent": 93.1,
+    "flash_percent": 93.4,
     "static_ram_percent": 38.3,
     "wifi": "Verified channel graph, waterfall, live comparison/details, and a temporary SSID pin plus scan trend on COM11.",
     "files": "Verified checkbox selection on a mixed folder/file list, inline actions, single-item rename, select all and clear all, and canceling delete on COM11. No files were changed during the check.",
     "icons": "Verified three-contact microSD, warning and curved arrows on COM11. The removed X status mask was verified in generated assets and the firmware binary.",
     "radio_snapshots": "Verified WiFi save, reopen and per-channel selection, plus BLE save, reopen and two-snapshot comparison on COM11.",
-    "fuel_gauge": "COM11 flash verified. The gauge was unavailable on the board; live cell telemetry awaits wiring. Conversion and recovery passed on a mock I2C bus."
+    "fuel_gauge": "COM11 flash verified. The gauge was unavailable on the board; live cell telemetry awaits wiring. Conversion and recovery passed on a mock I2C bus.",
+    "sleep": "COM11 confirmed timeout, actual light sleep, and display resume. Physical control wake and SD hotplug await a hands-on check."
   },
   "file_actions": "Hold to start checkbox mode on the highlighted row or to exit. Turn and press to check rows, double press to focus in-place actions. Rename requires one checked item, while delete accepts multiple and requires confirmation.",
   "status_bar": "Mirrored outline microSD with three evenly spaced contacts and SD lettering beside the skull. Mounted is high contrast and removed shows a red X inside the card.",
   "wifi_pins": "Hold in access point details. Names persist in NVS; 16 full-scan RSSI readings use RAM.",
   "radio_snapshots": "Versioned aggregate .sb3 summaries. Hold knob in WiFi comparison or hold BOOT in BLE Analyzer, Radar or Nearby Advertisers. In Files, open one or select two of the same radio to compare.",
   "battery_fuel_gauge": "MAX17048 at 0x36. SDA GPIO8, SCL GPIO18. Settings and status-bar telemetry.",
-  "battery_power_setup": "Confirm blue TP-series charger, cell label, and the TPS63802 module's measured output before power wiring. See docs/power-setup.md."
+  "battery_power_setup": "Confirm blue TP-series charger, cell label, and the TPS63802 module's measured output before power wiring. See docs/power-setup.md.",
+  "sleep_timeout": "ESP32-S3 light sleep with panel and LED off. Encoder or BOOT resumes the UI, and timer-driven SD polling wakes the screen on a storage notification."
 }

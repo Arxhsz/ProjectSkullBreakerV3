@@ -717,6 +717,7 @@ void uiToast(const char *msg, const AlphaMask *icon) {
   toastIcon = icon;
   toastStart = millis();
   invalidate();
+  wakeForNotification();
 }
 
 void uiMove(int steps) {

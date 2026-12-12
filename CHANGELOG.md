@@ -442,3 +442,10 @@ any single AI's context window.
   to the sampled percentage.
 - Documented the module connections and charger identification needed
   for the physical power setup.
+
+## 2026-12-12 (light-sleep timeout) — Codex
+
+- Changed Display timeout from backlight-only blanking to ESP32-S3
+  light sleep, with the panel and NeoPixel off.
+- Added input wake without replaying the input. SD insertion and
+  removal notifications restore the display after timer checks.
