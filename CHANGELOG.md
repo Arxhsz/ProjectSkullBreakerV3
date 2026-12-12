@@ -470,3 +470,7 @@ GPIO39 now senses the divider active-high with pull-down. COM11 flash verified. 
 ## 2026-12-12 — System notices and sleep countdown
 
 USB and SD notices share the gap between status icons for 2 s. App feedback uses the footer for 2.6 s. Notifications restart idle timing. Battery shows three-decimal cell voltage, session low/high since boot or gauge recovery, trend, USB and time to light sleep. A five-second warning appears in the bar or over the saver. COM11 upload verified. Serial J previews USB status. Captured USB connected with all icons visible at 97% and 4.196 V. Host timer tests passed. Matrix saver counted from 5 to 1 and COM11 confirmed light sleep.
+
+## 2026-12-12 — Center status notices and fade the bolt
+
+Hardware messages use a centered pill at x=160 for 2.2 s, with 260 ms eased fades. The battery and percent stay fixed. The 15 px lightning slot fades together with the green tint. Verified COM11 upload and USB connected preview at 98%. Host tests passed both fades and measured all labels against 100% plus the bolt.

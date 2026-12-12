@@ -77,7 +77,41 @@ void invalidate() {
 // Short hardware events share the empty center of the status bar.
 char systemMsg[32] = "";
 uint32_t systemStart = 0;
-constexpr uint32_t SYSTEM_MS = 2000;
+constexpr uint32_t SYSTEM_MS = 2200, FADE_MS = 260;
+uint8_t noticeAlpha, chargeAlpha;
+uint32_t barFrame;
+
+uint8_t easeAlpha(uint32_t elapsed) {
+  if (elapsed >= FADE_MS) return 255;
+  const float t = float(elapsed) / FADE_MS;
+  return uint8_t(255.f * t * t * (3.f - 2.f * t) + 0.5f);
+}
+
+// Track only opacity. No status item changes position during a transition.
+bool updateBar(uint32_t now) {
+  const auto &gauge = fuelGaugeReading();
+  const bool charging = chargerInputPresent() && gauge.state == GaugeState::Ready &&
+                        gauge.rateTenths > 0;
+  static bool target = charging;
+  static uint8_t from = charging ? 255 : 0;
+  static uint32_t changedAt = now;
+  if (charging != target) {
+    from = chargeAlpha;
+    target = charging;
+    changedAt = now;
+  }
+  if (now - barFrame < 16) return false;
+  barFrame = now;
+  const int end = target ? 255 : 0;
+  const uint8_t charge = from + (end - from) * easeAlpha(now - changedAt) / 255;
+  const uint32_t age = now - systemStart;
+  if (age >= SYSTEM_MS) systemMsg[0] = 0;
+  const uint8_t notice = systemMsg[0] ? easeAlpha(min(age, SYSTEM_MS - age)) : 0;
+  if (charge == chargeAlpha && notice == noticeAlpha) return false;
+  chargeAlpha = charge;
+  noticeAlpha = notice;
+  return true;
+}
 
 char toastMsg[48] = "";
 uint32_t toastStart = 0;
@@ -191,18 +225,30 @@ uint16_t batteryColor(const FuelReading &gauge, uint16_t gray, bool light, bool 
 
 void battery(int rightX, int cy, uint16_t gray, const AAFont &f) {
   const auto &gauge = fuelGaugeReading();
-  // The gauge trend can stay positive after unplugging. Require USB too.
-  const bool charging = chargerInputPresent() && gauge.state == GaugeState::Ready &&
-                        gauge.rateTenths > 0;
-  const uint16_t c = batteryColor(gauge, gray, settings.mode == MODE_LIGHT, charging);
-  if (charging) {
-    // 10 x 14 bolt, one horizontal span per row.
-    static constexpr uint8_t start[] = {6,5,4,3,2,1,0,0,4,3,3,2,2,1};
-    static constexpr uint8_t width[] = {2,3,3,4,4,4,10,9,4,4,3,3,2,2};
-    for (int y = 0; y < 14; ++y)
-      rd::fillRect(rightX - 10 + start[y], cy - 7 + y, width[y], 1, c);
-    rightX -= 15;
+  const bool light = settings.mode == MODE_LIGHT;
+  const uint16_t green = batteryColor(gauge, gray, light, true);
+  const uint16_t c = rd::blend(green, batteryColor(gauge, gray, light, false), chargeAlpha);
+  if (chargeAlpha) {
+    // Anti-aliased 10 x 14 bolt in its own fixed slot.
+    static constexpr uint8_t pixels[] = {
+      0,0,0,0,0,0,65,182,0,0,
+      0,0,0,0,0,72,248,199,0,0,
+      0,0,0,0,71,248,255,106,0,0,
+      0,0,0,70,248,255,250,20,0,0,
+      0,0,70,248,255,255,167,0,0,0,
+      0,68,248,255,255,255,75,0,0,0,
+      49,248,255,255,255,255,255,255,255,157,
+      157,255,255,255,255,255,255,255,248,49,
+      0,0,0,75,255,255,255,248,68,0,
+      0,0,0,167,255,255,248,70,0,0,
+      0,0,20,250,255,248,70,0,0,0,
+      0,0,106,255,248,71,0,0,0,0,
+      0,0,199,248,72,0,0,0,0,0,
+      0,0,182,65,0,0,0,0,0,0
+    };
+    rd::mask({pixels, 10, 14}, rightX - 10, cy - 7, green, chargeAlpha);
   }
+  rightX -= 15;
   constexpr int bw = 22, bh = 11;
   const int bx = rightX - bw - 2, by = cy - bh / 2;
   rd::strokeRoundRect(bx, by, bw, bh, 2, 1, c);
@@ -227,7 +273,8 @@ void statusBar() {
       (sd ? (light ? p.text : hex(0xFFFFFF)) : p.text3);
   // Modern: a defined bar (subtle fill + hairline) so it doesn't float.
   const int cy = BAR_H / 2 - 1;
-  rd::fillRect(0, 0, W, BAR_H, rd::blend(p.surf, p.bg, 120));
+  const uint16_t bar = rd::blend(p.surf, p.bg, 120);
+  rd::fillRect(0, 0, W, BAR_H, bar);
   rd::fillRect(0, BAR_H - 1, W, 1, p.line);
   constexpr int logoX = 14;
   rd::mask(LOGO_SMALL, logoX, cy - LOGO_SMALL.h / 2, light ? INK() : A());
@@ -241,8 +288,14 @@ void statusBar() {
     char buf[32];
     char countdown[24];
     snprintf(countdown, sizeof countdown, "Sleep in %ds", remaining);
-    rd::textCentered(FONT_SMALL, (left + right) / 2, cy - rd::lineHeight(FONT_SMALL) / 2,
-                     fit(FONT_SMALL, systemMsg[0] ? systemMsg : countdown, right - left, buf, sizeof buf), p.text);
+    const int room = 2 * min(W / 2 - left, right - W / 2);
+    const char *text = fit(FONT_SMALL, systemMsg[0] ? systemMsg : countdown, room - 16, buf, sizeof buf);
+    const int width = (rd::textWidth(FONT_SMALL, text) + 17) & ~1;
+    const uint8_t alpha = systemMsg[0] ? noticeAlpha : 255;
+    const uint16_t fill = rd::blend(p.surfSel, bar, alpha);
+    rd::fillRoundRect((W - width) / 2, cy - 11, width, 22, 11, fill);
+    rd::textCentered(FONT_SMALL, W / 2, cy - rd::lineHeight(FONT_SMALL) / 2,
+                     text, rd::blend(p.text, fill, alpha));
   }
 }
 
@@ -753,6 +806,7 @@ void uiBegin() {
 void uiSystemNotice(const char *msg) {
   snprintf(systemMsg, sizeof systemMsg, "%s", msg);
   systemStart = millis();
+  noticeAlpha = 0;
   invalidate();
   wakeForNotification();
 }
@@ -862,9 +916,10 @@ void uiTick() {
     invalidate();
     nextAnimAt = now + hoverAnim->frameMs - (now - animStart) % hoverAnim->frameMs;
   }
-  if (systemMsg[0] && now - systemStart >= SYSTEM_MS) {
-    systemMsg[0] = 0;
-    invalidate();
+  const bool barChanged = updateBar(millis());
+  if (barChanged && (!dirty || listMove.rowAt)) {
+    statusBar();
+    if (!dirty) rd::flush();
   }
   if (toastMsg[0] && millis() - toastStart >= T_TOAST) {
     toastMsg[0] = 0;
