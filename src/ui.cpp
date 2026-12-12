@@ -172,8 +172,34 @@ void swatch(float cx, float cy, float r, uint32_t rgb, uint16_t ringBg) {
 }
 
 // --------------------------------------------------------- chrome: status
-void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
+uint16_t batteryColor(const FuelReading &gauge, uint16_t gray, bool light, bool charging) {
+  if (gauge.state != GaugeState::Ready) return gray;
+  if (charging) return light ? hex(0x007A41) : hex(0x45EF91);
+
+  const uint16_t yellow = light ? hex(0x906C00) : hex(0xFFDC42);
+  const uint16_t orange = light ? hex(0xBD5000) : hex(0xFF902E);
+  const uint16_t red = light ? hex(0xC51D32) : hex(0xFF4050);
+  const int pct = gauge.percent;
+  if (pct >= 80) return gray;
+  if (pct >= 45) return rd::blend(gray, yellow, (pct - 45) * 255 / 35);
+  if (pct >= 25) return rd::blend(yellow, orange, (pct - 25) * 255 / 20);
+  if (pct > 10) return rd::blend(orange, red, (pct - 10) * 255 / 15);
+  return red;
+}
+
+void battery(int rightX, int cy, uint16_t gray, const AAFont &f) {
   const auto &gauge = fuelGaugeReading();
+  // Positive net SOC trend is an estimate, independent of USB presence.
+  const bool charging = gauge.state == GaugeState::Ready && gauge.rateTenths > 0;
+  const uint16_t c = batteryColor(gauge, gray, settings.mode == MODE_LIGHT, charging);
+  if (charging) {
+    // 10 x 14 bolt, one horizontal span per row.
+    static constexpr uint8_t start[] = {6,5,4,3,2,1,0,0,4,3,3,2,2,1};
+    static constexpr uint8_t width[] = {2,3,3,4,4,4,10,9,4,4,3,3,2,2};
+    for (int y = 0; y < 14; ++y)
+      rd::fillRect(rightX - 10 + start[y], cy - 7 + y, width[y], 1, c);
+    rightX -= 15;
+  }
   constexpr int bw = 22, bh = 11;
   const int bx = rightX - bw - 2, by = cy - bh / 2;
   rd::strokeRoundRect(bx, by, bw, bh, 2, 1, c);
