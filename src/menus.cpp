@@ -279,7 +279,7 @@ static const MenuItem SETTINGS_ITEMS[] = {
     {"Display", "Brightness, theme, layout", ItemKind::Submenu, &DISPLAY_MENU, ICON_DISPLAY},
     {"LED", "Onboard status light", ItemKind::Submenu, &LED_MENU, ICON_LED},
     {"Storage", "microSD card", ItemKind::Submenu, &STORAGE_MENU, ICON_SD},
-    {"Battery", "Fuel gauge", ItemKind::Placeholder, nullptr, ICON_BATTERY},
+    {"Battery", "Cell charge and voltage", ItemKind::App, &BATTERY_APP, ICON_BATTERY},
     {"System", "About, restart, reset", ItemKind::Submenu, &SYSTEM_MENU, ICON_SYSTEM},
 };
 static const Menu SETTINGS_MENU = {"Settings", "Configure the device", SETTINGS_ITEMS,
