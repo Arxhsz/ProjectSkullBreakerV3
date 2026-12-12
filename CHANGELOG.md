@@ -426,3 +426,11 @@ any single AI's context window.
   card with an X in its body.
 - Cleaned up the boot warning triangle and the curved arrows used for
   rotation, remounting and restoring defaults.
+
+## 2026-12-11 (radio comparison and snapshots) — Codex
+
+- Added WiFi channel comparison with normalized receive activity, overlap
+  counts and strongest APs. Added persisted SSID pins and scan history.
+- Updated BLE Radar with freshness, vendor and a sampled signal trend.
+  Added advertisement filters for RSSI, connectable status and 16-bit services.
+- Added versioned aggregate SD snapshots with Files viewing and comparison.

@@ -343,3 +343,32 @@ Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
   the three-contact status icon and Storage menu variant, the X variant
   in Format, and the new warning and rotate icons in Display. Physical
   SD removal was outside this serial check.
+
+## 2026-12-11 — WiFi and BLE diagnostics
+
+- Kept the graph/waterfall press behavior. Channel comparison shares
+  its passive receiver with waterfall. The callback counts good RX
+  reports by physical channel before queue pressure can drop them.
+  A bounded per-visit ring sums observations and listening time over
+  the last minute. The front end shows rates per tuned second and a
+  20 MHz overlap estimate from recent beacons.
+- Added NVS SSID pins, 16-scan histories, and a rescan action in access
+  point details. Added BLE callback timestamps and per-address signal
+  histories. Radar reads vendor, freshness and proximity in one panel.
+- Company ID Filter supports optional RSSI, connectability and 16-bit
+  service filters. The receiver deduplicates up to eight 16-bit IDs
+  across each advertiser's received service fields.
+- Added versioned aggregate .sb3 snapshots, unique paths, temporary
+  staging and validated parsing. Files opens a snapshot or compares a
+  checked pair from the same radio. The temporary native mock passed
+  save/load, per-dwell rate, invalid input and failed-write cleanup.
+- Verified the GitHub API reports private visibility and main default.
+- Native history checks passed clipping at the 60-second boundary,
+  timer wrap, BLE expiration and gaps. The final firmware flashed and
+  verified on COM11, using 93.0% of the app partition and 38.3% of
+  static RAM. Live checks covered the graph, waterfall, comparison,
+  nearby AP details, BLE proximity and filters, and a test SSID pin.
+  Saved and compared two BLE snapshots on the SD card, then removed
+  the test copies and verified the original empty folder was restored.
+- Saved and reopened a WiFi snapshot on the card and verified that
+  turning the knob changed the recorded per-channel receive rate.
