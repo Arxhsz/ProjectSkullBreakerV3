@@ -486,3 +486,7 @@ Prepared all radio CE low and CSN high before display and SD startup. COM11 uplo
 ## 2026-12-12 — Dedicated SPI3
 
 TFT and SD on SPI2 (SCK 12, MOSI 11, MISO 13). All three NRF24s on SPI3 (SCK 40, MOSI 41, MISO 42). COM11 flashed. SPI3 initialized successfully, display and SD passed. All three radios reported NC. Power off, wire radio 1 per docs/nrf24-wiring.md and verify detection before adding the others. Prior WiFi callback error did not recur in this boot.
+
+## 2026-12-12 — Radio diagnostics
+
+Settings → Radios checks SPI3 on entry. Press to retest all five. COM11 boot, screen and knob recheck verified WiFi and BLE idle, NRF24 #1 online, #2 and #3 offline (FF/FF at 4 MHz and 1 MHz). Mock tests passed for slow retry, missing device, bus failure, restoration and recovery. Power off and check supply, ground, CSN 7/16 and the shared SPI3 branches to #2 and #3. Recheck after power-up.

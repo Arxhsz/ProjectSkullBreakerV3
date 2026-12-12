@@ -30,3 +30,17 @@ Use the signal names if your module differs. The table uses ESP32-S3 GPIO number
    Power off before adding each subsequent radio. A missing radio reports
    NC. The boot probe verifies SPI register access only. It cannot verify
    CE wiring, antenna operation or sustained supply capacity.
+
+## Settings → Radios
+
+The three external modules share SPI3. Opening this page checks each
+module's register readback independently. A failed 4 MHz check retries at 1 MHz. A 1 MHz label identifies a slower pass. Online means the module replied
+to both test values. Offline means the check failed. Bus error means SPI3
+did not initialize, so no register checks ran.
+
+The ESP32-S3 WiFi and Bluetooth LE rows show the last controller checks
+from boot or a manual recheck. Idle means the check passed and the
+controller is now off. Active means the controller is running. These
+checks do not establish network connectivity or test antenna performance.
+
+Press the knob to repeat all five checks. BOOT returns to Settings.

@@ -5,7 +5,7 @@ off items here. Keep it current — this is read alongside STATUS.md.
 
 ## Open
 - [ ] User hand-test: one row per knob click, direction, BOOT = back
-- [ ] Wire the 3 NRF24L01 radios, one per commit
+- [x] Wire the three NRF24L01 radios on SPI3 (user reported wiring complete)
 - [ ] Confirm exact rotary encoder model
 
 - [x] WiFi passive sniffers (promiscuous): probe/beacon/station/deauth/
