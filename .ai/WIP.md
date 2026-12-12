@@ -1,5 +1,8 @@
 # WIP handoff log (live — another AI can resume from here)
 
+## 2026-12-12 — Battery alignment
+Battery ends 14 px from the right edge in both states. The bolt fades in before the percentage. COM11 upload verified, USB undetected at 99%. Checked 0–100% with the longest notice, at least 10 px clearance.
+
 ## 2026-12-12 — Status bar motion
 Hardware messages use a centered pill at x=160 for 2.2 s, with 260 ms eased fades. The battery and percent stay fixed. The 15 px lightning slot fades together with the green tint. Verified COM11 upload and USB connected preview at 98%. Host tests passed both fades and measured all labels against 100% plus the bolt.
 

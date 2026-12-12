@@ -228,8 +228,18 @@ void battery(int rightX, int cy, uint16_t gray, const AAFont &f) {
   const bool light = settings.mode == MODE_LIGHT;
   const uint16_t green = batteryColor(gauge, gray, light, true);
   const uint16_t c = rd::blend(green, batteryColor(gauge, gray, light, false), chargeAlpha);
+  constexpr int bw = 22, bh = 11;
+  const int bx = rightX - bw - 2, by = cy - bh / 2;
+  rd::strokeRoundRect(bx, by, bw, bh, 2, 1, c);
+  rd::fillRoundRect(bx + bw, cy - 2, 2, 4, 1, c);
+  char label[6] = "--%";
+  if (gauge.state == GaugeState::Ready) {
+    snprintf(label, sizeof label, "%u%%", static_cast<unsigned>(gauge.percent));
+    const int fill = ((bw - 4) * gauge.percent + 50) / 100;
+    if (fill) rd::fillRect(bx + 2, by + 2, fill, bh - 4, c);
+  }
   if (chargeAlpha) {
-    // Anti-aliased 10 x 14 bolt in its own fixed slot.
+    // Anti-aliased 10 x 14 bolt before the percentage, leaving the outer margin fixed.
     static constexpr uint8_t pixels[] = {
       0,0,0,0,0,0,65,182,0,0,
       0,0,0,0,0,72,248,199,0,0,
@@ -246,18 +256,7 @@ void battery(int rightX, int cy, uint16_t gray, const AAFont &f) {
       0,0,199,248,72,0,0,0,0,0,
       0,0,182,65,0,0,0,0,0,0
     };
-    rd::mask({pixels, 10, 14}, rightX - 10, cy - 7, green, chargeAlpha);
-  }
-  rightX -= 15;
-  constexpr int bw = 22, bh = 11;
-  const int bx = rightX - bw - 2, by = cy - bh / 2;
-  rd::strokeRoundRect(bx, by, bw, bh, 2, 1, c);
-  rd::fillRoundRect(bx + bw, cy - 2, 2, 4, 1, c);
-  char label[6] = "--%";
-  if (gauge.state == GaugeState::Ready) {
-    snprintf(label, sizeof label, "%u%%", static_cast<unsigned>(gauge.percent));
-    const int fill = ((bw - 4) * gauge.percent + 50) / 100;
-    if (fill) rd::fillRect(bx + 2, by + 2, fill, bh - 4, c);
+    rd::mask({pixels, 10, 14}, bx - 6 - rd::textWidth(f, label) - 15, cy - 7, green, chargeAlpha);
   }
   rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2, label, c);
 }
