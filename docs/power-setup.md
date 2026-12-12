@@ -24,6 +24,17 @@ carry the cell voltage and provide no power-path isolation. Verify the
 specific breakout's pin labels and JST polarity before connecting it.
 [Adafruit pinout](https://learn.adafruit.com/adafruit-max17048-lipoly-liion-fuel-gauge-and-battery-monitor/pinouts)
 
+### Soldered battery leads
+
+On the pictured MAX17048 breakout, the two round pads just below the part
+number are labeled **GND** (left) and **Bat** (right). With USB and the
+battery disconnected, solder the positive lead to Bat and the negative
+lead to GND. Check continuity to the corresponding battery JST pins and
+verify there is no short between Bat and GND before plugging in the pack.
+Solder to the breakout or a disconnected pigtail. Keep soldering heat away
+from the cell itself. Keep the breakout's VIN on the 3.3 V logic rail.
+[Adafruit pinout](https://learn.adafruit.com/adafruit-max17048-lipoly-liion-fuel-gauge-and-battery-monitor/pinouts)
+
 ## Charger and regulator
 
 ```text

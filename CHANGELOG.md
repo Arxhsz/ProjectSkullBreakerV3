@@ -449,3 +449,8 @@ any single AI's context window.
   light sleep, with the panel and NeoPixel off.
 - Added input wake without replaying the input. SD insertion and
   removal notifications restore the display after timer checks.
+
+## 2026-12-12 (SD icon size and gauge pads) — Codex
+
+- Enlarged both top-bar SD states from 16 to 20 pixels.
+- Documented the pictured MAX17048 breakout's Bat and GND solder pads.

@@ -204,6 +204,7 @@
 - The top bar shows the skull and microSD on the left, with the battery
   on the right. The SD outline and lettering follow the supplied
   reference, with a mirrored notch and three evenly spaced contacts.
+  Both top-bar SD states now use 20-pixel-tall masks.
   Mounted is white in dark
   mode and high contrast in light mode. Empty is dim. Removal uses the
   card with an X in red and shows the same X glyph in its toast.

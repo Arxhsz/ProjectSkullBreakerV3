@@ -403,3 +403,13 @@ Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
   display off, power light sleep confirmed and display awake. Took a
   framebuffer capture after resume. Battery screen still showed gauge
   unavailable in the USB setup. Flash 93.4%, static RAM 38.3%.
+
+## 2026-12-12 — SD icon size and gauge pads
+
+- Raised the generated status-bar SD mask height to 20 px for normal
+  and removed states. The status bar centers the height dynamically.
+- Identified the two round Bat/GND pads in the user's MAX17048 photo and
+  added safe solder and polarity checks to the power setup guide.
+- PlatformIO build passed. Both generated masks are 17 × 20 inside
+  the 32 px bar. The new build remains local while hardware wiring is
+  being changed.

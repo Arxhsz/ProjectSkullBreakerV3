@@ -123,7 +123,7 @@
     "sleep": "COM11 confirmed timeout, actual light sleep, and display resume. Physical control wake and SD hotplug await a hands-on check."
   },
   "file_actions": "Hold to start checkbox mode on the highlighted row or to exit. Turn and press to check rows, double press to focus in-place actions. Rename requires one checked item, while delete accepts multiple and requires confirmation.",
-  "status_bar": "Mirrored outline microSD with three evenly spaced contacts and SD lettering beside the skull. Mounted is high contrast and removed shows a red X inside the card.",
+  "status_bar": "20-pixel mirrored outline microSD with three evenly spaced contacts and SD lettering beside the skull. Mounted is high contrast and removed shows a red X inside the card.",
   "wifi_pins": "Hold in access point details. Names persist in NVS; 16 full-scan RSSI readings use RAM.",
   "radio_snapshots": "Versioned aggregate .sb3 summaries. Hold knob in WiFi comparison or hold BOOT in BLE Analyzer, Radar or Nearby Advertisers. In Files, open one or select two of the same radio to compare.",
   "battery_fuel_gauge": "MAX17048 at 0x36. SDA GPIO8, SCL GPIO18. Settings and status-bar telemetry.",
