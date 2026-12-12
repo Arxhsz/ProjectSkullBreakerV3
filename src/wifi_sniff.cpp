@@ -3,6 +3,7 @@
 
 #include "wifi_sniff.h"
 #include <esp_heap_caps.h>
+#include <atomic>
 #include <math.h>
 #include <Arduino.h>
 #include <WiFi.h>
@@ -44,6 +45,31 @@ uint32_t lastWaterfall = 0;
 uint16_t visitPackets = 0, samplePackets = 0;
 int8_t visitRssi = -100;
 float channelField[WIFI_MAX_CHANNEL];
+constexpr uint32_t OBSERVATION_INTERVAL = 120;
+constexpr int OBSERVATION_SLOTS = WIFI_OBSERVATION_MS / OBSERVATION_INTERVAL + 1;
+struct ChannelVisit {
+  uint32_t end, frames;
+  uint16_t dwell;
+  uint8_t channel;
+};
+std::atomic<bool> observeChannels{};
+std::atomic<uint32_t> receivedByChannel[WIFI_MAX_CHANNEL + 1]{};
+ChannelVisit visits[OBSERVATION_SLOTS];
+int visitHead, visitCount, observedChannel;
+uint32_t observationSince;
+
+void finishObservation(uint32_t now) {
+  if (!observeChannels.load(std::memory_order_relaxed) || !observedChannel) return;
+  const uint32_t elapsed = now - observationSince;
+  if (!elapsed) return;
+  auto &counter = receivedByChannel[observedChannel];
+  visits[visitHead] = {now, counter.exchange(0, std::memory_order_relaxed),
+                      static_cast<uint16_t>(min<uint32_t>(elapsed, UINT16_MAX)),
+                      static_cast<uint8_t>(observedChannel)};
+  visitHead = (visitHead + 1) % OBSERVATION_SLOTS;
+  if (visitCount < OBSERVATION_SLOTS) ++visitCount;
+  observationSince = now;
+}
 
 void appendWaterfall(uint32_t now) {
   const uint32_t elapsed = now - lastWaterfall;
@@ -150,6 +176,10 @@ void onRx(void *buf, wifi_promiscuous_pkt_type_t ptype) {
   const wifi_promiscuous_pkt_t *pkt = (const wifi_promiscuous_pkt_t *)buf;
   const uint8_t *p = pkt->payload;
   const int len = pkt->rx_ctrl.sig_len;
+  const int rxChannel = pkt->rx_ctrl.channel;
+  if (observeChannels.load(std::memory_order_relaxed) && ptype != WIFI_PKT_MISC &&
+      !pkt->rx_ctrl.rx_state && rxChannel >= 1 && rxChannel <= WIFI_MAX_CHANNEL)
+    receivedByChannel[rxChannel].fetch_add(1, std::memory_order_relaxed);
   if (len < 24) return;
   const uint16_t next = (ringHead + 1) % RING;
   if (next == ringTail) { dropped++; return; }
@@ -324,6 +354,11 @@ void setChannel(int ch) {
     return;
   }
   curChannel = ch;
+  if (observeChannels.load(std::memory_order_relaxed) && observedChannel != ch) {
+    receivedByChannel[ch].exchange(0, std::memory_order_relaxed);
+    observedChannel = ch;
+    observationSince = millis();
+  }
   const uint16_t bit = 1u << ch;
   if (visitedChannels & bit) return;
   visitedChannels |= bit;
@@ -334,8 +369,9 @@ void setChannel(int ch) {
 
 } // namespace
 
-void sniffStart(bool showWaterfall) {
+void sniffStart(bool showWaterfall, bool channelComparison) {
   if (running) return;
+  observeChannels.store(channelComparison, std::memory_order_relaxed);
   if (showWaterfall && !waterfall.rows) {
     waterfall.rows = static_cast<uint8_t (*)[WATERFALL_WIDTH]>(
         heap_caps_malloc(WATERFALL_ROWS * WATERFALL_WIDTH, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -362,6 +398,7 @@ void sniffStart(bool showWaterfall) {
 
 void sniffStop() {
   if (!running) return;
+  observeChannels.store(false, std::memory_order_relaxed);
   esp_wifi_set_promiscuous(false);
   WiFi.mode(WIFI_OFF);
   running = false;
@@ -372,7 +409,10 @@ bool sniffRunning() { return running; }
 
 void sniffSetChannel(int ch) {
   lockChannel = (running ? channelRange.contains(ch) : ch >= 1 && ch <= WIFI_MAX_CHANNEL) ? ch : 0;
-  if (running && lockChannel) setChannel(lockChannel);
+  if (running && lockChannel) {
+    finishObservation(millis());
+    setChannel(lockChannel);
+  }
 }
 
 int sniffChannel() { return curChannel; }
@@ -388,6 +428,10 @@ void sniffReset() {
   memset(channelField, 0, sizeof channelField);
   visitPackets = samplePackets = 0;
   visitRssi = -100;
+  visitHead = visitCount = 0;
+  observationSince = millis();
+  for (auto &counter : receivedByChannel) counter.store(0, std::memory_order_relaxed);
+  if (!running) observedChannel = 0;
 }
 
 void sniffPoll() {
@@ -402,6 +446,8 @@ void sniffPoll() {
   const bool hop = lockChannel == 0 && now - lastHop >= (waterfallActive ? WATERFALL_DWELL : 240U);
   if (waterfallActive && (now - lastWaterfall >= WATERFALL_PERIOD || hop) && now != lastWaterfall)
     appendWaterfall(now);
+  if (observedChannel && (hop || now - observationSince >= OBSERVATION_INTERVAL))
+    finishObservation(now);
   if (hop) {
     lastHop = now;
     hopChannel = channelRange.next(hopChannel);
@@ -417,6 +463,20 @@ void sniffPoll() {
     totals.deauthRate[totals.sampleHead] = secDeauth > 65535 ? 65535 : secDeauth;
     secPackets = 0;
     secDeauth = 0;
+  }
+}
+
+void sniffChannelObservations(WifiChannelObservation (&out)[WIFI_MAX_CHANNEL + 1]) {
+  for (auto &channel : out) channel = {};
+  const uint32_t now = millis();
+  for (int i = 0; i < visitCount; ++i) {
+    const auto &visit = visits[(visitHead + OBSERVATION_SLOTS - 1 - i) % OBSERVATION_SLOTS];
+    const uint32_t age = now - visit.end;
+    if (age >= WIFI_OBSERVATION_MS) break;
+    const uint32_t dwell = min<uint32_t>(visit.dwell, WIFI_OBSERVATION_MS - age);
+    auto &channel = out[visit.channel];
+    channel.frames += (static_cast<uint64_t>(visit.frames) * dwell + visit.dwell / 2) / visit.dwell;
+    channel.listenMs += dwell;
   }
 }
 

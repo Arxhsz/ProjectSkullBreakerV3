@@ -21,7 +21,9 @@ struct Report {
   char name[30];
   uint16_t company;
   uint16_t service;
-  uint8_t serviceWidth;
+  uint8_t serviceWidth, serviceCount;
+  uint16_t services16[BLE_SERVICE_LIMIT];
+  uint32_t receivedAt;
 };
 
 QueueHandle_t queue;
@@ -32,7 +34,9 @@ std::atomic<bool> scanEnded{false};
 std::atomic<uint32_t> dropped{0};
 bool initialized = false;
 BleSurveyStatus status = BleSurveyStatus::Starting;
-uint32_t startedAt, lastSample, sampleReports;
+uint32_t startedAt, lastSample, sampleReports, lastHistoryAt;
+int signalHistoryHead;
+constexpr uint32_t SIGNAL_SAMPLE_MS = 1000;
 BleAdvertiser devices[BLE_DEVICE_LIMIT];
 int deviceCount = 0;
 BleSurveyTotals totals{};
@@ -54,6 +58,12 @@ void saveWaterfall() {
   waterfall.count = min(waterfall.count + 1, WATERFALL_ROWS);
 }
 
+void rememberService(uint16_t id, uint16_t (&ids)[BLE_SERVICE_LIMIT], uint8_t &count) {
+  if (count == BLE_SERVICE_LIMIT) return;
+  for (int i = 0; i < count; ++i) if (ids[i] == id) return;
+  ids[count++] = id;
+}
+
 void parseAdvertisement(Report &report, const uint8_t *data, int size) {
   for (int i = 0; i < size;) {
     int length = data[i++];
@@ -69,7 +79,12 @@ void parseAdvertisement(Report &report, const uint8_t *data, int size) {
     } else if (type == 0xFF && fields >= 2) {
       report.company = value[0] | (uint16_t(value[1]) << 8);
     } else if ((type == 0x02 || type == 0x03 || type == 0x16) && fields >= 2) {
-      report.service = value[0] | (uint16_t(value[1]) << 8);
+      const int limit = type == 0x16 ? 2 : fields;
+      for (int offset = 0; offset + 1 < limit; offset += 2) {
+        const uint16_t id = value[offset] | (uint16_t(value[offset + 1]) << 8);
+        rememberService(id, report.services16, report.serviceCount);
+      }
+      report.service = report.services16[0];
       report.serviceWidth = 16;
     } else if (!report.serviceWidth && (type == 0x04 || type == 0x05 || type == 0x20) && fields >= 4) {
       report.serviceWidth = 32;
@@ -88,6 +103,7 @@ int gapEvent(ble_gap_event *event, void *) {
   if (event->type != BLE_GAP_EVENT_DISC) return 0;
   const auto &adv = event->disc;
   Report report{};
+  report.receivedAt = millis();
   for (int i = 0; i < 6; ++i) report.address[i] = adv.addr.val[5 - i];
   report.addressType = adv.addr.type;
   report.rssi = adv.rssi;
@@ -127,7 +143,8 @@ void record(const Report &report, uint32_t now) {
     memcpy(devices[i].address, report.address, 6);
     devices[i].addressType = report.addressType;
     devices[i].company = BLE_NO_COMPANY;
-    devices[i].rssi = devices[i].peakRssi = 127;
+    devices[i].rssi = devices[i].peakRssi = BLE_SIGNAL_MISSING;
+    memset(devices[i].signalHistory, BLE_SIGNAL_MISSING, sizeof devices[i].signalHistory);
   }
   BleAdvertiser &d = devices[i];
   if (report.name[0]) memcpy(d.name, report.name, sizeof d.name);
@@ -136,10 +153,13 @@ void record(const Report &report, uint32_t now) {
     d.service = report.service;
     d.serviceWidth = report.serviceWidth;
   }
-  if (report.rssi != 127) {
+  for (int j = 0; j < report.serviceCount; ++j)
+    rememberService(report.services16[j], d.services16, d.serviceCount);
+  if (report.rssi != BLE_SIGNAL_MISSING) {
     const int sample = 8 * report.rssi;
     d.smoothedRssi = d.rssi == 127 ? sample : (3 * d.smoothedRssi + sample) / 4;
     d.rssi = report.rssi;
+    d.lastSignalSeen = now;
     if (collectWaterfall) {
       auto &bin = rssiCounts[constrain(static_cast<int>(report.rssi), -100, -30) + 100];
       if (bin < 255) ++bin;
@@ -149,6 +169,22 @@ void record(const Report &report, uint32_t now) {
   d.connectable = report.connectable;
   d.lastSeen = now;
   ++d.reports;
+}
+
+void recordSignalHistory(uint32_t now) {
+  const uint32_t steps = (now - lastHistoryAt) / SIGNAL_SAMPLE_MS;
+  if (!steps) return;
+  lastHistoryAt += steps * SIGNAL_SAMPLE_MS;
+  const int skipped = min<uint32_t>(steps, BLE_SIGNAL_SAMPLES);
+  for (int step = 1; step <= skipped; ++step) {
+    signalHistoryHead = (signalHistoryHead + 1) % BLE_SIGNAL_SAMPLES;
+    for (int i = 0; i < deviceCount; ++i) {
+      auto &d = devices[i];
+      const bool fresh = step == skipped && d.rssi != BLE_SIGNAL_MISSING &&
+                         now - d.lastSignalSeen <= SIGNAL_SAMPLE_MS;
+      d.signalHistory[signalHistoryHead] = fresh ? d.smoothedRssi / 8 : BLE_SIGNAL_MISSING;
+    }
+  }
 }
 }
 
@@ -205,7 +241,8 @@ void bleSurveyPoll() {
   }
   if (status != BleSurveyStatus::Listening) return;
   Report report;
-  for (int i = 0; i < QUEUE_SIZE && xQueueReceive(queue, &report, 0) == pdTRUE; ++i) record(report, now);
+  for (int i = 0; i < QUEUE_SIZE && xQueueReceive(queue, &report, 0) == pdTRUE; ++i) record(report, report.receivedAt);
+  recordSignalHistory(millis());
   totals.dropped = dropped.load();
   if (now - lastSample >= SAMPLE_MS) {
     const uint32_t elapsed = now - lastSample;
@@ -224,12 +261,14 @@ void bleSurveyReset() {
   totals = {};
   waterfall.head = waterfall.count = 0;
   memset(rssiCounts, 0, sizeof rssiCounts);
-  lastSample = millis();
+  lastHistoryAt = lastSample = millis();
+  signalHistoryHead = BLE_SIGNAL_SAMPLES - 1;
   sampleReports = 0;
 }
 
 BleSurveyStatus bleSurveyStatus() { return status; }
 const BleSurveyTotals &bleSurveyTotals() { return totals; }
+int bleSignalHistoryHead() { return signalHistoryHead; }
 int bleAdvertiserCount() { return deviceCount; }
 const BleAdvertiser &bleAdvertiserAt(int index) { return devices[index]; }
 const BleAdvertiser *bleFindAdvertiser(const uint8_t address[6], uint8_t type) {

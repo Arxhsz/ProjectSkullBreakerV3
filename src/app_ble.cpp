@@ -8,6 +8,7 @@
 #include "ble_sniff.h"
 #include "knob_text.h"
 #include "mac_vendor.h"
+#include "radio_snapshot.h"
 #include "ui_kit.h"
 #include "wifi_scan.h"
 
@@ -22,11 +23,19 @@ int sel = 0, top = 0, companyCount = 0, listCount = 0;
 uint16_t activeCompany = BLE_NO_COMPANY;
 constexpr int MAX_FAVORITES = 32;
 constexpr int RADAR_VISIBLE = 12;
+constexpr uint32_t RADAR_FADE_MS = 20000;
+uint8_t radarAddress[6], radarAddressType;
+bool radarFocused;
 uint16_t favorites[MAX_FAVORITES], companyIds[BLE_DEVICE_LIMIT + MAX_FAVORITES];
 uint16_t *searchResults;
 int searchCount, radarCount;
 int radarDevices[RADAR_VISIBLE];
-bool editingSearch, analyzerWaterfall;
+bool editingSearch, editingUuid, analyzerWaterfall;
+bool filterOptions, allMatches;
+constexpr int COMPANY_COMMANDS = 2;
+constexpr int SIGNAL_CHOICES[] = {-127, -90, -80, -70, -60};
+constexpr const char *LINK_CHOICES[] = {"Any", "Connectable", "Non-connectable"};
+int minimumSignal, linkFilter, serviceFilter;
 char query[48], searchText[48];
 KnobText searchKeyboard;
 
@@ -50,7 +59,10 @@ void enter(View next) {
   details = false;
   drawnAt = millis();
   radarCount = searchCount = 0;
-  editingSearch = analyzerWaterfall = false;
+  radarFocused = false;
+  editingSearch = editingUuid = analyzerWaterfall = filterOptions = allMatches = false;
+  minimumSignal = linkFilter = 0;
+  serviceFilter = -1;
   query[0] = 0;
   if (view == View::Filter) {
     memset(favorites, 0xFF, sizeof favorites);
@@ -64,7 +76,7 @@ void enter(View next) {
 bool tick() {
   bleSurveyPoll();
   const uint32_t now = millis();
-  if (editingSearch || now - drawnAt < 250) return false;
+  if (editingSearch || filterOptions || now - drawnAt < 250) return false;
   drawnAt = now;
   return true;
 }
@@ -82,11 +94,25 @@ void deviceRow(int i, kit::Row &row) {
   row.trail = kit::TR_CHEVRON;
 }
 
+float estimatedMeters(const BleAdvertiser &d) {
+  return powf(10.f, (-59.f - d.smoothedRssi / 8.f) / 22.f);
+}
+
+const char *proximity(float meters) {
+  return meters <= 2.f ? "Near" : meters <= 8.f ? "Medium" : "Far";
+}
+
+void estimateText(const BleAdvertiser &d, char *out, size_t n) {
+  const float distance = estimatedMeters(d);
+  if (distance > 30.f) snprintf(out, n, "~30+ m");
+  else snprintf(out, n, "~%.1f m", max(0.1f, distance));
+}
+
 void drawDevice() {
   if (const BleAdvertiser *current = bleFindAdvertiser(selected.address, selected.addressType))
     selected = *current;
   const BleAdvertiser &d = selected;
-  char address[18], companyId[12], signal[24], seen[20], reports[16], service[24];
+  char address[18], companyId[12], signal[24], seen[20], reports[16], service[24], range[16];
   wifiFormatBssid(d.address, address);
   kit::header(d.name[0] ? d.name : address, "BLE advertisement details");
   const char *company = bleCompanyName(d.company);
@@ -104,7 +130,16 @@ void drawDevice() {
   const char *const values[] = {address, random ? "Random" : "Public",
       company ? company : d.company == BLE_NO_COMPANY ? "Not advertised" : companyId,
       macVendor(d.address, random), signal, seen, reports, service, d.connectable ? "Yes" : "No"};
-  kit::infoTable(kit::contentTop(), keys, values, 9, 2);
+  if (view == View::Radar) {
+    estimateText(d, range, sizeof range);
+    static const char *const radarKeys[] = {"Address", "Address type", "Advertiser", "MAC vendor",
+        "RSSI / peak", "Last seen", "Reports", "Proximity", "Est. distance"};
+    const char *const radarValues[] = {values[0], values[1], values[2], values[3], signal,
+        seen, reports, proximity(estimatedMeters(d)), range};
+    kit::infoTable(kit::contentTop(), radarKeys, radarValues, 9, 2);
+  } else {
+    kit::infoTable(kit::contentTop(), keys, values, 9, 2);
+  }
   kit::footer(nullptr, nullptr, true);
 }
 
@@ -211,7 +246,7 @@ void drawAnalyzer() {
     kit::footer(nullptr, "summary", true);
     return;
   }
-  kit::header("BLE analyzer", "Advertisement mix  |  hold knob to clear");
+  kit::header("BLE analyzer", "Advertisement mix  |  Hold BOOT to save");
   const char *const labels[] = {"Reports", "Addresses", "Random addresses",
       "Public addresses", "Connectable", "Named", "Company ID present",
       "Service present", "Queue drops"};
@@ -224,70 +259,117 @@ void drawAnalyzer() {
   kit::footer(nullptr, "waterfall", true);
 }
 
-float estimatedMeters(const BleAdvertiser &d) {
-  return powf(10.f, (-59.f - d.smoothedRssi / 8.f) / 22.f);
+float radarRadius(float meters) {
+  return 94 * (log10f(constrain(meters, 0.5f, 30.f)) + 0.30103f) / 1.77815f;
 }
 
-float radarRadius(float meters) {
-  return 114 * (log10f(constrain(meters, 0.5f, 30.f)) + 0.30103f) / 1.77815f;
+void rememberRadarFocus(const BleAdvertiser &d) {
+  memcpy(radarAddress, d.address, sizeof radarAddress);
+  radarAddressType = d.addressType;
+  radarFocused = true;
+}
+
+void drawRadarSignal(const BleAdvertiser &d, int x, int y) {
+  const auto &p = kit::pal();
+  constexpr int width = 90, height = 39;
+  rd::text(kit::fSmall(), x, y - 18, "RSSI  |  24 s", p.text2);
+  for (int i = 0; i < 3; ++i) rd::fillRect(x, y + i * height / 2, width, 1, p.border);
+  int prevY = 0;
+  bool previous = false;
+  const int head = bleSignalHistoryHead();
+  for (int i = 0; i < BLE_SIGNAL_SAMPLES; ++i) {
+    const int dbm = d.signalHistory[(head + 1 + i) % BLE_SIGNAL_SAMPLES];
+    const int px = x + i * (width - 1) / (BLE_SIGNAL_SAMPLES - 1);
+    const int py = y + (-35 - constrain(dbm, -100, -35)) * height / 65;
+    if (dbm != BLE_SIGNAL_MISSING) {
+      if (previous) rd::line(x + (i - 1) * (width - 1) / (BLE_SIGNAL_SAMPLES - 1), prevY,
+                            px, py, kit::ink());
+      else rd::fillCircle(px, py, 1.5f, kit::ink());
+    }
+    previous = dbm != BLE_SIGNAL_MISSING;
+    prevY = py;
+  }
 }
 
 void drawRadar() {
   if (details) { drawDevice(); return; }
-  const int focused = radarCount ? radarDevices[sel] : -1;
   int recent[BLE_DEVICE_LIMIT], count = 0;
+  int focused = -1;
   const uint32_t now = millis();
   for (int i = 0; i < bleAdvertiserCount(); ++i) {
     const auto &d = bleAdvertiserAt(i);
-    if (d.rssi != 127 && now - d.lastSeen <= 10000) recent[count++] = i;
+    if (d.rssi == BLE_SIGNAL_MISSING || now - d.lastSignalSeen >= RADAR_FADE_MS) continue;
+    recent[count++] = i;
+    if (radarFocused && radarAddressType == d.addressType &&
+        !memcmp(radarAddress, d.address, sizeof radarAddress)) focused = i;
   }
-  std::sort(recent, recent + count, [](int a, int b) {
-    return bleAdvertiserAt(a).smoothedRssi > bleAdvertiserAt(b).smoothedRssi;
+  std::sort(recent, recent + count, [now](int a, int b) {
+    const auto &left = bleAdvertiserAt(a), &right = bleAdvertiserAt(b);
+    const bool freshLeft = now - left.lastSignalSeen < 4000, freshRight = now - right.lastSignalSeen < 4000;
+    if (freshLeft != freshRight) return freshLeft;
+    if (left.smoothedRssi != right.smoothedRssi) return left.smoothedRssi > right.smoothedRssi;
+    return a < b;
   });
   radarCount = min(count, RADAR_VISIBLE);
   memcpy(radarDevices, recent, radarCount * sizeof recent[0]);
   sel = 0;
-  for (int i = 0; i < radarCount; ++i) if (radarDevices[i] == focused) sel = i;
+  if (radarCount) {
+    const int *position = std::find(radarDevices, radarDevices + radarCount, focused);
+    if (position != radarDevices + radarCount) sel = position - radarDevices;
+    else if (focused >= 0) {
+      sel = radarCount - 1;
+      radarDevices[sel] = focused;
+    }
+    rememberRadarFocus(bleAdvertiserAt(radarDevices[sel]));
+  }
 
-  kit::header("BLE radar", "Signal-based range  |  no bearing");
+  kit::header("BLE radar", "Signal-based proximity  |  no bearing");
   const auto &p = kit::pal();
-  const int cx = W / 2, cy = kit::contentTop() + 128;
-  const int cardY = kit::contentTop();
-  rd::fillRoundRect(12, cardY, W - 24, 256, 10, p.surf);
-  rd::line(cx - 114, cy, cx + 114, cy, p.line);
-  rd::line(cx, cy - 114, cx, cy + 114, p.line);
-  for (int meters : {1, 3, 10, 30}) {
-    const float radius = radarRadius(meters);
+  const int cx = W / 2, cardY = kit::contentTop(), cy = cardY + 107;
+  rd::fillRoundRect(12, cardY, W - 24, 216, 10, p.surf);
+  rd::line(cx - 94, cy, cx + 94, cy, p.line);
+  rd::line(cx, cy - 94, cx, cy + 94, p.line);
+  static const int rings[] = {2, 8, 30};
+  static const char *const names[] = {"Near", "Medium", "Far"};
+  for (int i = 0; i < 3; ++i) {
+    const float radius = radarRadius(rings[i]);
     for (int quadrant = 0; quadrant < 4; ++quadrant)
-      rd::arc(cx, cy, radius, 1.5f, quadrant * HALF_PI, (quadrant + 1) * HALF_PI, p.text3, 175);
-    char label[8];
-    snprintf(label, sizeof label, "%d", meters);
-    rd::text(FONT_MONO, cx + 5, cy - radius + 2, label, p.text3);
+      rd::arc(cx, cy, radius, 1.3f, quadrant * HALF_PI, (quadrant + 1) * HALF_PI, p.text3, 175);
+    rd::text(kit::fSmall(), cx + 6, cy - radius + 2, names[i], p.text2);
   }
   rd::fillCircle(cx, cy, 3, kit::ink());
   for (int step = 1; step <= radarCount; ++step) {
     const int i = (sel + step) % radarCount;
-    const int index = radarDevices[i];
-    const auto &d = bleAdvertiserAt(index);
-    // Stable angular spacing for identification only. RSSI encodes the radius.
-    const float theta = index * 2.399963f;
+    const auto &d = bleAdvertiserAt(radarDevices[i]);
+    uint32_t addressHash = d.addressType;
+    for (uint8_t byte : d.address) addressHash = (addressHash * 16777619U) ^ byte;
+    // Angular placement only spaces dots. RSSI controls their radius.
+    const float theta = (addressHash % 360) * (PI / 180);
     const float radius = max(6.f, radarRadius(estimatedMeters(d)));
-    const float x = cx + radius * cosf(theta);
-    const float y = cy + radius * sinf(theta);
-    if (i == sel) rd::fillCircle(x, y, 8, p.text2);
-    rd::fillCircle(x, y, i == sel ? 5.f : 3.5f, kit::ink());
+    const float x = cx + radius * cosf(theta), y = cy + radius * sinf(theta);
+    const uint32_t age = now - d.lastSignalSeen;
+    const uint8_t alpha = static_cast<uint8_t>(255 - min<uint32_t>(age, RADAR_FADE_MS) * 190 / RADAR_FADE_MS);
+    if (i == sel) rd::fillCircle(x, y, 7.5f, p.text2, alpha);
+    rd::fillCircle(x, y, i == sel ? 4.5f : 3.f, kit::ink(), alpha);
   }
-  const int y = cardY + 264;
+  const int y = cardY + 224;
   if (radarCount) {
     const auto &d = bleAdvertiserAt(radarDevices[sel]);
-    char address[18], label[32], stats[48];
+    char address[18], label[40], vendor[45], status[38], strength[20];
     wifiFormatBssid(d.address, address);
-    const float distance = estimatedMeters(d);
-    if (distance > 30) snprintf(stats, sizeof stats, "~30+ m  |  %d dBm", d.rssi);
-    else snprintf(stats, sizeof stats, "~%.1f m  |  %d dBm", max(0.1f, distance), d.rssi);
-    rd::text(kit::fBody(), 16, y, kit::fit(kit::fBody(), d.name[0] ? d.name : address,
-        W - 32, label, sizeof label), p.text);
-    rd::text(kit::fSmall(), 16, y + 26, stats, p.text2);
+    const uint32_t age = (now - d.lastSeen) / 1000;
+    if (age) snprintf(status, sizeof status, "%s  |  Seen %lu s ago",
+        proximity(estimatedMeters(d)), (unsigned long)age);
+    else snprintf(status, sizeof status, "%s  |  Seen now", proximity(estimatedMeters(d)));
+    snprintf(strength, sizeof strength, "%d dBm", d.smoothedRssi / 8);
+    rd::fillRoundRect(12, y, W - 24, 104, 8, p.surf);
+    rd::text(kit::fBody(), 22, y + 6, kit::fit(kit::fBody(), d.name[0] ? d.name : address,
+        W - 52, label, sizeof label), p.text);
+    rd::text(kit::fSmall(), 22, y + 30, kit::fit(kit::fSmall(), advertiserVendor(d),
+        166, vendor, sizeof vendor), p.text2);
+    rd::text(kit::fSmall(), 22, y + 52, status, p.text2);
+    rd::text(FONT_MONO, 22, y + 73, strength, kit::ink());
+    drawRadarSignal(d, 204, y + 51);
   } else rd::text(kit::fBody(), 16, y, "Waiting for advertisers", p.text);
   kit::footer(radarCount ? "device" : nullptr, radarCount ? "details" : nullptr, true);
 }
@@ -305,7 +387,7 @@ void serviceRow(int i, kit::Row &row) {
 }
 
 uint16_t shownCompany(int i) {
-  return query[0] ? searchResults[i - 1] : companyIds[i - 1];
+  return query[0] ? searchResults[i - COMPANY_COMMANDS] : companyIds[i - COMPANY_COMMANDS];
 }
 
 void companyIdRow(int i, kit::Row &row) {
@@ -313,6 +395,11 @@ void companyIdRow(int i, kit::Row &row) {
   if (i == 0) {
     row.label = "Search vendors";
     row.sub = query[0] ? query : "By name or hex company ID";
+    return;
+  }
+  if (i == 1) {
+    row.label = "Advertisement filters";
+    row.sub = "Signal, connectable and service";
     return;
   }
   const uint16_t company = shownCompany(i);
@@ -340,7 +427,7 @@ void applySearch() {
     snprintf(hex, sizeof hex, "0x%04X", static_cast<unsigned>(id));
     if (strcasestr(name, query) || strcasestr(hex, query)) searchResults[searchCount++] = id;
   }
-  sel = searchCount ? 1 : 0;
+  sel = searchCount ? COMPANY_COMMANDS : 0;
 }
 
 void toggleFavorite(uint16_t company) {
@@ -359,49 +446,122 @@ void toggleFavorite(uint16_t company) {
 }
 
 void drawCompanyPicker() {
-  listCount = 1;
+  listCount = COMPANY_COMMANDS;
   if (query[0]) {
     listCount += searchCount;
   } else {
-    for (uint16_t company : favorites) if (company != BLE_NO_COMPANY) companyIds[listCount++ - 1] = company;
+    for (uint16_t company : favorites) if (company != BLE_NO_COMPANY) companyIds[listCount++ - COMPANY_COMMANDS] = company;
     for (int i = 0; i < bleAdvertiserCount(); ++i) {
       const uint16_t company = bleAdvertiserAt(i).company;
       if (company != BLE_NO_COMPANY &&
-          std::find(companyIds, companyIds + listCount - 1, company) == companyIds + listCount - 1)
-        companyIds[listCount++ - 1] = company;
+          std::find(companyIds, companyIds + listCount - COMPANY_COMMANDS, company) == companyIds + listCount - COMPANY_COMMANDS)
+        companyIds[listCount++ - COMPANY_COMMANDS] = company;
     }
   }
   kit::header("Company ID filter", query[0] && !searchCount ? "No matching vendors" :
       "Hold knob on a vendor to favorite");
   sel = constrain(sel, 0, listCount - 1);
   kit::list(sel, top, listCount, companyIdRow);
-  kit::footer("move", sel ? "filter" : "search", true);
+  kit::footer("move", sel >= COMPANY_COMMANDS ? "filter" : sel ? "options" : "search", true);
+}
+
+void optionRow(int i, kit::Row &row) {
+  static const char *const names[] = {"Minimum signal", "Connectable", "16-bit service UUID", "Show matches"};
+  static char value[20];
+  row.label = names[i];
+  if (i == 0) {
+    if (minimumSignal) snprintf(value, sizeof value, "%d dBm", SIGNAL_CHOICES[minimumSignal]);
+    else snprintf(value, sizeof value, "Any");
+    row.value = value;
+  } else if (i == 1) {
+    row.value = LINK_CHOICES[linkFilter];
+  } else if (i == 2) {
+    if (serviceFilter >= 0) snprintf(value, sizeof value, "0x%04X", static_cast<unsigned>(serviceFilter));
+    else snprintf(value, sizeof value, "Any");
+    row.value = value;
+  } else row.trail = kit::TR_CHEVRON;
+}
+
+void drawAdvertisementFilters() {
+  kit::header("Advertisement filters", "Applies to live matches and company results");
+  listCount = 4;
+  kit::list(sel, top, listCount, optionRow);
+  kit::footer("move", sel < 2 ? "change" : sel == 2 ? "edit" : "open", true);
+}
+
+void applyTextFilter() {
+  if (!editingUuid) { applySearch(); return; }
+  if (searchText[0]) {
+    const char *value = searchText;
+    if (value[0] == '0' && (value[1] == 'x' || value[1] == 'X')) value += 2;
+    char *end = nullptr;
+    const unsigned long uuid = strtoul(value, &end, 16);
+    if (!value[0] || end == value || *end || strlen(value) > 4 || uuid > UINT16_MAX ||
+        strspn(value, "0123456789abcdefABCDEF") != strlen(value)) {
+      uiToast("!Enter up to four hex digits");
+      return;
+    }
+    serviceFilter = uuid;
+  } else {
+    serviceFilter = -1;
+  }
+  editingUuid = editingSearch = false;
+}
+
+void selectFilterOption() {
+  switch (sel) {
+    case 0: minimumSignal = (minimumSignal + 1) % 5; break;
+    case 1: linkFilter = (linkFilter + 1) % 3; break;
+    case 2:
+      searchText[0] = 0;
+      if (serviceFilter >= 0)
+        snprintf(searchText, sizeof searchText, "%04X", static_cast<unsigned>(serviceFilter));
+      searchKeyboard.begin(searchText, sizeof searchText);
+      editingUuid = editingSearch = true;
+      break;
+    case 3:
+      allMatches = true;
+      filterOptions = false;
+      sel = top = listCount = 0;
+      break;
+  }
+}
+
+bool matchesAdvertisement(const BleAdvertiser &d) {
+  if (minimumSignal && (d.rssi == BLE_SIGNAL_MISSING || d.rssi < SIGNAL_CHOICES[minimumSignal]))
+    return false;
+  if (linkFilter && d.connectable != (linkFilter == 1)) return false;
+  if (serviceFilter < 0) return true;
+  return std::find(d.services16, d.services16 + d.serviceCount, serviceFilter) != d.services16 + d.serviceCount;
 }
 
 void drawFiltered() {
   if (details) { drawDevice(); return; }
   listCount = 0;
   const bool services = view == View::Services;
-  if (!services && activeCompany == BLE_NO_COMPANY) { drawCompanyPicker(); return; }
+  if (filterOptions) { drawAdvertisementFilters(); return; }
+  if (!services && !allMatches && activeCompany == BLE_NO_COMPANY) { drawCompanyPicker(); return; }
   for (int i = 0; i < bleAdvertiserCount(); ++i) {
     const auto &d = bleAdvertiserAt(i);
-    if (services ? d.serviceWidth != 0 : d.company == activeCompany) filteredDevices[listCount++] = i;
+    if (services ? d.serviceWidth != 0 : (allMatches || d.company == activeCompany) && matchesAdvertisement(d))
+      filteredDevices[listCount++] = i;
   }
-  const char *sub = services ? "One service UUID per address" : bleCompanyName(activeCompany);
-  kit::header(TITLES[static_cast<int>(view)], sub ? sub : "Matching advertisers");
+  const char *sub = services ? "One service UUID per address" : allMatches ? nullptr : bleCompanyName(activeCompany);
+  kit::header(allMatches ? "Matching advertisers" : TITLES[static_cast<int>(view)],
+              sub ? sub : "Live advertisement filters");
   if (listCount) {
     sel = constrain(sel, 0, listCount - 1);
     kit::list(sel, top, listCount, services ? serviceRow : deviceRow);
   } else {
     kit::message(ICON_BLUETOOTH, "Listening",
-                 services ? "Waiting for service UUIDs" : "Waiting for company IDs", kit::ink());
+                 services ? "Waiting for service UUIDs" : "Waiting for matching advertisers", kit::ink());
   }
   kit::footer(listCount ? "move" : nullptr,
               listCount ? "details" : nullptr, true);
 }
 
 void draw() {
-  if (editingSearch) { searchKeyboard.draw("Search vendors"); return; }
+  if (editingSearch) { searchKeyboard.draw(editingUuid ? "16-bit service UUID" : "Search vendors"); return; }
   const bool ready = bleSurveyStatus() == BleSurveyStatus::Listening;
   const bool emptyList = (view == View::Devices || view == View::Companies) &&
                          !details && !bleAdvertiserCount();
@@ -432,10 +592,12 @@ void move(int steps) {
   if (view == View::Devices) count = bleAdvertiserCount();
   if (view == View::Companies) count = companyCount;
   sel = constrain(sel + steps, 0, max(0, count - 1));
+  if (view == View::Radar && radarCount) rememberRadarFocus(bleAdvertiserAt(radarDevices[sel]));
 }
 void select() {
-  if (editingSearch) { if (searchKeyboard.press()) applySearch(); return; }
+  if (editingSearch) { if (searchKeyboard.press()) applyTextFilter(); return; }
   if (details || bleSurveyStatus() != BleSurveyStatus::Listening) return;
+  if (filterOptions) { selectFilterOption(); return; }
   if (view == View::Analyzer) { analyzerWaterfall = !analyzerWaterfall; return; }
   if (view == View::Radar) {
     if (sel >= radarCount) return;
@@ -445,11 +607,16 @@ void select() {
     selected = bleAdvertiserAt(sel);
   } else {
     if (sel >= listCount) return;
-    if (view == View::Filter && activeCompany == BLE_NO_COMPANY) {
+    if (view == View::Filter && !allMatches && activeCompany == BLE_NO_COMPANY) {
       if (!sel) {
         snprintf(searchText, sizeof searchText, "%s", query);
         searchKeyboard.begin(searchText, sizeof searchText);
         editingSearch = true;
+        return;
+      }
+      if (sel == 1) {
+        filterOptions = true;
+        sel = top = 0;
         return;
       }
       activeCompany = shownCompany(sel);
@@ -461,10 +628,16 @@ void select() {
   details = true;
 }
 bool back() {
-  if (editingSearch) { editingSearch = false; return true; }
+  if (editingSearch) { editingUuid = editingSearch = false; return true; }
   if (view == View::Analyzer && analyzerWaterfall) { analyzerWaterfall = false; return true; }
   if (details) {
     details = false;
+    return true;
+  }
+  if (allMatches || filterOptions) {
+    filterOptions = allMatches;
+    allMatches = false;
+    sel = top = listCount = 0;
     return true;
   }
   if (activeCompany == BLE_NO_COMPANY) {
@@ -479,14 +652,33 @@ bool back() {
 }
 bool awake() { return true; }
 void hold(int which) {
-  if (which != 0 || details || bleSurveyStatus() != BleSurveyStatus::Listening) return;
-  if (editingSearch) { applySearch(); return; }
+  if (details || bleSurveyStatus() != BleSurveyStatus::Listening) return;
+  if (which == 1 && (view == View::Analyzer || view == View::Radar || view == View::Devices)) {
+    RadioSnapshot result{};
+    result.kind = RadioKind::Ble;
+    result.devices = bleAdvertiserCount();
+    result.reports = bleSurveyTotals().reports;
+    for (int i = 0; i < bleAdvertiserCount(); ++i) {
+      const auto &d = bleAdvertiserAt(i);
+      result.connectable += d.connectable;
+      if (d.rssi != BLE_SIGNAL_MISSING && (!result.strongestDbm || d.rssi > result.strongestDbm))
+        result.strongestDbm = d.rssi;
+    }
+    char msg[44];
+    saveRadioSnapshot(result, msg, sizeof msg);
+    uiToast(msg, ICON_SD);
+    return;
+  }
+  if (which != 0) return;
+  if (editingSearch) { applyTextFilter(); return; }
   if (view == View::Filter && activeCompany == BLE_NO_COMPANY) {
-    if (sel > 0 && sel < listCount) toggleFavorite(shownCompany(sel));
+    if (!filterOptions && !allMatches && sel >= COMPANY_COMMANDS && sel < listCount)
+      toggleFavorite(shownCompany(sel));
     return;
   }
   bleSurveyReset();
   radarCount = 0;
+  radarFocused = false;
   sel = top = companyCount = listCount = 0;
   activeCompany = BLE_NO_COMPANY;
   uiToast("BLE observations cleared");
