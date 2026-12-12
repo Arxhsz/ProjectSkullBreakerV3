@@ -12,6 +12,8 @@ struct FuelReading {
 
 bool chargerInputPresent();
 bool chargerInputChanged();
+uint16_t fuelMinMv();
+uint16_t fuelMaxMv();
 void fuelGaugeReport();
 void fuelGaugeBegin();
 bool fuelGaugePoll(); // true when the displayed reading changed

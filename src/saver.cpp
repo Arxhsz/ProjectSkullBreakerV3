@@ -7,6 +7,7 @@
 // chunks that really changed.
 
 #include "saver.h"
+#include "ui.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <math.h>
@@ -615,6 +616,13 @@ void saverTick() {
   static uint32_t statFrames = 0, statRender = 0, statFlush = 0, statStart = 0;
   const uint32_t t0 = micros();
   saverRenderFrame(now - startMs);
+  const int remaining = sleepRemainingSeconds();
+  if (remaining > 0 && remaining <= 5) {
+    char label[24];
+    snprintf(label, sizeof label, "Sleep in %ds", remaining);
+    rd::fillRoundRect(W / 2 - 60, H - 42, 120, 30, 10, SKULL_BG);
+    rd::textCentered(FONT_SMALL, W / 2, H - 27 - rd::lineHeight(FONT_SMALL) / 2, label, WHITE);
+  }
   const uint32_t t1 = micros();
   rd::flush();
   const uint32_t t2 = micros();

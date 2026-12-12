@@ -13,6 +13,7 @@ uint32_t usbSince;
 uint16_t lastVersion;
 uint32_t lastPoll;
 FuelReading reading;
+uint16_t minMv, maxMv;
 
 bool readRegister(uint8_t reg, uint16_t &value) {
   Wire.beginTransmission(ADDRESS);
@@ -54,6 +55,12 @@ bool refresh() {
   if (next.state != reading.state)
     Serial.printf("fuel: %s\n", next.state == GaugeState::Ready ? "MAX17048 reading" :
         next.state == GaugeState::NoReading ? "no valid cell reading" : "MAX17048 unavailable");
+  if (next.state != GaugeState::Ready) {
+    minMv = maxMv = 0;
+  } else {
+    if (!minMv || next.millivolts < minMv) minMv = next.millivolts;
+    if (next.millivolts > maxMv) maxMv = next.millivolts;
+  }
   reading = next;
   return changed;
 }
@@ -62,6 +69,8 @@ bool refresh() {
 // The divider drives GPIO39 high on USB power and low when unplugged.
 static bool readChargerInput() { return digitalRead(PIN_USB_SENSE) == HIGH; }
 
+uint16_t fuelMinMv() { return minMv; }
+uint16_t fuelMaxMv() { return maxMv; }
 bool chargerInputPresent() { return usbPresent; }
 
 bool chargerInputChanged() {
