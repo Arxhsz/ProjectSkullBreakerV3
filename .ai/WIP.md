@@ -1,5 +1,8 @@
 # WIP handoff log (live — another AI can resume from here)
 
+## 2026-12-12 — Charger divider
+GPIO39 now senses the divider active-high with pull-down. COM11 flash verified. Plugged in read 4.238 V at 96%. Physical unplug showed Charger USB removed, 4.170 V and no bolt despite a lingering +11.2%/h. Mock tests passed both edges and boot states. Before further charging verify cell maximum voltage, charger specification and cell voltage by meter. GPIO39 reports input presence only.
+
 ## 2026-12-12 — Battery colors
 Status battery and percentage fade from gray at 80% through yellow at 45%, orange at 25% and red at 10%. A positive MAX17048 trend estimates charging and shows green with a bolt. Both palettes passed host checks. COM11 flashed and verified gray at 95%. Live charging remains unverified.
 

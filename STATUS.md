@@ -12,6 +12,7 @@
 ---
 
 ## ⚠️ In-progress / unstable
+- Before further charging verify cell maximum voltage, charger specification and cell voltage by meter. GPIO39 reports input presence only.
 - Physical panel quality at 60 MHz and encoder/BOOT feel still need an
   on-device check. Serial screenshots come from the framebuffer.
 - **UI pass 3 (2026-12-10): screen savers, SD formatter, notification
@@ -40,11 +41,11 @@
   [ESP32-S3 sleep modes](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32s3/api-reference/system/sleep_modes.html)
 
 ## Battery power (2026-12-12)
-- Status battery and percentage fade from gray at 80% through yellow at 45%, orange at 25% and red at 10%. A positive MAX17048 trend estimates charging and shows green with a bolt. Both palettes passed host checks. COM11 flashed and verified gray at 95%. Live charging remains unverified.
+- Status battery and percentage fade from gray at 80% through yellow at 45%, orange at 25% and red at 10%. The green bolt requires USB and positive MAX17048 trend.
 - Settings → Battery shows cell voltage, percentage, and gauge-estimated
   SOC trend. The top bar uses the same reading. The MAX17048 register
   driver polls every two seconds and retries when the gauge is absent.
-- MAX17048 passed boot on COM11 (version 0x0012, 4148 mV, 96%). Serial F and the Battery screen agree. GPIO39 senses an optional isolated active-low charger USB signal. Mock tests passed for debounce, removal, gauge recovery and signed trend. Physical charger detection awaits verified input pads and an interface.
+- GPIO39 now senses the divider active-high with pull-down. COM11 flash verified. Plugged in read 4.238 V at 96%. Physical unplug showed Charger USB removed, 4.170 V and no bolt despite a lingering +11.2%/h. Mock tests passed both edges and boot states.
 - Wired I2C uses GPIO8 for SDA and GPIO18 for SCL. See
   [power setup](docs/power-setup.md) for the gauge and power-path plan.
 - The blue charger is provisionally TP-series. Confirm the marking,

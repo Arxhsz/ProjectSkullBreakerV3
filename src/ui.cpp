@@ -189,8 +189,9 @@ uint16_t batteryColor(const FuelReading &gauge, uint16_t gray, bool light, bool 
 
 void battery(int rightX, int cy, uint16_t gray, const AAFont &f) {
   const auto &gauge = fuelGaugeReading();
-  // Positive net SOC trend is an estimate, independent of USB presence.
-  const bool charging = gauge.state == GaugeState::Ready && gauge.rateTenths > 0;
+  // The gauge trend can stay positive after unplugging. Require USB too.
+  const bool charging = chargerInputPresent() && gauge.state == GaugeState::Ready &&
+                        gauge.rateTenths > 0;
   const uint16_t c = batteryColor(gauge, gray, settings.mode == MODE_LIGHT, charging);
   if (charging) {
     // 10 x 14 bolt, one horizontal span per row.

@@ -80,19 +80,16 @@ charging state requires the charger's status signal and its board pinout.
 
 ## Charger USB input detection
 
-GPIO39 uses an internal 3.3 V pull-up. Reserve it for an isolated
-open-collector output that pulls low when charger USB power is present.
-Use a 5 V input optocoupler module with built-in current limiting and
-a separate, unpowered phototransistor output. Verify its data sheet.
-Collector goes to GPIO39 and emitter to ESP32 GND. Only connect the
-input side across confirmed 5 V USB VBUS and its return. The + and -
-markings alone are ambiguous. Never connect 5 V directly to GPIO39.
-Check the pad pair with the board documentation and meter first.
-The ESP32 programming port is separate from this sensor.
+GPIO39 now reads HIGH for charger input present, with a weak internal
+pull-down. The earlier active-low optocoupler configuration is incompatible.
+The expected divider has 680 ohms from verified 5 V charger VBUS to GPIO39
+and 1 kohm from GPIO39 to the common return. Confirm the ground arrangement
+does not bypass battery protection. Never apply VBUS directly. Verify the
+sense voltage with a meter. Avoid powering the divider with the ESP32 off
+because of possible backfeeding. See [ESP32-S3 limits](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf).
 
-Settings → Battery and serial F report the input. Undetected includes
-a missing sensor. A stable transition triggers a wake notification
-after two polls at least 100 ms apart. Allow extra time during sleep.
-Verify both edges with charger USB unplugged and plugged in.
-The signal reports input power only. Charging requires separate status
-information. See the [ESP32-S3 electrical limits](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf).
+Serial F and Settings → Battery show charger USB presence. Stable changes
+trigger a wake notification after at least 100 ms, longer during light sleep.
+The green bolt requires both charger USB and a positive MAX17048 trend.
+The trend can lag changes. GPIO39 cannot read the charger's DONE signal.
+Keep displaying the SOC estimate even when the charger reports full.
