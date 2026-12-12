@@ -223,7 +223,7 @@
   per-style fps from the firmware. Default Skull after 15 s. Any input exits (swallowed). "Screen
   off" (backlight) is separate and now offers 15 sec; old stored values
   are migrated (NVS key `timeout` → `tmo`).
-- Hardware messages use a centered pill at x=160 for 2.2 s, with 260 ms eased fades. The battery and percent stay fixed. The 15 px lightning slot fades together with the green tint. Verified COM11 upload and USB connected preview at 98%. Host tests passed both fades and measured all labels against 100% plus the bolt.
+- Hardware messages use a centered pill at x=160 for 2.2 s, with 260 ms eased fades. The battery and percent stay fixed. Battery ends 14 px from the right edge in both states. The bolt fades in before the percentage. COM11 upload verified, USB undetected at 99%. Checked 0–100% with the longest notice, at least 10 px clearance.
 - USB and SD notices use the status bar. App feedback uses the footer for 2.6 s. Notifications restart idle timing. Battery shows three-decimal cell voltage, session low/high since boot or gauge recovery, trend, USB and time to light sleep. A five-second warning appears in the bar or over the saver. COM11 upload verified. Serial J previews USB status. Captured USB connected with all icons visible at 97% and 4.196 V. Host timer tests passed. Matrix saver counted from 5 to 1 and COM11 confirmed light sleep.
 - **Storage → Set up folders / Format card**: Format = confirm → FatFS
   `f_mkfs` FAT32 32 KB clusters (falls back to any FAT for tiny cards) →
