@@ -77,3 +77,22 @@ First validate the regulated rail without the ESP32 attached. Then check
 SOC trend is the gauge's estimate in percentage points per hour. Actual
 charging state requires the charger's status signal and its board pinout.
 [Gauge register description](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX17048-MAX17049.pdf#page=11)
+
+## Charger USB input detection
+
+GPIO39 uses an internal 3.3 V pull-up. Reserve it for an isolated
+open-collector output that pulls low when charger USB power is present.
+Use a 5 V input optocoupler module with built-in current limiting and
+a separate, unpowered phototransistor output. Verify its data sheet.
+Collector goes to GPIO39 and emitter to ESP32 GND. Only connect the
+input side across confirmed 5 V USB VBUS and its return. The + and -
+markings alone are ambiguous. Never connect 5 V directly to GPIO39.
+Check the pad pair with the board documentation and meter first.
+The ESP32 programming port is separate from this sensor.
+
+Settings → Battery and serial F report the input. Undetected includes
+a missing sensor. A stable transition triggers a wake notification
+after two polls at least 100 ms apart. Allow extra time during sleep.
+Verify both edges with charger USB unplugged and plugged in.
+The signal reports input power only. Charging requires separate status
+information. See the [ESP32-S3 electrical limits](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf).

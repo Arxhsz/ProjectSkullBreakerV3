@@ -293,6 +293,7 @@ void handleSerial() {
       case 'b': if (!inputWake()) uiBack(); break;
       case 'H': if (!inputWake()) uiHold(0); break; // simulate knob long-press
       case 'G': if (!inputWake()) uiHold(1); break; // simulate BOOT long-press
+      case 'F': fuelGaugeReport(); break;
       case 'T': uiTimeFrames(); break;
       case 'v': inputWake(); saverStart(true); break; // preview the screen saver
       case '1': case '2': case '3': case '4': case '5': case '6': case '7': case '8':
@@ -460,6 +461,10 @@ void loop() {
     case 2: if (!inputWake()) uiHold(1); break; // BOOT held
   }
   handleSerial();
+  if (chargerInputChanged()) {
+    uiToast(chargerInputPresent() ? "Charger USB connected" : "Charger USB removed");
+    fuelGaugeReport();
+  }
   if (storagePoll()) uiStorageChanged();
   if (fuelGaugePoll()) uiInvalidate();
 

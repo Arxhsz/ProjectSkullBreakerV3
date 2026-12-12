@@ -10,6 +10,9 @@ struct FuelReading {
   int32_t rateTenths = 0; // Estimated SOC change, 0.1 percentage points/hour
 };
 
+bool chargerInputPresent();
+bool chargerInputChanged();
+void fuelGaugeReport();
 void fuelGaugeBegin();
 bool fuelGaugePoll(); // true when the displayed reading changed
 const FuelReading &fuelGaugeReading();
