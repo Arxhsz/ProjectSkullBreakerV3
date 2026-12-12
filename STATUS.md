@@ -40,6 +40,7 @@
   [ESP32-S3 sleep modes](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32s3/api-reference/system/sleep_modes.html)
 
 ## Battery power (2026-12-12)
+- Status battery and percentage fade from gray at 80% through yellow at 45%, orange at 25% and red at 10%. A positive MAX17048 trend estimates charging and shows green with a bolt. Both palettes passed host checks. COM11 flashed and verified gray at 95%. Live charging remains unverified.
 - Settings → Battery shows cell voltage, percentage, and gauge-estimated
   SOC trend. The top bar uses the same reading. The MAX17048 register
   driver polls every two seconds and retries when the gauge is absent.
