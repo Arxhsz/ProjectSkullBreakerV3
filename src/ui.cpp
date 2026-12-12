@@ -7,6 +7,7 @@
 
 #include "ui.h"
 #include "apps.h"
+#include "fuel_gauge.h"
 #include <Arduino.h>
 #include <string.h>
 #include "render.h"
@@ -172,12 +173,18 @@ void swatch(float cx, float cy, float r, uint32_t rgb, uint16_t ringBg) {
 
 // --------------------------------------------------------- chrome: status
 void battery(int rightX, int cy, uint16_t c, const AAFont &f) {
-  // Placeholder: no fuel gauge wired yet, so an empty cell and "--%".
-  const int bw = 22, bh = 11;
+  const auto &gauge = fuelGaugeReading();
+  constexpr int bw = 22, bh = 11;
   const int bx = rightX - bw - 2, by = cy - bh / 2;
   rd::strokeRoundRect(bx, by, bw, bh, 2, 1, c);
   rd::fillRoundRect(bx + bw, cy - 2, 2, 4, 1, c);
-  rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2, "--%", c);
+  char label[6] = "--%";
+  if (gauge.state == GaugeState::Ready) {
+    snprintf(label, sizeof label, "%u%%", static_cast<unsigned>(gauge.percent));
+    const int fill = ((bw - 4) * gauge.percent + 50) / 100;
+    if (fill) rd::fillRect(bx + 2, by + 2, fill, bh - 4, c);
+  }
+  rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2, label, c);
 }
 
 constexpr int BAR_H = 32; // Modern top bar height

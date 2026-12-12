@@ -28,3 +28,5 @@ extern const AppSpec BLE_FILTER_APP;
 
 extern const AppSpec FILES_APP;
 void filesAppStorageChanged();
+
+extern const AppSpec BATTERY_APP;

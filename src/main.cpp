@@ -19,7 +19,7 @@
 
 #include <Arduino.h>
 #include <SPI.h>
-#include <Wire.h>
+#include "fuel_gauge.h"
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <Arduino_GFX_Library.h>
@@ -188,10 +188,7 @@ bool nrfProbe(uint8_t csn, uint8_t ce) {
   return a && b;
 }
 
-bool i2cProbe(uint8_t addr) {
-  Wire.beginTransmission(addr);
-  return Wire.endTransmission() == 0;
-}
+
 
 void runBootChecks(bool firstBoot) {
   char buf[32];
@@ -257,10 +254,11 @@ void runBootChecks(bool firstBoot) {
   }
 
   bootStep("Fuel gauge", "I2C 0x36");
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
-  Wire.setTimeOut(20);
-  ok = i2cProbe(0x36);
-  bootStepDone(ok ? BootState::Ok : BootState::NotConnected, ok ? "MAX17048" : "not connected");
+  fuelGaugeBegin();
+  const GaugeState gauge = fuelGaugeReading().state;
+  bootStepDone(gauge == GaugeState::Ready ? BootState::Ok : BootState::NotConnected,
+               gauge == GaugeState::Ready ? "MAX17048" :
+               gauge == GaugeState::NoReading ? "no cell reading" : "unavailable");
 
   // A failure never stops the boot: it stays on screen a little longer so
   // it can be read, then the menu starts.
@@ -400,6 +398,7 @@ void loop() {
   }
   handleSerial();
   if (storagePoll()) uiStorageChanged();
+  if (fuelGaugePoll()) uiInvalidate();
 
   const bool keepAwake = uiKeepAwake();
   if (keepAwake) lastInputMs = millis(); // e.g. live signal monitor
