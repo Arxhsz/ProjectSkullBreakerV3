@@ -208,7 +208,7 @@
   Both top-bar SD states now use 20-pixel-tall masks.
   Mounted is white in dark
   mode and high contrast in light mode. Empty is dim. Removal uses the
-  card with an X in red and shows the same X glyph in its toast.
+  card with an X in red and a brief SD removed notice.
 - The boot warning uses a clean exclamation triangle. The remount,
   Restore defaults and Rotate 180 arrows use tangent-aligned tips.
 - Bluetooth's rune has radio brackets that appear in its hover animation.
@@ -223,10 +223,7 @@
   per-style fps from the firmware. Default Skull after 15 s. Any input exits (swallowed). "Screen
   off" (backlight) is separate and now offers 15 sec; old stored values
   are migrated (NVS key `timeout` → `tmo`).
-- **Notifications**: banner slides in at the top (200 ms), holds 2.6 s,
-  slides out. Accent fill = info/success, red = error (messages starting
-  with `!`). Modern: rounded card with icon; Classic: full-width bar over
-  V2's status bar.
+- USB and SD notices share the gap between status icons for 2 s. App feedback uses the footer for 2.6 s. Notifications restart idle timing. Battery shows three-decimal cell voltage, session low/high since boot or gauge recovery, trend, USB and time to light sleep. A five-second warning appears in the bar or over the saver. COM11 upload verified. Serial J previews USB status. Captured USB connected with all icons visible at 97% and 4.196 V. Host timer tests passed. Matrix saver counted from 5 to 1 and COM11 confirmed light sleep.
 - **Storage → Set up folders / Format card**: Format = confirm → FatFS
   `f_mkfs` FAT32 32 KB clusters (falls back to any FAT for tiny cards) →
   remount → folders. Folder tree: /wifi/{scans,captures,lists},

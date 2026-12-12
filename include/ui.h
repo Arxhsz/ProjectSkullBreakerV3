@@ -102,8 +102,10 @@ void uiTick();          // redraws if something changed (and runs icon animation
 void uiTimeFrames();    // log the next 20 render and flush times
 void uiInvalidate();    // force a full redraw
 void wakeForNotification(); // power on a timed-out display when a toast is posted
-// Notification banner that slides in at the top for ~3 s. A leading '!'
-// marks an error (red banner). icon = 3-size icon set, or nullptr.
+// Brief hardware status between icons. App feedback temporarily replaces footer hints.
+int sleepRemainingSeconds(); // -1 if disabled, includes time until saver starts
+void uiSystemNotice(const char *msg);
+// Leading '!' marks an error. icon = 3-size icon set, or nullptr.
 void uiToast(const char *msg, const AlphaMask *icon = nullptr);
 void uiStorageChanged();       // SD mount state changed: refresh Files and show a toast
 void uiBusy(const char *msg);  // full-screen "working" card, drawn and flushed now

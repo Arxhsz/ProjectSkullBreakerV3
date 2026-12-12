@@ -74,14 +74,16 @@ void invalidate() {
   dirty = true;
 }
 
-// Notification banner: slides down over the status bar, holds, slides up.
+// Short hardware events share the empty center of the status bar.
+char systemMsg[32] = "";
+uint32_t systemStart = 0;
+constexpr uint32_t SYSTEM_MS = 2000;
+
 char toastMsg[48] = "";
 uint32_t toastStart = 0;
 bool toastErr = false;
 const AlphaMask *toastIcon = nullptr;
-constexpr uint32_t T_SLIDE = 200, T_HOLD = 2600;
-constexpr uint32_t T_TOAST = T_SLIDE + T_HOLD + T_SLIDE;
-constexpr uint16_t ERR_RED = hex(0xE5374A);
+constexpr uint32_t T_TOAST = 2600;
 
 // Hover animation
 const IconAnim *hoverAnim = nullptr;
@@ -231,6 +233,17 @@ void statusBar() {
   rd::mask(LOGO_SMALL, logoX, cy - LOGO_SMALL.h / 2, light ? INK() : A());
   rd::mask(sdIcon, logoX + LOGO_SMALL.w + 11, cy - sdIcon.h / 2, sdCol);
   battery(W - 14, cy, p.text2, FONT_SMALL);
+  const int remaining = sleepRemainingSeconds();
+  if (systemMsg[0] || (remaining > 0 && remaining <= 5)) {
+    // Reserve space for 100%, the battery and the charging bolt.
+    const int left = logoX + LOGO_SMALL.w + 11 + sdIcon.w + 8;
+    const int right = W - 14 - 24 - 15 - 6 - rd::textWidth(FONT_SMALL, "100%") - 8;
+    char buf[32];
+    char countdown[24];
+    snprintf(countdown, sizeof countdown, "Sleep in %ds", remaining);
+    rd::textCentered(FONT_SMALL, (left + right) / 2, cy - rd::lineHeight(FONT_SMALL) / 2,
+                     fit(FONT_SMALL, systemMsg[0] ? systemMsg : countdown, right - left, buf, sizeof buf), p.text);
+  }
 }
 
 void header(const char *title, const char *sub) {
@@ -618,21 +631,20 @@ void drawToast() {
   if (!toastMsg[0]) return;
   const uint32_t t = millis() - toastStart;
   if (t >= T_TOAST) return;
-  // 0..1 slide-in, eased; mirrored on the way out.
-  float k = t < T_SLIDE ? (float)t / T_SLIDE : (t > T_SLIDE + T_HOLD ? (float)(T_TOAST - t) / T_SLIDE : 1.f);
-  k = 1.f - (1.f - k) * (1.f - k) * (1.f - k);
-  const uint16_t fill = toastErr ? ERR_RED : A();
-  const uint16_t ink = toastErr ? hex(0xFFFFFF) : onAccent();
-  const AlphaMask *icon = toastIcon ? toastIcon : (toastErr ? ICON_ABOUT : ICON_CHECK);
-  const int h = 44, x = 8, w = W - 16;
-  const int y = (int)(-h - 4 + k * (h + 10));
-  rd::fillRoundRect(x - 1, y - 1, w + 2, h + 2, 13, P().bg); // separation ring
-  rd::fillRoundRect(x, y, w, h, 12, fill);
-  rd::fillCircle(x + 24, y + h / 2.f, 15, ink, 40);
-  rd::mask(icon[I20], x + 24 - icon[I20].w / 2, y + (h - icon[I20].h) / 2, ink);
+  const auto &p = P();
+  const auto &icon = (toastIcon ? toastIcon : (toastErr ? ICON_ABOUT : ICON_CHECK))[I20];
+  const uint16_t tint = toastErr ? (settings.mode == MODE_LIGHT ? hex(0xAF2037) : hex(0xFF657D)) : INK();
   char buf[48];
-  rd::text(FONT_LABEL, x + 48, y + (h - rd::lineHeight(FONT_LABEL)) / 2,
-           fit(FONT_LABEL, toastMsg, w - 60, buf, sizeof buf), ink);
+  const int pad = 10, gap = 7, h = 30;
+  fit(FONT_SMALL, toastMsg, W - 24 - pad * 2 - icon.w - gap, buf, sizeof buf);
+  const int w = pad * 2 + icon.w + gap + rd::textWidth(FONT_SMALL, buf);
+  const int x = (W - w) / 2, y = rd::H - h - 4;
+  rd::fillRect(0, y - 2, W, rd::H - y + 2, p.bg);
+  rd::fillRoundRect(x, y, w, h, 9, p.surf);
+  rd::strokeRoundRect(x, y, w, h, 9, 1, p.border);
+  rd::mask(icon, x + pad, y + (h - icon.h) / 2, tint);
+  rd::text(FONT_SMALL, x + pad + icon.w + gap, y + (h - rd::lineHeight(FONT_SMALL)) / 2,
+           buf, p.text);
 }
 
 void render() {
@@ -736,6 +748,13 @@ void uiBegin() {
   screen = Screen::Menu;
   updateHover();
   invalidate();
+}
+
+void uiSystemNotice(const char *msg) {
+  snprintf(systemMsg, sizeof systemMsg, "%s", msg);
+  systemStart = millis();
+  invalidate();
+  wakeForNotification();
 }
 
 void uiToast(const char *msg, const AlphaMask *icon) {
@@ -843,13 +862,12 @@ void uiTick() {
     invalidate();
     nextAnimAt = now + hoverAnim->frameMs - (now - animStart) % hoverAnim->frameMs;
   }
-  if (toastMsg[0]) { // animate the banner; one last frame to clear it
-    if (now - toastStart >= T_TOAST) toastMsg[0] = 0;
-    else if (now - toastStart < T_SLIDE + 20 || now - toastStart > T_SLIDE + T_HOLD - 20) {
-      // sliding: redraw every frame (hold phase needs no redraws)
-    } else if (!dirty) {
-      return;
-    }
+  if (systemMsg[0] && now - systemStart >= SYSTEM_MS) {
+    systemMsg[0] = 0;
+    invalidate();
+  }
+  if (toastMsg[0] && millis() - toastStart >= T_TOAST) {
+    toastMsg[0] = 0;
     invalidate();
   }
   if (!dirty) return;
@@ -884,7 +902,7 @@ void uiBusy(const char *msg) {
 void uiStorageChanged() {
   if (screen == Screen::App && app == &FILES_APP) filesAppStorageChanged();
   const bool mounted = storageInfo().mounted;
-  uiToast(mounted ? "SD card mounted" : "!SD card removed", mounted ? ICON_SD : ICON_SD_X);
+  uiSystemNotice(mounted ? "SD mounted" : "SD removed");
 }
 
 void uiAppRedraw() { invalidate(); }

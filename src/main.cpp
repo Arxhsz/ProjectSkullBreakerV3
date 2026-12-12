@@ -293,6 +293,9 @@ void handleSerial() {
       case 'b': if (!inputWake()) uiBack(); break;
       case 'H': if (!inputWake()) uiHold(0); break; // simulate knob long-press
       case 'G': if (!inputWake()) uiHold(1); break; // simulate BOOT long-press
+      case 'J': // Display current power status without changing hardware.
+        uiSystemNotice(chargerInputPresent() ? "USB connected" : "USB removed");
+        break;
       case 'F': fuelGaugeReport(); break;
       case 'T': uiTimeFrames(); break;
       case 'v': inputWake(); saverStart(true); break; // preview the screen saver
@@ -381,7 +384,20 @@ void wakeDisplay() {
   Serial.println("display: awake");
 }
 
+int sleepRemainingSeconds() {
+  const uint32_t seconds = TIMEOUT_SECONDS[settings.timeout];
+  if (!seconds || uiKeepAwake()) return -1;
+  const bool useSaver = settings.saver != SAVER_OFF;
+  const bool running = useSaver && saverActive();
+  const uint32_t wait = useSaver && !running ? SAVER_WAIT_SECONDS[settings.saverWait] : 0;
+  const uint32_t elapsed = millis() - (running ? saverStartedAt() : lastInputMs);
+  const uint32_t limit = (seconds + wait) * 1000UL;
+  return elapsed >= limit ? 0 : (limit - elapsed + 999) / 1000;
+}
+
 void wakeForNotification() {
+  lastInputMs = millis();
+  if (saverActive()) saverStop();
   if (screenAsleep) wakeDisplay();
 }
 
@@ -462,7 +478,7 @@ void loop() {
   }
   handleSerial();
   if (chargerInputChanged()) {
-    uiToast(chargerInputPresent() ? "Charger USB connected" : "Charger USB removed");
+    uiSystemNotice(chargerInputPresent() ? "USB connected" : "USB removed");
     fuelGaugeReport();
   }
   if (storagePoll()) uiStorageChanged();
@@ -476,11 +492,15 @@ void loop() {
       idle >= SAVER_WAIT_SECONDS[settings.saverWait] * 1000UL)
     saverStart(false);
 
-  const uint16_t timeoutS = TIMEOUT_SECONDS[settings.timeout];
-  const bool timeoutArmed = !saverEnabled || saverActive();
-  const uint32_t timeoutAnchor = saverEnabled && saverActive() ? saverStartedAt() : lastInputMs;
-  if (!keepAwake && timeoutS && !screenAsleep && timeoutArmed &&
-      millis() - timeoutAnchor >= timeoutS * 1000UL) {
+  static int lastWarning = 0;
+  const int remaining = screenAsleep ? -1 : sleepRemainingSeconds();
+  const int warning = remaining > 0 && remaining <= 5 ? remaining : 0;
+  if (warning != lastWarning) {
+    lastWarning = warning;
+    uiInvalidate();
+    if (warning) Serial.printf("power: sleep in %d s\n", warning);
+  }
+  if (remaining == 0) {
     screenAsleep = true;
     sleptSinceTimeout = false;
     saverStop();

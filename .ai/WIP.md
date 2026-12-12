@@ -1,5 +1,8 @@
 # WIP handoff log (live — another AI can resume from here)
 
+## 2026-12-12 — Power UI
+USB and SD notices share the gap between status icons for 2 s. App feedback uses the footer for 2.6 s. Notifications restart idle timing. Battery shows three-decimal cell voltage, session low/high since boot or gauge recovery, trend, USB and time to light sleep. A five-second warning appears in the bar or over the saver. COM11 upload verified. Serial J previews USB status. Captured USB connected with all icons visible at 97% and 4.196 V. Host timer tests passed. Matrix saver counted from 5 to 1 and COM11 confirmed light sleep.
+
 ## 2026-12-12 — Charger divider
 GPIO39 now senses the divider active-high with pull-down. COM11 flash verified. Plugged in read 4.238 V at 96%. Physical unplug showed Charger USB removed, 4.170 V and no bolt despite a lingering +11.2%/h. Mock tests passed both edges and boot states. Before further charging verify cell maximum voltage, charger specification and cell voltage by meter. GPIO39 reports input presence only.
 
