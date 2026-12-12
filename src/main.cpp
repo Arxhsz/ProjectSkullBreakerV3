@@ -19,14 +19,12 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include "fuel_gauge.h"
-#include <WiFi.h>
-#include <esp_wifi.h>
+#include "radio_checks.h"
 #include <esp_sleep.h>
 #include <driver/gpio.h>
 #include <Arduino_GFX_Library.h>
 #include <ESP32Encoder.h>
 #include <Adafruit_NeoPixel.h>
-#include "esp32-hal-bt.h"
 #include "pins.h"
 #include "render.h"
 #include "settings.h"
@@ -169,52 +167,6 @@ bool psramTest(char *out, int n) {
   return ok;
 }
 
-SPIClass radioSPI(HSPI); // ESP32-S3 SPI3. The global SPI object uses SPI2.
-struct RadioPins { uint8_t csn, ce; };
-constexpr RadioPins radios[] = {
-    {PIN_NRF1_CSN, PIN_NRF1_CE},
-    {PIN_NRF2_CSN, PIN_NRF2_CE},
-    {PIN_NRF3_CSN, PIN_NRF3_CE},
-};
-
-// Deselect every peripheral before the first display or storage transfer.
-void prepareSpiPins() {
-  pinMode(PIN_SD_CS, OUTPUT);
-  digitalWrite(PIN_SD_CS, HIGH);
-  pinMode(PIN_TFT_CS, OUTPUT);
-  digitalWrite(PIN_TFT_CS, HIGH);
-  for (const auto &radio : radios) {
-    pinMode(radio.ce, OUTPUT);
-    digitalWrite(radio.ce, LOW);
-    pinMode(radio.csn, OUTPUT);
-    digitalWrite(radio.csn, HIGH);
-  }
-}
-
-// NRF24L01+: write a distinctive value to SETUP_AW and read it back, then
-// restore the default. A floating/shared MISO can read 0x00 or 0xFF, which
-// a single register read would mistake for a radio.
-bool nrfProbe(uint8_t csn) {
-  delay(2);
-  auto xfer = [&](uint8_t cmd, uint8_t val) {
-    radioSPI.beginTransaction(SPISettings(4000000, MSBFIRST, SPI_MODE0));
-    digitalWrite(csn, LOW);
-    radioSPI.transfer(cmd);
-    uint8_t r = radioSPI.transfer(val);
-    digitalWrite(csn, HIGH);
-    radioSPI.endTransaction();
-    return r;
-  };
-  const uint8_t SETUP_AW = 0x03, W_REG = 0x20, R_REG = 0x00;
-  xfer(W_REG | SETUP_AW, 0x01);
-  bool a = xfer(R_REG | SETUP_AW, 0xFF) == 0x01;
-  xfer(W_REG | SETUP_AW, 0x03);
-  bool b = xfer(R_REG | SETUP_AW, 0xFF) == 0x03;
-  return a && b;
-}
-
-
-
 void runBootChecks(bool firstBoot) {
   char buf[32];
   bootScreenBegin(13, settings.splash);
@@ -253,36 +205,7 @@ void runBootChecks(bool firstBoot) {
   bootStep("Status LED", "NeoPixel");
   bootStepDone(BootState::Ok, settings.ledOn ? "GPIO48 on" : "GPIO48 off");
 
-  bootStep("WiFi radio", "starting");
-  ok = WiFi.mode(WIFI_STA);
-  if (ok) {
-    uint8_t mac[6] = {0};
-    esp_wifi_get_mac(WIFI_IF_STA, mac); // read from the running driver
-    snprintf(buf, sizeof buf, "MAC ..%02X:%02X:%02X", mac[3], mac[4], mac[5]);
-  }
-  WiFi.mode(WIFI_OFF); // ready, but off until a WiFi feature needs it
-  bootStepDone(ok ? BootState::Ok : BootState::Fail, ok ? buf : "init failed");
-
-  bootStep("Bluetooth", "starting");
-  ok = btStarted() || btStart();
-  if (ok) btStop();
-  bootStepDone(ok ? BootState::Ok : BootState::Fail, ok ? "controller ok" : "init failed");
-
-  const bool busReady = radioSPI.begin(PIN_NRF_SCK, PIN_NRF_MISO, PIN_NRF_MOSI, -1);
-  Serial.printf("NRF24 SPI3: %s SCK=%d MOSI=%d MISO=%d\n", busReady ? "ready" : "failed",
-                PIN_NRF_SCK, PIN_NRF_MOSI, PIN_NRF_MISO);
-  int radioNumber = 0;
-  for (const auto &radio : radios) {
-    char label[12];
-    snprintf(label, sizeof label, "NRF24 #%d", ++radioNumber);
-    bootStep(label, "probing");
-    if (!busReady) {
-      bootStepDone(BootState::Fail, "SPI3 init failed");
-      continue;
-    }
-    bool found = nrfProbe(radio.csn);
-    bootStepDone(found ? BootState::Ok : BootState::NotConnected, found ? "detected" : "not connected");
-  }
+  checkRadios(true);
 
   bootStep("Fuel gauge", "I2C 0x36");
   fuelGaugeBegin();

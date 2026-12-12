@@ -30,3 +30,5 @@ extern const AppSpec FILES_APP;
 void filesAppStorageChanged();
 
 extern const AppSpec BATTERY_APP;
+
+extern const AppSpec RADIOS_APP;

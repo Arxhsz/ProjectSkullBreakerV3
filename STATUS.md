@@ -326,7 +326,7 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## NRF24 wiring
-COM11 flashed. SPI3 initialized successfully, display and SD passed. All three radios reported NC. Power off, wire radio 1 per docs/nrf24-wiring.md and verify detection before adding the others. Prior WiFi callback error did not recur in this boot.
+Settings → Radios checks SPI3 on entry. Press to retest all five. COM11 boot, screen and knob recheck verified WiFi and BLE idle, NRF24 #1 online, #2 and #3 offline (FF/FF at 4 MHz and 1 MHz). Mock tests passed for slow retry, missing device, bus failure, restoration and recovery. Power off and check supply, ground, CSN 7/16 and the shared SPI3 branches to #2 and #3. Recheck after power-up.
 
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the
@@ -337,9 +337,7 @@ COM11 flashed. SPI3 initialized successfully, display and SD passed. All three r
    hand-tests the knob, BOOT, and panel quality at the current 60 MHz.
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
-3. Then, as the user decides: wire the NRF24L01 radios (one per commit,
-   dedicated SPI3 bus, check bulk capacitor needs for PA/LNA modules), or
-   build real screens behind the module placeholders.
+3. Verify SPI3 wiring for #2 and #3 and retest in Settings → Radios.
 4. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision
