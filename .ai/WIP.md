@@ -372,3 +372,18 @@ Trailer: Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
   the test copies and verified the original empty folder was restored.
 - Saved and reopened a WiFi snapshot on the card and verified that
   turning the knob changed the recorded per-channel receive rate.
+
+## 2026-12-12 — Fuel gauge and power setup
+
+- Implemented I2C MAX17048 sampling with version validation, bounded
+  retries and state invalidation when a reading is lost. The driver
+  reads only, and the charger remains responsible for charge control.
+- Mock I2C tests passed polling cadence, conversions, bad chip ID,
+  invalid cell voltage, disconnected gauge and recovery.
+- The user identified a MAX17048 STEMMA/Qwiic breakout, a TPS63802 module
+  advertised in several output variants, and a blue TP-series charger.
+  The charger marking, module outputs and cell specifications remain
+  pending. The conditional hookup is in `docs/power-setup.md`.
+- Flashed on COM11 and checked the Battery screen. The gauge was
+  unavailable on the test setup, so live telemetry and charge operation
+  still need the physical cell and charger connections verified.

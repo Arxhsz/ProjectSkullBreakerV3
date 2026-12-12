@@ -4,7 +4,7 @@
 > the full protocol. This is the single source of truth for "what's going
 > on right now" — more current than anyone's chat history.
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 **Last updated by:** Codex
 **Project phase:** Core peripherals, UI, WiFi and BLE diagnostics
 **Repo:** https://github.com/Arxhsz/ProjectSkullBreakerV3 (private)
@@ -20,6 +20,18 @@
   device and the folder tree is there (verified in Files).
 - A physical SD removal and reinsertion is still pending. The polling
   transitions passed a native C++ test with a simulated card.
+
+## Battery power (2026-12-12)
+- Settings → Battery shows cell voltage, percentage, and gauge-estimated
+  SOC trend. The top bar uses the same reading. The MAX17048 register
+  driver polls every two seconds and retries when the gauge is absent.
+  The firmware was flashed on COM11. The gauge did not respond during
+  the board check, and the Battery screen showed the unavailable state.
+- Wired I2C uses GPIO8 for SDA and GPIO18 for SCL. See
+  [power setup](docs/power-setup.md) for the gauge and power-path plan.
+- The blue charger is provisionally TP-series. Confirm the marking,
+  the pad labels, the protected cell specifications and the TPS63802
+  output voltage before connecting the charging and power stages.
 
 ## WiFi module (first real feature, 2026-12-10)
 - WiFi diagnostics use standard network discovery and receive-only
@@ -168,7 +180,7 @@
   layout, screen timeout, boot animation on/off, invert colors, rotate
   180), **LED** (on/off, color = theme or fixed, brightness, effect
   solid/breathe/flash-on-input), **Storage** (card info, browse files,
-  remount), **Battery** (placeholder, gauge not wired), **System** (about,
+  remount), **Battery** (MAX17048 telemetry), **System** (about,
   restart, restore defaults — both confirm first).
 - All settings persist in NVS (`src/settings.cpp`, table of fields).
 - The top bar shows the skull and microSD on the left, with the battery
@@ -210,7 +222,7 @@
   V3 wordmark fade in as the radio bars settle, then boot runs real steps
   with spinners: NVS, PSRAM 256 KB test, display, framebuffer, SD mount,
   controls stuck-check, LED, WiFi init (then off), BT controller (then
-  off), NRF24 x3 write/readback probe, MAX17048 I2C probe. Results OK /
+  off), NRF24 x3 write/readback probe, MAX17048 version and cell reading. Results OK /
   FAIL (red) / NC (amber, "not connected"). Log scrolls (5 rows). A FAIL
   never blocks boot: it holds 2.5 s then continues.
 - SD hotplug: `storagePoll()` checks the card every 1.5 s. It reads
@@ -279,7 +291,7 @@ silkscreen labels of the specific board.
 ## Confirmed hardware (from user's AliExpress order history)
 - ESP32-S3-N16R8 dev board (has an onboard NeoPixel on GPIO48)
 - 3.5" SPI TFT, ST7789V/ST7796S driver family, 320x480
-- MAX17048 battery fuel-gauge module (I2C/STEMMA QT) — NOT the encoder
+- MAX17048 battery fuel-gauge module (I2C/STEMMA QT)
 - 3x EByte E01-2G4M27D (NRF24L01+ PA/LNA, SPI)
 - Adafruit 4682 microSD breakout (SPI)
 - 2x TPS63802 buck-boost modules (power only)
@@ -297,15 +309,18 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## Next step (concrete)
-1. With Files open, remove and reinsert an idle microSD card and check the
+1. Confirm the charger marking and cell specifications. Check the
+   regulator by meter and verify the connected gauge in Settings → Battery
+   before testing charger operation under load.
+2. With Files open, remove and reinsert an idle microSD card and check the
    removal and mounted toasts and the restored directory list. User
    hand-tests the knob, BOOT, and panel quality at the current 60 MHz.
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
-2. Then, as the user decides: wire the NRF24L01 radios (one per commit,
+3. Then, as the user decides: wire the NRF24L01 radios (one per commit,
    shared SPI bus, check bulk capacitor needs for PA/LNA modules), or
    build real screens behind the module placeholders.
-3. Confirm the exact rotary encoder model.
+4. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision
 - User said "the screen is inverted" (2026-12-10). ips was flipped to

@@ -1,7 +1,7 @@
 {
   "project": "Project Skull Breaker v3",
   "schema_version": 1,
-  "last_updated": "2026-12-11",
+  "last_updated": "2026-12-12",
   "last_updated_by": "Codex",
   "phase": "wifi_ble_diagnostics_and_ui",
   "build_status": "firmware_build_and_serial_hardware_checks",
@@ -38,7 +38,7 @@
     "Physical panel quality at 60 MHz and rotary/BOOT feel still need hands-on verification.",
     "Physical SD removal and reinsertion in Files remains to be checked. Simulated SPI hotplug passed."
   ],
-  "next_step": "Physically reinsert the card with Files open and verify both toasts and directory refresh. Check physical display, encoder, and BOOT.",
+  "next_step": "Confirm charger markings and battery rating, measure the 3.3 V regulator, and verify the gauge with a cell. Continue physical SD and control checks afterward.",
   "open_questions": [
     "Did ips=false fix the 'inverted' screen, or was it upside down? (toggles exist)",
     "Exact rotary encoder model?"
@@ -99,7 +99,7 @@
       "Display",
       "LED",
       "Storage",
-      "Battery (placeholder)",
+      "Battery",
       "System"
     ],
     "fonts": "Oxanium matching the boot title for interface text, with JetBrains Mono for technical values."
@@ -113,15 +113,18 @@
     "serial_port": "COM11",
     "bluetooth": "Verified live radar and details, the 24-second trace, filter controls, and SD snapshot comparison on COM11.",
     "sd": "Files listed the card's root directories following a detected disconnect during serial verification. Controlled physical hotplug remains to be tested.",
-    "flash_percent": 93.0,
+    "flash_percent": 93.1,
     "static_ram_percent": 38.3,
     "wifi": "Verified channel graph, waterfall, live comparison/details, and a temporary SSID pin plus scan trend on COM11.",
     "files": "Verified checkbox selection on a mixed folder/file list, inline actions, single-item rename, select all and clear all, and canceling delete on COM11. No files were changed during the check.",
     "icons": "Verified three-contact microSD, warning and curved arrows on COM11. The removed X status mask was verified in generated assets and the firmware binary.",
-    "radio_snapshots": "Verified WiFi save, reopen and per-channel selection, plus BLE save, reopen and two-snapshot comparison on COM11."
+    "radio_snapshots": "Verified WiFi save, reopen and per-channel selection, plus BLE save, reopen and two-snapshot comparison on COM11.",
+    "fuel_gauge": "COM11 flash verified. The gauge was unavailable on the board; live cell telemetry awaits wiring. Conversion and recovery passed on a mock I2C bus."
   },
   "file_actions": "Hold to start checkbox mode on the highlighted row or to exit. Turn and press to check rows, double press to focus in-place actions. Rename requires one checked item, while delete accepts multiple and requires confirmation.",
   "status_bar": "Mirrored outline microSD with three evenly spaced contacts and SD lettering beside the skull. Mounted is high contrast and removed shows a red X inside the card.",
   "wifi_pins": "Hold in access point details. Names persist in NVS; 16 full-scan RSSI readings use RAM.",
-  "radio_snapshots": "Versioned aggregate .sb3 summaries. Hold knob in WiFi comparison or hold BOOT in BLE Analyzer, Radar or Nearby Advertisers. In Files, open one or select two of the same radio to compare."
+  "radio_snapshots": "Versioned aggregate .sb3 summaries. Hold knob in WiFi comparison or hold BOOT in BLE Analyzer, Radar or Nearby Advertisers. In Files, open one or select two of the same radio to compare.",
+  "battery_fuel_gauge": "MAX17048 at 0x36. SDA GPIO8, SCL GPIO18. Settings and status-bar telemetry.",
+  "battery_power_setup": "Confirm blue TP-series charger, cell label, and the TPS63802 module's measured output before power wiring. See docs/power-setup.md."
 }
