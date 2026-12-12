@@ -2,13 +2,14 @@
 #include <esp_heap_caps.h>
 #include "apps.h"
 #include "knob_text.h"
+#include "radio_snapshot.h"
 #include "storage.h"
 #include "ui_kit.h"
 
 namespace {
 constexpr int MAX_ENTRIES = 96;
 constexpr uint32_t DOUBLE_PRESS_MS = 320;
-enum class Screen { Browse, Batch, BatchActions, Edit, Conflict, Confirm };
+enum class Screen { Browse, Batch, BatchActions, Edit, Conflict, Confirm, Snapshot };
 Screen current;
 bool more, marked[MAX_ENTRIES], tapPending;
 uint32_t lastTap;
@@ -17,6 +18,10 @@ String folder;
 DirEntry *entries;
 int count, selected, top, option, optionTop, page, renameIndex;
 KnobText keyboard;
+RadioSnapshot snapshots[2];
+char snapshotNames[2][41];
+Screen snapshotReturn;
+int snapshotCount, snapshotChannel;
 
 int markedCount() {
   int total = 0;
@@ -77,26 +82,142 @@ void conflictRow(int index, kit::Row &row) {
   row.trail = kit::TR_CHEVRON;
 }
 
+enum class BatchAction { Delete, Rename, Compare, Marks };
+
+int batchActions(int total, BatchAction (&actions)[3]) {
+  int n = 0;
+  bool canCompare = total == 2;
+  if (canCompare) {
+    for (int i = 0; i < count; ++i)
+      if (marked[i] && (entries[i].dir || !isRadioSnapshot(entries[i].name))) canCompare = false;
+  }
+  if (total) actions[n++] = BatchAction::Delete;
+  if (total == 1) actions[n++] = BatchAction::Rename;
+  if (canCompare) actions[n++] = BatchAction::Compare;
+  actions[n++] = BatchAction::Marks;
+  return n;
+}
+
 int batchOptionCount(int total) {
-  return 1 + (total > 0) + (total == 1);
+  BatchAction actions[3];
+  return batchActions(total, actions);
 }
 
 void drawBatchActions(int total) {
   const auto &p = kit::pal();
   char deleteLabel[24];
   snprintf(deleteLabel, sizeof deleteLabel, "Delete (%d)", total);
-  const int options = batchOptionCount(total);
+  BatchAction actions[3];
+  const int options = batchActions(total, actions);
   for (int i = 0; i < options; ++i) {
-    const char *label = i == options - 1 ? (total == count ? "Clear all" : "Select all") :
-                        i == 0 ? deleteLabel : "Rename";
+    const char *label;
+    switch (actions[i]) {
+      case BatchAction::Delete: label = deleteLabel; break;
+      case BatchAction::Rename: label = "Rename"; break;
+      case BatchAction::Compare: label = "Compare"; break;
+      case BatchAction::Marks: label = total == count ? "Clear all" : "Select all"; break;
+    }
     const int x = 16 + i * 98;
     rd::fillRoundRect(x, 68, 92, 20, 4, i == option ? kit::ink() : p.surf);
     rd::textCentered(kit::fSmall(), x + 46, 71, label, i == option ? p.bg : p.text);
   }
 }
 
+void snapshotValue(char (&out)[28], uint32_t a, uint32_t b) {
+  if (snapshotCount == 2) snprintf(out, sizeof out, "%lu / %lu", (unsigned long)a, (unsigned long)b);
+  else snprintf(out, sizeof out, "%lu", (unsigned long)a);
+}
+
+void signalText(char (&out)[10], int rssi) {
+  if (rssi) snprintf(out, sizeof out, "%d", rssi);
+  else snprintf(out, sizeof out, "--");
+}
+
+void channelRateText(char (&out)[16], const RadioSnapshot &s) {
+  const auto &sample = s.channels[snapshotChannel];
+  if (sample.listenMs) snprintf(out, sizeof out, "%lu", (unsigned long)snapshotRate(sample));
+  else snprintf(out, sizeof out, "--");
+}
+
+void drawSnapshot() {
+  const bool wifi = snapshots[0].kind == RadioKind::Wifi;
+  const bool comparing = snapshotCount == 2;
+  kit::header(wifi ? "WiFi snapshot" : "Bluetooth snapshot", comparing ? "Comparing A / B" : snapshotNames[0]);
+  int y = kit::contentTop();
+  const auto &p = kit::pal();
+  if (comparing) {
+    char name[49], fitted[49];
+    for (int i = 0; i < 2; ++i) {
+      snprintf(name, sizeof name, "%c  %s", 'A' + i, snapshotNames[i]);
+      rd::text(kit::fSmall(), 16, y + 2 + i * 20,
+          kit::fit(kit::fSmall(), name, rd::W - 32, fitted, sizeof fitted), p.text2);
+    }
+    y += 48;
+  }
+  const auto &a = snapshots[0], &b = snapshots[1];
+  char values[5][28];
+  const char *keys[] = {wifi ? "Access points" : "Addresses", wifi ? "Frames" : "Reports", "Strongest dBm",
+      wifi ? "Frames per second" : "Connectable", "Channel"};
+  snapshotValue(values[0], a.devices, b.devices);
+  snapshotValue(values[1], a.reports, b.reports);
+  char firstSignal[10], secondSignal[10];
+  signalText(firstSignal, a.strongestDbm);
+  signalText(secondSignal, b.strongestDbm);
+  if (comparing) snprintf(values[2], sizeof values[2], "%s / %s", firstSignal, secondSignal);
+  else snprintf(values[2], sizeof values[2], "%s", firstSignal);
+  if (wifi) {
+    char rateA[16], rateB[16];
+    channelRateText(rateA, a);
+    channelRateText(rateB, b);
+    if (comparing) snprintf(values[3], sizeof values[3], "%.10s / %.10s", rateA, rateB);
+    else snprintf(values[3], sizeof values[3], "%s", rateA);
+    snprintf(values[4], sizeof values[4], "%d", snapshotChannel);
+  } else snapshotValue(values[3], a.connectable, b.connectable);
+  kit::infoTable(y, keys, values, wifi ? 5 : 4, 0);
+  kit::footer(wifi ? "channel" : nullptr, nullptr, true);
+}
+
+bool loadSnapshot(int index, int target) {
+  const auto &entry = entries[index];
+  if (!readRadioSnapshot(folder.c_str(), entry.name, snapshots[target])) {
+    uiToast("!Cannot read radio snapshot", ICON_SD);
+    return false;
+  }
+  snprintf(snapshotNames[target], sizeof snapshotNames[target], "%.40s", entry.name);
+  return true;
+}
+
+void openSnapshots(int single = -1) {
+  snapshotReturn = current;
+  snapshotCount = 0;
+  memset(snapshots, 0, sizeof snapshots);
+  if (single >= 0) {
+    if (!loadSnapshot(single, snapshotCount)) return;
+    ++snapshotCount;
+  } else {
+    for (int i = 0; i < count && snapshotCount < 2; ++i) {
+      if (!marked[i]) continue;
+      if (!loadSnapshot(i, snapshotCount)) return;
+      ++snapshotCount;
+    }
+    if (snapshotCount != 2 || snapshots[0].kind != snapshots[1].kind) {
+      uiToast("!Choose two snapshots of the same radio", ICON_SD);
+      return;
+    }
+  }
+
+  snapshotChannel = 1;
+  for (int ch = 1; ch <= WIFI_MAX_CHANNEL; ++ch) {
+    if (!snapshots[0].channels[ch].listenMs && !snapshots[1].channels[ch].listenMs) continue;
+    snapshotChannel = ch;
+    break;
+  }
+  current = Screen::Snapshot;
+}
+
 void draw() {
   switch (current) {
+    case Screen::Snapshot: drawSnapshot(); return;
     case Screen::Edit: keyboard.draw("Rename"); return;
     case Screen::Confirm: {
       const int total = markedCount();
@@ -135,7 +256,7 @@ void draw() {
   kit::list(selected, top, visibleCount(), row);
   const int index = entryIndex();
   kit::footer(actions ? (batchOptionCount(total) > 1 ? "action" : nullptr) : "move", actions ? "select" : batch ? "check" : index < 0 || index >= count || entries[index].dir ?
-      "open" : "actions", true);
+      "open" : isRadioSnapshot(entries[index].name) ? "view" : "actions", true);
 }
 
 void startBatch() {
@@ -206,6 +327,8 @@ void press() {
         page += index < 0 ? -1 : 1;
         load(true);
         if (index >= 0) selected = previousRow();
+      } else if (!entries[index].dir && isRadioSnapshot(entries[index].name)) {
+        openSnapshots(index);
       } else if (!entries[index].dir) {
         startBatch();
         showBatchActions(true);
@@ -233,12 +356,17 @@ void press() {
     }
     case Screen::BatchActions: {
       const int total = markedCount();
-      if (option == batchOptionCount(total) - 1) {
-        const bool markAll = total != count;
-        for (int i = 0; i < count; ++i) marked[i] = markAll;
-        current = Screen::Batch;
-      } else if (option == 0) current = Screen::Confirm;
-      else startRename();
+      BatchAction actions[3];
+      batchActions(total, actions);
+      switch (actions[option]) {
+        case BatchAction::Delete: current = Screen::Confirm; break;
+        case BatchAction::Rename: startRename(); break;
+        case BatchAction::Compare: openSnapshots(); break;
+        case BatchAction::Marks:
+          for (int i = 0; i < count; ++i) marked[i] = total != count;
+          current = Screen::Batch;
+          break;
+      }
       return;
     }
     case Screen::Edit:
@@ -246,6 +374,7 @@ void press() {
       return;
     case Screen::Conflict: renameItem(option == 0 ? RenameMode::KeepBoth : RenameMode::ReplaceFile); return;
     case Screen::Confirm: erase(); return;
+    case Screen::Snapshot: return;
   }
 }
 
@@ -264,11 +393,16 @@ void move(int steps) {
     case Screen::Conflict: option = constrain(option + steps, 0, 1); return;
     case Screen::Edit: keyboard.move(steps); return;
     case Screen::Confirm: return;
+    case Screen::Snapshot:
+      if (snapshots[0].kind == RadioKind::Wifi)
+        snapshotChannel = constrain(snapshotChannel + steps, 1, WIFI_MAX_CHANNEL);
+      return;
   }
 }
 
 bool back() {
   switch (current) {
+    case Screen::Snapshot: current = snapshotReturn; return true;
     case Screen::Edit: showBatchActions(true); return true;
     case Screen::Conflict: current = Screen::Edit; return true;
     case Screen::Confirm: showBatchActions(); return true;
