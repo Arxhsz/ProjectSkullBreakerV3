@@ -59,10 +59,13 @@ bool refresh() {
 }
 }
 
+// The divider drives GPIO39 high on USB power and low when unplugged.
+static bool readChargerInput() { return digitalRead(PIN_USB_SENSE) == HIGH; }
+
 bool chargerInputPresent() { return usbPresent; }
 
 bool chargerInputChanged() {
-  const bool active = digitalRead(PIN_USB_SENSE) == LOW;
+  const bool active = readChargerInput();
   if (active != usbCandidate) {
     usbCandidate = active;
     usbSince = millis();
@@ -81,8 +84,8 @@ void fuelGaugeReport() {
 }
 
 void fuelGaugeBegin() {
-  pinMode(PIN_USB_SENSE, INPUT_PULLUP);
-  usbPresent = usbCandidate = digitalRead(PIN_USB_SENSE) == LOW;
+  pinMode(PIN_USB_SENSE, INPUT_PULLDOWN);
+  usbPresent = usbCandidate = readChargerInput();
   if (!busReady) {
     busReady = Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 100000);
     if (busReady) Wire.setTimeOut(20);
