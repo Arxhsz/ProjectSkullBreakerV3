@@ -482,3 +482,7 @@ Battery ends 14 px from the right edge in both states. The bolt fades in before 
 ## 2026-12-12 — Shared SPI startup
 
 Prepared all radio CE low and CSN high before display and SD startup. COM11 upload verified. Display and SD OK, NRF24 #1–3 NC. Wire radio 1 per docs/nrf24-wiring.md with all power off, then check boot before adding others. Separate WiFi netstack callback error 12308 logged during boot despite MAC check passing.
+
+## 2026-12-12 — Dedicated SPI3
+
+TFT and SD on SPI2 (SCK 12, MOSI 11, MISO 13). All three NRF24s on SPI3 (SCK 40, MOSI 41, MISO 42). COM11 flashed. SPI3 initialized successfully, display and SD passed. All three radios reported NC. Power off, wire radio 1 per docs/nrf24-wiring.md and verify detection before adding the others. Prior WiFi callback error did not recur in this boot.

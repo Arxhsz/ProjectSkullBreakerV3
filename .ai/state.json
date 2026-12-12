@@ -18,7 +18,7 @@
     "start_approach": "fresh_rewrite_not_ported_from_v1_v2",
     "decided_on": "2026-12-09",
     "decided_by": "user",
-    "spi_bus_sharing": "TFT + microSD + all 3 NRF24L01 radios share one physical SPI bus with per-device CS/CE pins; see include/pins.h",
+    "spi_bus_sharing": "TFT and SD on SPI2 (SCK 12, MOSI 11, MISO 13). All three NRF24s on SPI3 (SCK 40, MOSI 41, MISO 42).",
     "sd_cs_pin": "GPIO9 (moved off GPIO48, which is the onboard NeoPixel)",
     "psram": "enabled (qio_opi, BOARD_HAS_PSRAM); UI framebuffer lives there",
     "fonts": "Oxanium matching the boot title for interface text, with JetBrains Mono for technical values."
@@ -131,6 +131,6 @@
   "battery_power_setup": "Confirm blue TP-series charger, cell label, and the TPS63802 module's measured output before power wiring. See docs/power-setup.md.",
   "power_ui": "USB and SD notices use the status bar. App feedback uses the footer for 2.6 s. Notifications restart idle timing. Battery shows three-decimal cell voltage, session low/high since boot or gauge recovery, trend, USB and time to light sleep. A five-second warning appears in the bar or over the saver. COM11 upload verified. Serial J previews USB status. Captured USB connected with all icons visible at 97% and 4.196 V. Host timer tests passed. Matrix saver counted from 5 to 1 and COM11 confirmed light sleep.",
   "status_motion": "Hardware messages use a centered pill at x=160 for 2.2 s, with 260 ms eased fades. The battery and percent stay fixed. Battery ends 14 px from the right edge in both states. The bolt fades in before the percentage. COM11 upload verified, USB undetected at 99%. Checked 0–100% with the longest notice, at least 10 px clearance.",
-  "radio_setup": "Prepared all radio CE low and CSN high before display and SD startup. COM11 upload verified. Display and SD OK, NRF24 #1\u20133 NC. Wire radio 1 per docs/nrf24-wiring.md with all power off, then check boot before adding others. Separate WiFi netstack callback error 12308 logged during boot despite MAC check passing.",
+  "radio_setup": "COM11 flashed. SPI3 initialized successfully, display and SD passed. All three radios reported NC. Power off, wire radio 1 per docs/nrf24-wiring.md and verify detection before adding the others. Prior WiFi callback error did not recur in this boot.",
   "sleep_timeout": "ESP32-S3 light sleep with panel and LED off. Encoder or BOOT resumes the UI, and timer-driven SD polling wakes the screen on a storage notification."
 }
