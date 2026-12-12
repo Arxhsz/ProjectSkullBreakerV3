@@ -332,7 +332,7 @@ def sd_status_mask(draw):
     pen = Pen(72)
     draw(pen)
     img = pen.img.crop(pen.img.getbbox())
-    h = 16
+    h = 20
     w = max(1, round(img.width * h / img.height))
     return img.resize((w, h), Image.LANCZOS)
 
