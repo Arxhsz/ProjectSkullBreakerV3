@@ -20,15 +20,18 @@
 
 namespace {
 namespace cap {
-constexpr int capacity = 96;
+constexpr int capacity = 1024;
 
 struct Feed {
   BleCapFrame e[capacity];
   int head, size, cursor, top;
   uint32_t total;
   BleCapFrame &at(int offset) { return e[(head + capacity - offset) % capacity]; }
-  void add(const BleCapFrame &f) {
-    if (size && cursor) { // pinned: hold the highlighted row; cursor 0 follows live
+  void add(const BleCapFrame &f, bool counts) {
+    // Pinned (scrolled off the newest): hold the highlighted row by scrolling the
+    // viewport with the cursor; cursor 0 follows live. Only shift for frames that
+    // are actually shown, so a filtered-out frame never walks the highlight down.
+    if (size && counts && cursor) {
       cursor = min(cursor + 1, capacity - 1);
       top = min(top + 1, capacity - 1);
     }
@@ -213,7 +216,7 @@ bool tick() {
   BleCapFrame f;
   int pulled = 0;
   while (pulled < 32 && bleCapturePull(f)) {
-    live->add(f);
+    live->add(f, matches(f));
     ++pulled;
     changed = true;
     if (inDetail && !memcmp(f.addr, detail.addr, 6) && f.ms == detail.ms) detail = f;

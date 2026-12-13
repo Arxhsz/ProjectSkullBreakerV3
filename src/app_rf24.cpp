@@ -325,7 +325,7 @@ const AppSpec RF_ACTIVITY_APP = {[] { begin(Activity); }, rx24::stop, draw, tick
 
 
 namespace packetFeed {
-constexpr int capacity = 128;
+constexpr int capacity = 1024;
 constexpr char path[] = "/nrf24/captures/packets.csv";
 constexpr char csvHeader[] = "time_ms,address,channel,rate,pid,length,receiver,payload";
 struct Packet {
@@ -341,7 +341,7 @@ struct Feed {
   uint32_t total;
   Packet &at(int offset) { return entries[(head + capacity - offset) % capacity]; }
 
-  void add(const Packet &p, bool pinned) {
+  void add(const Packet &p, bool pinned, bool counts) {
     for (int n = 0; n < size; ++n) {
       auto &q = at(n);
       if (p.time - q.time >= 1000) break;
@@ -355,7 +355,9 @@ struct Feed {
     // Pinned (scrolled away from the newest, or a detail is open): keep the
     // highlighted item in the same spot by scrolling the viewport in step with
     // the cursor. At the live edge (cursor 0) we follow new packets as normal.
-    if (size && (cursor || pinned)) {
+    // Only shift for packets that are actually shown: a packet filtered out of
+    // the view must not walk the highlight down (counts == matches(p)).
+    if (size && counts && (cursor || pinned)) {
       cursor = min(cursor + 1, capacity - 1);
       top = min(top + 1, capacity - 1);
     }
@@ -414,7 +416,7 @@ void onFrame(const rx24::Frame &fr) {
   p.mask = 1 << fr.radio;
   memcpy(p.addr, fr.addr, 5);
   memcpy(p.data, fr.data, p.length);
-  live->add(p, inDetail);
+  live->add(p, inDetail, matches(p));
   if (inDetail) {
     // Refresh the open detail if its frame got another copy (identity is stable).
     for (int i = 0; i < live->size; ++i) {
@@ -503,7 +505,7 @@ bool readLog(File &file, Feed &out) {
       Packet p{};
       if (!parseRow(line, p) || p.time < previous) return false;
       previous = p.time;
-      out.add(p, false);
+      out.add(p, false, true);
     }
   }
   return out.size > 0;

@@ -20,15 +20,18 @@
 namespace {
 
 namespace capture {
-constexpr int capacity = 96;
+constexpr int capacity = 1024;
 
 struct Feed {
   CapFrame e[capacity];
   int head, size, cursor, top;
   uint32_t total;
   CapFrame &at(int offset) { return e[(head + capacity - offset) % capacity]; }
-  void add(const CapFrame &f) {
-    if (size && cursor) { // pinned: hold the highlighted row; cursor 0 follows live
+  void add(const CapFrame &f, bool counts) {
+    // Pinned (scrolled off the newest): hold the highlighted row by scrolling the
+    // viewport with the cursor; cursor 0 follows live. Only shift for frames that
+    // are actually shown, so a filtered-out frame never walks the highlight down.
+    if (size && counts && cursor) {
       cursor = min(cursor + 1, capacity - 1);
       top = min(top + 1, capacity - 1);
     }
@@ -179,7 +182,7 @@ bool tick() {
   CapFrame f;
   int pulled = 0;
   while (pulled < 32 && sniffCapturePull(f)) {
-    live->add(f);
+    live->add(f, matches(f));
     ++pulled;
     changed = true;
     if (inDetail && !memcmp(f.a2, detail.a2, 6) && f.type == detail.type &&
