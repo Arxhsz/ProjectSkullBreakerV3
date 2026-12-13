@@ -4,6 +4,22 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-13 — Claude (Opus 4.8) — list pinning + jammer UI rework
+- Live feeds (nRF24 Packet feed, WiFi Packet capture, BLE Packet capture) now
+  pin the highlighted row: when you've scrolled off the newest item, incoming
+  packets no longer drag your selection — the viewport scrolls in step with the
+  cursor so the highlighted item stays put, while new packets pile up above. At
+  the live edge (newest selected) it still auto-follows. Fix: advance the feed's
+  scroll offset together with the cursor on insert. Verified on COM11 (16 frames
+  arrived with the selection held exactly in place).
+- Jammer detector UI reworked: the hero icon overlapped the stats card. Replaced
+  with a clean header verdict + stats table + a real per-channel energy graph
+  (2400-2480 MHz) so you can see where the energy sits. Verified on COM11.
+- Note: during testing the physical encoder showed real knob input moving the
+  cursor (count drifted ~16 detents); if the selection moves when the knob is
+  untouched, that is encoder jitter (unconfirmed encoder model) to tune, separate
+  from the pinning fix above.
+
 ## 2026-12-13 — Claude (Opus 4.8) — BLE advertising capture (reconstructed PCAP)
 - New "Packet capture" app under Bluetooth > Sniffers. Rides the passive BLE
   scan engine (receive-only; no SCAN_REQ). New capture ring in ble_sniff.cpp
