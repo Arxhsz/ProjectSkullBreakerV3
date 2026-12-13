@@ -6,7 +6,7 @@
 //
 // Hardware notes:
 // - TFT and SD share SPI2. All three NRF24s share SPI3.
-// - SD wiring: see src/storage.cpp.
+// - SD wiring: see src/core/storage.cpp.
 // - Controls: knob turn = move, knob press = select, BOOT (GPIO0) = back.
 //
 // Serial debug commands (115200 baud; see tools/devscreen.py):

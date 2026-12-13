@@ -3,7 +3,7 @@
 // Controls: turn = move, encoder press = select, BOOT button = back.
 // Modern List and Modern Compact, six themes, and dark/light mode.
 //
-// Menu CONTENT lives in src/menus.cpp — edit that file to add/rename items
+// Menu CONTENT lives in src/ui/menus.cpp — edit that file to add/rename items
 // or settings. Item kinds below cover everything a setting needs, so a new
 // setting is usually just a new spec + one MenuItem line in menus.cpp.
 // Rendering goes through include/render.h (anti-aliased, PSRAM framebuffer).
@@ -91,7 +91,7 @@ struct Menu {
   MenuLayout layout = MenuLayout::List;
 };
 
-extern const Menu MAIN_MENU; // src/menus.cpp
+extern const Menu MAIN_MENU; // src/ui/menus.cpp
 
 void uiBegin();
 void uiMove(int steps); // + = down / right
