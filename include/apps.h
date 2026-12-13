@@ -35,3 +35,4 @@ extern const AppSpec BATTERY_APP;
 extern const AppSpec RADIOS_APP;
 
 extern const AppSpec RF_SPECTRUM_APP, RF_NOISE_APP, RF_BANDS_APP, RF_ACTIVITY_APP, RF_FEED_APP;
+extern const AppSpec RF_JAMMER_APP;      // 2.4 GHz jammer detector (src/app_rf24_jammer.cpp)
