@@ -1,5 +1,8 @@
 # WIP handoff log (live — another AI can resume from here)
 
+## 2026-12-12 — Live frequency activity
+Replaced test-only packet view with 2.4 GHz Activity analyzer. All 126 channels rotate across available receivers. Group by MHz, press for graph and hit statistics, turn to browse, hold knob to clear. COM11 boot detected three NRF24s. Verified 83 frequencies, details and clear/repopulation on hardware. Host tests covered all receiver combinations, burst boundaries and timer rollover. Gaps of 100 ms start new bursts. These are energy hits only.
+
 ## 2026-12-12 — USB indicator and packet list
 COM11 flashed. All three NRF24s passed boot. Verified five UI-only attack previews, analyzer empty state, tuning and clearing. Newest 128 V2 SBT2 test packets grouped by duplicate receptions, with sender radio number, mode and packet details. No unique device address in this format. Host tests passed duplicate merging, detail formatting, ring wrap and USB fades with zero trend. Live V2 frames and connected USB indicator remain unverified on this build.
 
