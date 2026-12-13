@@ -278,21 +278,16 @@ static const MenuItem RF_RX_ITEMS[] = {
     {"Spectrum scanner", "Live bars and waterfall", ItemKind::App, &RF_SPECTRUM_APP},
     {"Noise analyzer", "Band activity over time", ItemKind::App, &RF_NOISE_APP},
     {"Channel activity", "WiFi, BLE and Zigbee bands", ItemKind::App, &RF_BANDS_APP},
-    {"Packet analyzer", "V2 packets grouped by channel", ItemKind::App, &RF_PACKETS_APP},
+    {"Packet analyzer", "Packet types and sources", ItemKind::App, &RF_PACKETS_APP},
 };
 static const Menu RF_RX_MENU = {"Receivers", "2.4 GHz  /  Listen only", RF_RX_ITEMS,
                                 COUNT(RF_RX_ITEMS), MenuLayout::NumberedList};
 static const MenuItem RF_PREVIEWS[] = {
     {"Protokill", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"ESB replay", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
     {"MouseJack scan", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
     {"MouseJack inject", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"BT noise test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"WiFi noise test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"BT + BLE test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"BT + WiFi test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"All band test", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
     {"Packet flood", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"Jammer", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
 };
 static const Menu RF_PREVIEW_MENU = {"Attacks", "Interface only - inert", RF_PREVIEWS,
                                      COUNT(RF_PREVIEWS), MenuLayout::NumberedList};

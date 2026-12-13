@@ -90,6 +90,6 @@ because of possible backfeeding. See [ESP32-S3 limits](https://documentation.esp
 
 Serial F and Settings → Battery show charger USB presence. Stable changes
 trigger a wake notification after at least 100 ms, longer during light sleep.
-The green bolt requires both charger USB and a positive MAX17048 trend.
+The green bolt means charger USB is present, even at full charge.
 The trend can lag changes. GPIO39 cannot read the charger's DONE signal.
 Keep displaying the SOC estimate even when the charger reports full.
