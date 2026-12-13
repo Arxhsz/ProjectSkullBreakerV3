@@ -62,20 +62,22 @@ receiver chips. This does not disconnect the module power rail.
 - **Channel activity** groups readings by nearby frequency ranges. Turn
   between WiFi, BLE advertising and Zigbee. Press to pause or resume.
   Overlapping bands can all respond to the same signal.
-- **Packet analyzer** opens a newest-first list of up to 128 V2 SBT2
-  test packets. Turn to browse, press for details and use BOOT to return.
-  Hold the knob to tune (starts at channel 76), turn to change channels,
-  and press to return to the list. Hold BOOT to clear the session.
-  The packet format reports the V2 radio number and mode but has no
-  unique sender address. The RX numbers show which local receivers heard
-  the frame. Matching channel, radio ID, mode, sequence and sender uptime
-  within one second share a row. Two senders with identical fields may
-  appear as one. No raw payloads are retained.
+- **Activity analyzer** sweeps all 126 channels and adds one row per
+  frequency with a hit. Rows stay in discovery order. Turn to browse,
+  press to toggle the live detail graph, or hold the knob to clear.
+  The 72 most recent intervals (about 200 ms each) plot hit percentage.
+  The list percentage covers every valid sample on that frequency since
+  entry or clear. First and last seen are relative to now.
+  A gap of at least 100 ms between hits starts another estimated burst.
+  Last span measures first to last observed hit in that burst, not radio
+  airtime. A single observation is marked Single hit. Receiver assignments
+  rotate each sweep. Heard by lists only modules that registered a hit.
+  No packet decoding, source tracking, or test transmitter is needed.
 
 One hit means the NRF24L01+ received power detector tripped during a
 sample. Percentages describe samples with hits. They cannot establish
 signal strength in dBm, decode a protocol, or identify a device. See the
 [Nordic specification, section 6.4](https://docs-be.nordicsemi.com/bundle/nRF24L01P_PS_v1.0/raw/resource/enus/nRF24L01P_PS_v1.0.pdf#page=25).
 The [ESP32-DIV feature list](https://github.com/cifertech/ESP32-DIV)
-and local V2 scanner, waterfall and SBT2 test format informed these views.
+and local V2 scanner and waterfall informed these views.
 The Attacks menu uses only inert preview items.

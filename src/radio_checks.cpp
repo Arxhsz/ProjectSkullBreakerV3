@@ -147,10 +147,9 @@ const AppSpec RADIOS_APP = {[] { checkExternal(false); }, nullptr, draw, nullptr
 namespace rx24 {
 namespace {
 constexpr uint8_t CONFIG = 0, EN_AA = 1, EN_RXADDR = 2, AW = 3, CH = 5,
-                  RF_SETUP = 6, STATUS = 7, RPD = 9, RX_ADDR = 10,
-                  RX_WIDTH = 17, FIFO_STATUS = 23;
+                  RF_SETUP = 6, STATUS = 7, RPD = 9;
 constexpr uint8_t RX_ON = 0x0F, RX_OFF = 0x0D; // CRC16, PRIM_RX always set
-int used[3], count, cursor;
+int used[3], count, cursor, rotation;
 
 void beginCommand(int i, uint8_t cmd) {
   radioSPI.beginTransaction(SPISettings(slow[i] ? 1000000 : 4000000, MSBFIRST, SPI_MODE0));
@@ -186,81 +185,58 @@ void stop() {
   count = 0;
 }
 
-int start(bool diagnostic, int channel) {
+int start() {
   stop();
   checkExternal(false);
-  cursor = 0;
+  cursor = rotation = 0;
   for (int i = 0; i < 3; ++i) {
     if (!detected[i]) continue;
     powerDown(i);
     setReg(i, EN_AA, 0);
-    setReg(i, EN_RXADDR, diagnostic ? 1 : 0);
+    setReg(i, EN_RXADDR, 0);
     setReg(i, AW, 3);
     setReg(i, RF_SETUP, 0x06); // 1 Mbps
-    setReg(i, CH, channel);
-    if (diagnostic) {
-      // Fixed V2 bench-test pipe only. No discovery or raw payload storage.
-      const uint8_t address[] = {'S','B','T','1','A'};
-      beginCommand(i, 0x20 | RX_ADDR);
-      for (auto b : address) radioSPI.transfer(b);
-      finishCommand(i);
-      setReg(i, RX_WIDTH, 16);
-    }
+    setReg(i, CH, 0);
     setReg(i, CONFIG, RX_ON);
-    if (reg(i, CONFIG) != RX_ON || reg(i, EN_AA) != 0 || reg(i, CH) != channel ||
-        reg(i, EN_RXADDR) != (diagnostic ? 1 : 0)) {
+    if (reg(i, CONFIG) != RX_ON || reg(i, EN_AA) != 0 || reg(i, CH) != 0 ||
+        reg(i, EN_RXADDR) != 0) {
       powerDown(i);
       continue;
     }
     used[count++] = i;
   }
   delay(2);
-  if (diagnostic)
-    for (int k = 0; k < count; ++k) digitalWrite(radios[used[k]].ce, HIGH);
-  Serial.printf("rx24: %d receivers, %s\n", count, diagnostic ? "V2 diagnostics" : "energy only");
+  Serial.printf("rx24: %d receivers, energy only\n", count);
   return count;
 }
 
 // A bounded slice per UI loop. Each receiver covers a different part of the band.
-void sample(uint16_t *hits, uint16_t *counts) {
+void sample(uint16_t *hits, uint16_t *counts, HitHandler onHit) {
   if (!count) return;
   const int stride = channels / count;
   for (int step = 0; step < 4; ++step) {
     for (int k = 0; k < count; ++k) {
-      const int i = used[k];
+      const int i = used[(k + rotation) % count];
       setReg(i, CH, cursor + k * stride);
       digitalWrite(radios[i].ce, HIGH);
     }
     delayMicroseconds(200); // RX settling plus detector integration
     for (int k = 0; k < count; ++k) {
-      const int i = used[k], ch = cursor + k * stride;
+      const int i = used[(k + rotation) % count], ch = cursor + k * stride;
       digitalWrite(radios[i].ce, LOW);
       const uint8_t value = reg(i, RPD);
       if (value <= 1 && counts[ch] < 65535) {
+        if (value && onHit) onHit(ch, i, millis());
         hits[ch] += value;
         ++counts[ch];
       }
     }
-    cursor = (cursor + 1) % stride;
-  }
-}
-
-void pollPackets(int channel, void (*onPacket)(int radio, uint8_t source, uint8_t mode, uint64_t id)) {
-  for (int k = 0; k < count; ++k) {
-    const int i = used[k];
-    for (int n = 0; n < 3 && !(reg(i, FIFO_STATUS) & 1); ++n) {
-      uint8_t data[16];
-      beginCommand(i, 0x61); // R_RX_PAYLOAD
-      for (auto &b : data) b = radioSPI.transfer(0xFF);
-      finishCommand(i);
-      setReg(i, STATUS, 0x40);
-      if (!memcmp(data, "SBT2", 4) && data[4] == 3 && data[5] == 1 && data[6] == channel) {
-        // V2 sequence and sender uptime identify copies across receivers.
-        uint64_t id;
-        memcpy(&id, data + 8, sizeof id);
-        onPacket(i, data[5], data[7], id);
-      }
+    // Rotate assignments after each complete sweep for independent observations.
+    if (++cursor == stride) {
+      cursor = 0;
+      rotation = (rotation + 1) % count;
     }
   }
 }
+
 } // namespace rx24
