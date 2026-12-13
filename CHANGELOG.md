@@ -4,6 +4,19 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-13 — Claude (Opus 4.8) — sorted lists hold selection across re-sort
+- The sorted/aggregated lists re-order live (WiFi scan by RSSI each scan; BLE
+  "Vendor summary" and WiFi "Vendor summary" by count every frame), which moved
+  an index-based selection onto a different entry. Now each tracks the selected
+  item by identity and restores it (and its screen row) after the re-sort:
+  * WiFi Scan networks — by SSID (or BSSID for hidden networks).
+  * BLE Vendor summary / WiFi Vendor summary — by vendor name.
+  Verified on COM11: the WiFi Vendor list visibly reshuffled (top entry changed,
+  rows dropped off) while the highlight stayed on the same vendor; WiFi scan kept
+  its selected network across a rescan.
+  (The plain device/AP/station lists append new entries at the bottom, so they
+  already keep selection and were left as-is.)
+
 ## 2026-12-13 — Claude (Opus 4.8) — list drift fixes + jammer detection rework
 - Fixed the real cause of the highlighted row still drifting down under incoming
   packets:
