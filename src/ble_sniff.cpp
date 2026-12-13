@@ -95,6 +95,13 @@ void parseAdvertisement(Report &report, const uint8_t *data, int size) {
   }
 }
 
+// ---- raw advertising capture ring, SPSC: gapEvent writes, app drains ----
+constexpr int BLE_CAP_RING = 96;
+BleCapFrame bleCapRing[BLE_CAP_RING];
+std::atomic<bool> bleCaptureOn{false};
+volatile uint16_t bleCapHead = 0, bleCapTail = 0;
+volatile uint32_t bleCapDropped = 0;
+
 int gapEvent(ble_gap_event *event, void *) {
   if (event->type == BLE_GAP_EVENT_DISC_COMPLETE) {
     scanEnded.store(true);
@@ -102,6 +109,23 @@ int gapEvent(ble_gap_event *event, void *) {
   }
   if (event->type != BLE_GAP_EVENT_DISC) return 0;
   const auto &adv = event->disc;
+  if (bleCaptureOn.load(std::memory_order_relaxed)) {
+    const uint16_t next = (bleCapHead + 1) % BLE_CAP_RING;
+    if (next == bleCapTail) { bleCapDropped = bleCapDropped + 1; }
+    else {
+      BleCapFrame &c = bleCapRing[bleCapHead];
+      c.ms = millis();
+      c.rssi = adv.rssi;
+      c.addrType = adv.addr.type;
+      c.eventType = adv.event_type;
+      memcpy(c.addr, adv.addr.val, 6); // on-air (little-endian) order
+      uint8_t n = adv.length_data;
+      if (n > BLE_CAP_SNAP) n = BLE_CAP_SNAP;
+      c.len = n;
+      memcpy(c.buf, adv.data, n);
+      bleCapHead = next;
+    }
+  }
   Report report{};
   report.receivedAt = millis();
   for (int i = 0; i < 6; ++i) report.address[i] = adv.addr.val[5 - i];
@@ -219,6 +243,27 @@ void bleSurveyStop() {
   }
   Serial.println("ble: stopped");
 }
+
+bool bleCaptureBegin() {
+  bleCapTail = 0;
+  bleCapHead = 0;
+  bleCapDropped = 0;
+  bleCaptureOn.store(true, std::memory_order_relaxed);
+  return true;
+}
+// Call after bleSurveyStop() so the scan callback can't touch the ring.
+void bleCaptureEnd() {
+  bleCaptureOn.store(false, std::memory_order_relaxed);
+  bleCapTail = 0;
+  bleCapHead = 0;
+}
+bool bleCapturePull(BleCapFrame &out) {
+  if (bleCapTail == bleCapHead) return false;
+  out = bleCapRing[bleCapTail];
+  bleCapTail = (bleCapTail + 1) % BLE_CAP_RING;
+  return true;
+}
+uint32_t bleCaptureDropped() { return bleCapDropped; }
 
 void bleSurveyPoll() {
   const uint32_t now = millis();

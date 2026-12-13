@@ -17,9 +17,10 @@ off items here. Keep it current — this is read alongside STATUS.md.
       address/vendor filter, SD save (CSV + Wireshark PCAP) (2026-12-12)
 - [x] Redraw the WiFi/BLE/RF "Attacks" icon (clean fan + bolt) (2026-12-12)
 - [x] WiFi: Packet capture app -> PCAP (Wireshark) + CSV to /wifi/captures (2026-12-13, pending flash-verify)
-- [ ] 2.4 GHz: jammer detector (passive, nRF24 RPD broadband-energy)
-- [ ] Bluetooth: BLE capture app -> reconstructed PCAP + CSV to /bluetooth/captures
-- [ ] User: replug the board's USB (COM11 dropped) so firmware can be flashed/verified
+- [x] 2.4 GHz: jammer detector (passive, nRF24 RPD broadband-energy) (2026-12-13, pending flash-verify)
+- [x] Bluetooth: BLE capture app -> reconstructed PCAP + CSV to /bluetooth/captures (2026-12-13, pending flash-verify)
+- [ ] User: replug the board's USB (COM11 dropped) so the 3 new capture/detector features can be flashed + verified
+- [ ] Remaining compiler warnings to tidy: format-truncation in menus.cpp:144 and ui.cpp (568/639); saver.cpp enum-conditional + unused flipBoxes
 - [x] Align the battery icon with its percentage in the status bar (2026-12-12)
 
 - [x] WiFi passive sniffers (promiscuous): probe/beacon/station/deauth/

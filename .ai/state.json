@@ -1,8 +1,9 @@
 {
   "project": "Project Skull Breaker v3",
   "schema_version": 1,
-  "last_updated": "2026-12-12",
-  "last_updated_by": "Claude",
+  "last_updated": "2026-12-13",
+  "last_updated_by": "Claude (Opus 4.8)",
+  "packet_capture": "Three new receive-only capture/detector apps (built, flash+verify pending a COM11 replug): WiFi 'Packet capture' (raw 802.11 -> PCAP DLT 105 + CSV, /wifi/captures) and BLE 'Packet capture' (advertising -> reconstructed PCAP DLT 256 + CSV, /bluetooth/captures) ride the existing promiscuous/NimBLE engines; 2.4 GHz 'Jammer detector' uses nRF24 RPD energy. nRF24 cannot see WiFi/BLE frames (physics); each radio's own packets come from its own radio.",
   "phase": "wifi_ble_diagnostics_and_ui",
   "build_status": "firmware_build_and_serial_hardware_checks",
   "wifi_waterfall_reference": "Project-SKULLBREAKER-v2 d537fe3, src/ui/MainMenu.cpp and src/wifi/WifiTools.cpp",

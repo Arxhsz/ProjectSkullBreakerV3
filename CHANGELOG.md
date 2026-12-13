@@ -4,6 +4,28 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-13 — Claude (Opus 4.8) — BLE advertising capture (reconstructed PCAP)
+- New "Packet capture" app under Bluetooth > Sniffers. Rides the passive BLE
+  scan engine (receive-only; no SCAN_REQ). New capture ring in ble_sniff.cpp
+  (bleCaptureBegin/End/Pull, BleCapFrame) stores each advertisement's real AdvA,
+  address type, event type, RSSI and advertising-data bytes.
+- Save writes /bluetooth/captures/capture_NNNN.csv + .pcap. The PCAP is
+  DLT_BLUETOOTH_LE_LL_WITH_PHDR (256): the AdvA + AdvData are the real captured
+  bytes; the access address (0x8E89BED6), PDU header and a zero CRC are
+  reconstructed (the controller strips them), and the pseudo-header marks the
+  CRC unchecked. Opens in Wireshark's btle dissector. Chosen by the user over a
+  CSV-only option, understanding the framing is reconstructed.
+- Live list (address + name/event + RSSI), details (address, type, event, name,
+  signal, adv data), address filter, BOOT-hold save.
+- Builds clean (flash 25.1%). Not yet flashed: COM11 still de-enumerated.
+
+## 2026-12-13 — Claude (Opus 4.8) — 2.4 GHz jammer detector
+- New "Jammer detector" under 2.4 GHz > Receivers. Sweeps all 126 channels with
+  the nRF24 energy detector (RPD), smooths per-channel duty, and flags broadband
+  jamming (many channels sustained-hot) or a pinned carrier vs bursty normal
+  traffic. Energy-only likelihood, receive-only, no transmit. Shows a status
+  verdict plus band energy, hot-channel count and the peak channel/level.
+
 ## 2026-12-13 — Claude (Opus 4.8) — WiFi packet capture (PCAP for Wireshark)
 - New "Packet capture" app under WiFi > Sniffers. Rides the existing passive
   promiscuous engine (so channel hopping + radio teardown use the proven
