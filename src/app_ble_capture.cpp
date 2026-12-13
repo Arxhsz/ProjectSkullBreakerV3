@@ -28,7 +28,10 @@ struct Feed {
   uint32_t total;
   BleCapFrame &at(int offset) { return e[(head + capacity - offset) % capacity]; }
   void add(const BleCapFrame &f) {
-    if (size && cursor) cursor = min(cursor + 1, capacity - 1);
+    if (size && cursor) { // pinned: hold the highlighted row; cursor 0 follows live
+      cursor = min(cursor + 1, capacity - 1);
+      top = min(top + 1, capacity - 1);
+    }
     head = (head + 1) % capacity;
     e[head] = f;
     size = min(capacity, size + 1);

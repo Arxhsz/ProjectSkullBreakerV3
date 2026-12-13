@@ -97,22 +97,35 @@ const char *verdictNote() {
 
 void draw() {
   const bool alarm = verdict == Broadband || verdict == Carrier;
-  kit::header("Jammer detector", verdictNote());
+  kit::header("Jammer detector", verdictTitle());
   if (!receivers) {
     kit::message(ICON_RADIO, "No receivers", "Check Settings / Radios", kit::ink());
     kit::footer(nullptr, "retry", true);
     return;
   }
-  kit::heroIcon(ICON_ATTACK, kit::contentTop() + 18,
-                alarm ? rd::hex(0xE24C4C) : kit::ink());
-  const char *labels[] = {"Status", "Band energy", "Hot channels", "Peak channel", "Peak level"};
-  char v[5][28]{};
-  snprintf(v[0], 28, "%s", verdictTitle());
+  const char *labels[] = {"Status", "Band energy", "Hot channels", "Peak"};
+  char v[4][28]{};
+  snprintf(v[0], 28, "%s", verdictNote());
   snprintf(v[1], 28, "%d%%", int(bandAvg + 0.5f));
   snprintf(v[2], 28, "%d / %d", hotCount, channels);
-  snprintf(v[3], 28, "%d (%d MHz)", peakCh, 2400 + peakCh);
-  snprintf(v[4], 28, "%d%%", int(peakVal + 0.5f));
-  kit::infoTable(200, labels, v, 5, alarm ? 0 : -1);
+  snprintf(v[3], 28, "CH%d  %d%%", peakCh, int(peakVal + 0.5f));
+  const int tableBottom = kit::infoTable(kit::contentTop(), labels, v, 4, alarm ? 0 : -1);
+
+  // Per-channel energy graph (2400..2480 MHz), so you can see where energy sits.
+  const kit::Pal &p = kit::pal();
+  const uint16_t hotCol = rd::hex(0xE24C4C);
+  const int gx = 18, gw = 284, gTop = tableBottom + 14, gBot = 420;
+  const int gh = gBot - gTop;
+  const int bw = gw / channels; // ~2 px per channel
+  rd::fillRect(gx, gBot + 1, gw, 1, p.border);
+  for (int c = 0; c < channels; ++c) {
+    int bh = int(avg[c] / 100.0f * gh + 0.5f);
+    if (!bh && avg[c] > 0) bh = 1;
+    if (bh) rd::fillRect(gx + c * gw / channels, gBot - bh, bw < 1 ? 1 : bw, bh,
+                         avg[c] >= HOT ? hotCol : kit::ink());
+  }
+  rd::text(kit::fSmall(), gx, gBot + 5, "2400", p.text3);
+  rd::textRight(kit::fSmall(), gx + gw, gBot + 5, "2480 MHz", p.text3);
   kit::footer(nullptr, nullptr, true);
 }
 

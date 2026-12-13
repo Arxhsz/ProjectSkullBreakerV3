@@ -352,7 +352,13 @@ struct Feed {
       if (q.copies < 65535) ++q.copies;
       return;
     }
-    if (size && (cursor || pinned)) cursor = min(cursor + 1, capacity - 1);
+    // Pinned (scrolled away from the newest, or a detail is open): keep the
+    // highlighted item in the same spot by scrolling the viewport in step with
+    // the cursor. At the live edge (cursor 0) we follow new packets as normal.
+    if (size && (cursor || pinned)) {
+      cursor = min(cursor + 1, capacity - 1);
+      top = min(top + 1, capacity - 1);
+    }
     head = (head + 1) % capacity;
     entries[head] = p;
     size = min(capacity, size + 1);
