@@ -54,17 +54,22 @@ receiver chips. This does not disconnect the module power rail.
 
 - **Spectrum scanner** sweeps channels 0 through 125 (2400–2525 MHz).
   Turn to inspect a channel and press for a larger waterfall. The newest
-  sample is at the top. Color progresses from teal to yellow to red with
-  increasing detector hit rate.
+  sample is at the top. The WiFi/BLE thermal renderer interpolates
+  128 history rows. Colors saturate at 25% hits and fade with time. The
+  numerical counts stay independent of this visual scaling.
 - **Noise analyzer** plots the band mean and the busiest channel's hit
   rate over time, with the same waterfall below. Press to pause or resume.
 - **Channel activity** groups readings by nearby frequency ranges. Turn
   between WiFi, BLE advertising and Zigbee. Press to pause or resume.
   Overlapping bands can all respond to the same signal.
-- **ESB receiver** counts V2 SBT2 diagnostic frames per receiver. Turn to
-  choose the test channel (initially 76) and press to reset. Counts are
-  per module, so one frame can appear on multiple receivers. No payloads
-  are retained.
+- **Packet analyzer** listens for V2 SBT2 diagnostic frames on one
+  channel at a time. Turn to tune (starts at 76). Press to browse groups
+  collected this session and press a group to retune. BOOT returns from
+  groups. Hold the knob to clear. Each group tracks the receiver mask,
+  last observation and unique packet count. The last 16 channel, mode,
+  sequence and sender uptime combinations suppress duplicate counts within
+  one second. Two test senders with identical fields can appear as one.
+  No raw payloads are retained. Leaving the app ends the session.
 
 One hit means the NRF24L01+ received power detector tripped during a
 sample. Percentages describe samples with hits. They cannot establish

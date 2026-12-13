@@ -326,7 +326,7 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## NRF24 receivers
-All three NRF24s passed SPI3 on COM11. Flashed 2.4 GHz Receivers (spectrum, expanded waterfall, noise, channel groups, V2 SBT2 counters) and ten inert Attacks previews. Verified all views and energy hits on hardware. Mock tests passed all eight module combinations, channel coverage, SBT2 filtering and shutdown. Next check reception with a known V2 diagnostic source. Energy bins do not identify devices or protocols.
+Replaced ESB receiver screen with a channel-grouped Packet analyzer for V2 SBT2 frames. Spectrum and Noise use the shared WiFi/BLE waterfall, V2 color scaling and visual decay. COM11 upload verified, three NRF24s detected, live waterfall and analyzer navigation tested. Host tests passed 126 groups, duplicate handling, reset and waterfall wrap. Live SBT2 frames still needed for hardware verification.
 
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the

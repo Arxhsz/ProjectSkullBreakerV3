@@ -278,7 +278,7 @@ static const MenuItem RF_RX_ITEMS[] = {
     {"Spectrum scanner", "Live bars and waterfall", ItemKind::App, &RF_SPECTRUM_APP},
     {"Noise analyzer", "Band activity over time", ItemKind::App, &RF_NOISE_APP},
     {"Channel activity", "WiFi, BLE and Zigbee bands", ItemKind::App, &RF_BANDS_APP},
-    {"ESB receiver", "V2 diagnostic frames", ItemKind::App, &RF_ESB_APP},
+    {"Packet analyzer", "V2 packets grouped by channel", ItemKind::App, &RF_PACKETS_APP},
 };
 static const Menu RF_RX_MENU = {"Receivers", "2.4 GHz  /  Listen only", RF_RX_ITEMS,
                                 COUNT(RF_RX_ITEMS), MenuLayout::NumberedList};
