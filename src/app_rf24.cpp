@@ -326,12 +326,13 @@ const AppSpec RF_ACTIVITY_APP = {[] { begin(Activity); }, rx24::stop, draw, tick
 namespace packetFeed {
 constexpr int capacity = 128;
 constexpr char path[] = "/nrf24/captures/packets.csv";
-constexpr char csvHeader[] = "time_ms,type,source,channel,length,receiver,sequence";
+constexpr char csvHeader[] = "time_ms,address,channel,rate,pid,length,receiver,payload";
 struct Packet {
-  uint32_t time, sequence, uptime;
-  uint16_t length, copies;
-  uint8_t channel, mask;
-  char type[21], source[25];
+  uint32_t time;
+  uint16_t copies;
+  uint8_t channel, rate, pid, length, mask;
+  uint8_t addr[5];
+  uint8_t data[23];
 };
 struct Feed {
   Packet entries[capacity];
@@ -343,8 +344,9 @@ struct Feed {
     for (int n = 0; n < size; ++n) {
       auto &q = at(n);
       if (p.time - q.time >= 1000) break;
-      if (q.sequence != p.sequence || q.channel != p.channel || q.uptime != p.uptime ||
-          q.length != p.length || strcmp(q.type, p.type) || strcmp(q.source, p.source)) continue;
+      if (q.channel != p.channel || q.rate != p.rate || q.pid != p.pid ||
+          q.length != p.length || memcmp(q.addr, p.addr, 5) ||
+          memcmp(q.data, p.data, p.length)) continue;
       q.mask |= p.mask;
       if (q.copies < 65535) ++q.copies;
       return;
@@ -368,22 +370,21 @@ Feed *newFeed() {
 }
 Feed *current() { return viewingSD ? imported : live; }
 
-void receive(uint8_t radio, uint8_t ch, uint8_t mode, uint32_t seq, uint32_t uptime) {
+void onFrame(const rx24::Frame &fr) {
   Packet p{};
   p.time = millis() - began;
-  p.sequence = seq;
-  p.uptime = uptime;
-  p.length = 16;
-  p.channel = ch;
-  p.mask = 1 << radio;
-  snprintf(p.type, sizeof p.type, "SBT2 / mode %u", unsigned(mode));
-  snprintf(p.source, sizeof p.source, "V2 radio 1");
+  p.channel = fr.channel;
+  p.rate = fr.rate;
+  p.pid = fr.pid;
+  p.length = fr.length > 23 ? 23 : fr.length;
+  p.mask = 1 << fr.radio;
+  memcpy(p.addr, fr.addr, 5);
+  memcpy(p.data, fr.data, p.length);
   live->add(p, inDetail);
   if (inDetail) {
-    const auto &atCursor = live->at(live->cursor);
-    if (atCursor.time == detail.time && atCursor.channel == detail.channel &&
-        atCursor.sequence == detail.sequence && atCursor.uptime == detail.uptime &&
-        !strcmp(atCursor.type, detail.type)) detail = atCursor;
+    const auto &c = live->at(live->cursor);
+    if (c.time == detail.time && c.channel == detail.channel && c.pid == detail.pid &&
+        c.length == detail.length && !memcmp(c.addr, detail.addr, 5)) detail = c;
   }
   changed = true;
 }
@@ -401,24 +402,41 @@ bool number(const char *s, uint32_t limit, uint32_t &out) {
   return true;
 }
 
+bool hexByte(const char *s, uint8_t &out) {
+  auto nibble = [](char c, uint8_t &v) {
+    if (c >= '0' && c <= '9') v = c - '0';
+    else if (c >= 'a' && c <= 'f') v = c - 'a' + 10;
+    else if (c >= 'A' && c <= 'F') v = c - 'A' + 10;
+    else return false;
+    return true;
+  };
+  uint8_t hi, lo;
+  if (!nibble(s[0], hi) || !nibble(s[1], lo)) return false;
+  out = (hi << 4) | lo;
+  return true;
+}
+
 bool parseRow(char *line, Packet &p) {
-  char *field[7] = {line};
-  for (int i = 1; i < 7; ++i) {
+  char *field[8] = {line};
+  for (int i = 1; i < 8; ++i) {
     char *comma = strchr(field[i-1], ',');
     if (!comma) return false;
     *comma = 0;
     field[i] = comma + 1;
   }
-  uint32_t ch, bytes, rx;
-  if (!number(field[0], UINT32_MAX, p.time) || !number(field[3], 125, ch) ||
-      !number(field[4], 65535, bytes) || !bytes || !number(field[5], 3, rx) || !rx ||
-      !number(field[6], UINT32_MAX, p.sequence) ||
-      !*field[1] || strlen(field[1]) >= sizeof p.type ||
-      !*field[2] || strlen(field[2]) >= sizeof p.source) return false;
-  strcpy(p.type, field[1]);
-  strcpy(p.source, field[2]);
+  uint32_t ch, rate, pid, len, rx;
+  if (!number(field[0], UINT32_MAX, p.time) || strlen(field[1]) != 10 ||
+      !number(field[2], 125, ch) || !number(field[3], 2, rate) || rate < 1 ||
+      !number(field[4], 3, pid) || !number(field[5], 23, len) ||
+      !number(field[6], 3, rx) || !rx || strlen(field[7]) != len * 2) return false;
+  for (int b = 0; b < 5; ++b)
+    if (!hexByte(field[1] + b * 2, p.addr[b])) return false;
+  for (uint32_t b = 0; b < len; ++b)
+    if (!hexByte(field[7] + b * 2, p.data[b])) return false;
   p.channel = ch;
-  p.length = bytes;
+  p.rate = rate;
+  p.pid = pid;
+  p.length = len;
   p.mask = 1 << (rx - 1);
   return true;
 }
@@ -456,7 +474,7 @@ bool readLog(File &file, Feed &out) {
 
 void openLive() {
   viewingSD = inDetail = false;
-  online = live ? rx24::start(true) : 0;
+  online = live ? rx24::startSniffer() : 0;
   lastDraw = millis();
   changed = true;
 }
@@ -494,7 +512,7 @@ void toggleLog() {
 
 bool tick() {
   if (viewingSD || !online) return false;
-  rx24::pollTestFrames(receive);
+  rx24::pollSniffer(onFrame);
   if (!changed || millis() - lastDraw < 125) return false;
   lastDraw = millis();
   changed = false;
@@ -504,11 +522,15 @@ void stamp(char *buf, size_t n, uint32_t t) {
   snprintf(buf, n, "%02lu:%02lu.%03lu", (unsigned long)(t/60000),
            (unsigned long)(t/1000%60), (unsigned long)(t%1000));
 }
+void addrText(char *out, size_t n, const uint8_t *a) {
+  snprintf(out, n, "%02X:%02X:%02X:%02X:%02X", a[0], a[1], a[2], a[3], a[4]);
+}
 void row(int i, kit::Row &r) {
   const auto &p = current()->at(i);
   static char label[40], sub[56], time[20];
-  snprintf(label, sizeof label, "%s  /  CH %u", p.type, unsigned(p.channel));
-  snprintf(sub, sizeof sub, "%s / %u B", p.source, unsigned(p.length));
+  addrText(label, sizeof label, p.addr);
+  snprintf(sub, sizeof sub, "CH %u  /  %u Mbps  /  %u B", unsigned(p.channel),
+           unsigned(p.rate), unsigned(p.length));
   stamp(time, sizeof time, p.time);
   r.label = label;
   r.sub = sub;
@@ -517,36 +539,42 @@ void row(int i, kit::Row &r) {
 }
 void draw() {
   Feed *f = current();
-  char sub[48];
+  char sub[52];
   if (viewingSD) snprintf(sub, sizeof sub, "SD import / %lu packets", (unsigned long)f->total);
-  else snprintf(sub, sizeof sub, "Live / %d RX / CH 0-125 / %lu packets", online,
+  else snprintf(sub, sizeof sub, "Live / %d RX / ESB / %lu packets", online,
                 (unsigned long)(f ? f->total : 0));
   kit::header(inDetail ? "Packet details" : "Packet feed", sub);
   if (!f || (!online && !viewingSD)) {
-    kit::message(ICON_RADIO, f ? "No receivers" : "Memory unavailable", "Hold for SD import", kit::ink());
+    kit::message(ICON_RADIO, f ? "No receivers" : "Memory unavailable",
+                 f ? "Check Settings / Radios" : "Hold for SD import", kit::ink());
   } else if (inDetail) {
     const auto &d = detail;
-    const char *labels[] = {"Type", "Source", "Channel", "Time", "Length", "Receiver",
-                            "Sequence", "Extra copies", "Sender uptime"};
-    char v[9][28]{};
-    snprintf(v[0],28,"%s",d.type);
-    snprintf(v[1],28,"%s",d.source);
-    snprintf(v[2],28,"%u / %u MHz",unsigned(d.channel), 2400u + d.channel);
-    stamp(v[3],28,d.time);
-    snprintf(v[4],28,"%u bytes",unsigned(d.length));
-    snprintf(v[5],28,"%s%s%s",d.mask&1?"RX1 ":"",d.mask&2?"RX2 ":"",d.mask&4?"RX3":"");
-    snprintf(v[6],28,"%lu",(unsigned long)d.sequence);
-    snprintf(v[7],28,"%u",unsigned(d.copies));
-    if (!viewingSD) snprintf(v[8],28,"%lu ms",(unsigned long)d.uptime);
-    kit::infoTable(105,labels,v,viewingSD ? 8 : 9,0);
-    kit::footer("packet","list",true);
+    const char *labels[] = {"Address", "Channel", "Data rate", "Length", "PID",
+                            "Receiver", "Payload", "Copies"};
+    char v[8][28]{};
+    addrText(v[0], 28, d.addr);
+    snprintf(v[1], 28, "%u / %u MHz", unsigned(d.channel), 2400u + d.channel);
+    snprintf(v[2], 28, "%u Mbps", unsigned(d.rate));
+    snprintf(v[3], 28, "%u bytes", unsigned(d.length));
+    snprintf(v[4], 28, "%u", unsigned(d.pid));
+    snprintf(v[5], 28, "%s%s%s", d.mask&1?"RX1 ":"", d.mask&2?"RX2 ":"", d.mask&4?"RX3":"");
+    if (!d.length) snprintf(v[6], 28, "(none)");
+    else {
+      const int shown = d.length > 11 ? 11 : d.length;
+      int pos = 0;
+      for (int b = 0; b < shown; ++b) pos += snprintf(v[6] + pos, 28 - pos, "%02X", d.data[b]);
+      if (d.length > shown) snprintf(v[6] + pos, 28 - pos, "+");
+    }
+    snprintf(v[7], 28, "%u", unsigned(d.copies));
+    kit::infoTable(105, labels, v, 8, 0);
+    kit::footer("packet", "list", true);
     return;
   } else if (f->size) {
     kit::list(f->cursor, f->top, f->size, row);
-    kit::footer("move","details",true);
+    kit::footer("move", "details", true);
     return;
   } else {
-    kit::message(ICON_RADIO, "Listening", "V2 test frames / Hold for SD", kit::ink());
+    kit::message(ICON_RADIO, "Listening", "2.4 GHz ESB  /  Hold for SD", kit::ink());
   }
   kit::footer(nullptr, f && !online ? "retry" : "SD log", true);
 }

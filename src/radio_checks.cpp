@@ -4,6 +4,7 @@
 #include <esp_wifi.h>
 #include "esp32-hal-bt.h"
 #include "radio_checks.h"
+#include "esb_decode.h"
 #include "apps.h"
 #include "pins.h"
 #include "settings.h"
@@ -147,12 +148,16 @@ const AppSpec RADIOS_APP = {[] { checkExternal(false); }, nullptr, draw, nullptr
 namespace rx24 {
 namespace {
 constexpr uint8_t CONFIG = 0, EN_AA = 1, EN_RXADDR = 2, AW = 3, CH = 5,
-                  RF_SETUP = 6, STATUS = 7, RPD = 9;
+                  RF_SETUP = 6, STATUS = 7, RPD = 9,
+                  RX_ADDR_P0 = 0x0A, RX_PW_P0 = 0x11, FIFO_STATUS = 0x17;
 constexpr uint8_t RX_ON = 0x0F, RX_OFF = 0x0D; // CRC16, PRIM_RX always set
+// Promiscuous RX: PWR_UP | PRIM_RX, hardware CRC off (software validates).
+constexpr uint8_t RX_PROMISC = 0x03;
+constexpr uint8_t SYNC[2] = {0x00, 0xAA}; // 2-byte sync, MSByte preamble-like
 int used[3], count, cursor, rotation;
-uint32_t listenSince;
-bool listening;
-constexpr uint8_t PIPE0 = 10, WIDTH0 = 17, FIFO_STATUS = 23;
+uint8_t sniffCh, sniffRate;
+bool sniffListening;
+uint32_t sniffSince;
 
 void beginCommand(int i, uint8_t cmd) {
   radioSPI.beginTransaction(SPISettings(slow[i] ? 1000000 : 4000000, MSBFIRST, SPI_MODE0));
@@ -184,12 +189,11 @@ void powerDown(int i) {
 }
 
 void stop() {
-  listening = false;
   for (int k = 0; k < count; ++k) powerDown(used[k]);
   count = 0;
 }
 
-int start(bool testFrames) {
+int start() {
   stop();
   checkExternal(false);
   cursor = rotation = 0;
@@ -201,25 +205,16 @@ int start(bool testFrames) {
     setReg(i, AW, 3);
     setReg(i, RF_SETUP, 0x06); // 1 Mbps
     setReg(i, CH, 0);
-    if (testFrames) {
-      // Only the fixed V2 diagnostic pipe. Automatic replies stay disabled.
-      constexpr uint8_t pipe[] = {'S','B','T','1','A'};
-      beginCommand(i, 0x20 | PIPE0);
-      for (auto b : pipe) radioSPI.transfer(b);
-      finishCommand(i);
-      setReg(i, WIDTH0, 16);
-      setReg(i, EN_RXADDR, 1);
-    }
     setReg(i, CONFIG, RX_ON);
     if (reg(i, CONFIG) != RX_ON || reg(i, EN_AA) != 0 || reg(i, CH) != 0 ||
-        reg(i, EN_RXADDR) != (testFrames ? 1 : 0) || (testFrames && reg(i, WIDTH0) != 16)) {
+        reg(i, EN_RXADDR) != 0) {
       powerDown(i);
       continue;
     }
     used[count++] = i;
   }
   delay(2);
-  Serial.printf("rx24: %d receivers, %s\n", count, testFrames ? "V2 packet feed" : "energy only");
+  Serial.printf("rx24: %d receivers, energy only\n", count);
   return count;
 }
 
@@ -252,36 +247,85 @@ void sample(uint16_t *hits, uint16_t *counts, HitHandler onHit) {
   }
 }
 
-// Cycle disjoint portions of the band without blocking UI updates.
-void pollTestFrames(TestFrameHandler handler) {
+// Pseudo-promiscuous ESB capture. Each detected receiver listens with a 2-byte
+// sync and hardware CRC off; software validates every candidate (see
+// esb_decode.h). Receive only: no payload is ever written and PRIM_RX stays set.
+int startSniffer() {
+  stop();
+  checkExternal(false);
+  sniffCh = 0;
+  sniffRate = 2;
+  sniffListening = false;
+  for (int i = 0; i < 3; ++i) {
+    if (!detected[i]) continue;
+    powerDown(i);
+    setReg(i, EN_AA, 0);
+    setReg(i, EN_RXADDR, 1); // pipe 0 only
+    setReg(i, AW, 0);        // 2-byte address width (locks onto the preamble)
+    setReg(i, RF_SETUP, 0x0E); // 2 Mbps, max LNA/PA (RX only)
+    setReg(i, CH, 0);
+    beginCommand(i, 0x20 | RX_ADDR_P0);
+    radioSPI.transfer(SYNC[0]);
+    radioSPI.transfer(SYNC[1]);
+    finishCommand(i);
+    setReg(i, RX_PW_P0, 32);
+    setReg(i, CONFIG, RX_PROMISC);
+    if (reg(i, CONFIG) != RX_PROMISC || reg(i, EN_AA) != 0 || reg(i, AW) != 0 ||
+        reg(i, EN_RXADDR) != 1 || reg(i, RX_PW_P0) != 32) {
+      powerDown(i);
+      continue;
+    }
+    used[count++] = i;
+  }
+  delay(2);
+  Serial.printf("rx24: %d receivers, promiscuous capture\n", count);
+  return count;
+}
+
+static void tuneSniffer(int k) {
+  const int stride = channels / count;
+  const int i = used[k], ch = sniffCh + k * stride;
+  digitalWrite(radios[i].ce, LOW);
+  setReg(i, RF_SETUP, sniffRate == 2 ? 0x0E : 0x06);
+  setReg(i, CH, ch);
+  beginCommand(i, 0xE2); // FLUSH_RX
+  finishCommand(i);
+  setReg(i, STATUS, 0x70); // clear RX_DR / TX_DS / MAX_RT
+  digitalWrite(radios[i].ce, HIGH);
+}
+
+// Non-blocking: tune, dwell, then drain validated frames before hopping. Each
+// full sweep alternates 2 Mbps and 1 Mbps to catch both common ESB rates.
+void pollSniffer(FrameHandler handler) {
   if (!count) return;
   const int stride = channels / count;
-  if (listening) {
-    if (micros() - listenSince < 4000) return;
-    for (int k = 0; k < count; ++k) {
-      const int i = used[k], ch = cursor + k * stride;
-      digitalWrite(radios[i].ce, LOW);
-      for (int n = 0; n < 3 && !(reg(i, FIFO_STATUS) & 1); ++n) {
-        uint8_t data[16];
-        beginCommand(i, 0x61);
-        for (auto &b : data) b = radioSPI.transfer(0xFF);
-        finishCommand(i);
-        setReg(i, STATUS, 0x40);
-        if (memcmp(data, "SBT2", 4) || data[4] != 3 || data[5] != 1 || data[6] != ch) continue;
-        uint32_t sequence, uptime;
-        memcpy(&sequence, data + 8, 4);
-        memcpy(&uptime, data + 12, 4);
-        handler(i, ch, data[7], sequence, uptime);
-      }
-    }
-    cursor = (cursor + 1) % stride;
+  if (!sniffListening) {
+    for (int k = 0; k < count; ++k) tuneSniffer(k);
+    sniffListening = true;
+    sniffSince = micros();
+    return;
   }
   for (int k = 0; k < count; ++k) {
-    const int i = used[k];
-    setReg(i, CH, cursor + k * stride);
-    digitalWrite(radios[i].ce, HIGH);
+    const int i = used[k], ch = sniffCh + k * stride;
+    for (int n = 0; n < 4 && !(reg(i, FIFO_STATUS) & 1); ++n) {
+      uint8_t buf[32];
+      beginCommand(i, 0x61); // R_RX_PAYLOAD
+      for (auto &b : buf) b = radioSPI.transfer(0xFF);
+      finishCommand(i);
+      setReg(i, STATUS, 0x40);
+      Frame f{};
+      f.radio = i;
+      f.channel = ch;
+      f.rate = sniffRate;
+      if (decodeFrame(buf, f)) handler(f);
+    }
   }
-  listening = true;
-  listenSince = micros();
+  if (micros() - sniffSince < 6000) return;
+  if (++sniffCh >= stride) {
+    sniffCh = 0;
+    sniffRate = sniffRate == 2 ? 1 : 2;
+  }
+  sniffListening = false;
 }
+
 } // namespace rx24
