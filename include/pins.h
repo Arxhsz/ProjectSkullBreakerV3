@@ -7,7 +7,7 @@
 //     (Great BOBOT Store listing: "2.4 2.8 3.2 3.5 Inch SPI TFT LCD
 //     Display ST7789V ST7796S ... with 3.3V/5V PCB Adapter")
 //   - MAX17048 battery fuel-gauge module (I2C/STEMMA QT, same order
-//     as the TFT — this is NOT the rotary encoder, see STATUS.md)
+//     as the TFT — this is NOT the rotary encoder)
 //   - 3x EByte E01-2G4M27D (NRF24L01+ PA/LNA, SPI)
 //   - Adafruit 4682 microSD breakout (SPI)
 //   - 2x TPS63802 buck-boost modules (power only, no GPIO)
