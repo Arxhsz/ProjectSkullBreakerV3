@@ -12,8 +12,12 @@
 ---
 
 ## Latest (2026-12-13, Claude) — WiFi/BLE packet capture + jammer detector
-- **Three new receive-only tools, built and committed, NOT yet flashed** (COM11
-  de-enumerated mid-session and needs a USB replug):
+- **Three new receive-only tools, flashed and VERIFIED on COM11 with real
+  packets** (2026-12-13): WiFi capture pulled live probe-requests with OUI
+  vendors (Sonos) and correct frame decode; BLE capture pulled 700+ real
+  advertisements (Apple, Govee) with names/event types; jammer read "Band clear".
+  SD save confirmed for both (toasts). Radio handoff verified: WiFi -> nRF24 ->
+  BLE in one boot with no crash.
   - **WiFi > Sniffers > Packet capture** — raw 802.11 frames to PCAP
     (DLT_IEEE802_11, opens in Wireshark) + CSV, under /wifi/captures.
   - **Bluetooth > Sniffers > Packet capture** — advertising packets to a
