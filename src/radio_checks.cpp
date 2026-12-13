@@ -245,7 +245,7 @@ void sample(uint16_t *hits, uint16_t *counts) {
   }
 }
 
-void pollPackets(int channel, void (*onPacket)(int radio, uint8_t mode, uint64_t id)) {
+void pollPackets(int channel, void (*onPacket)(int radio, uint8_t source, uint8_t mode, uint64_t id)) {
   for (int k = 0; k < count; ++k) {
     const int i = used[k];
     for (int n = 0; n < 3 && !(reg(i, FIFO_STATUS) & 1); ++n) {
@@ -258,7 +258,7 @@ void pollPackets(int channel, void (*onPacket)(int radio, uint8_t mode, uint64_t
         // V2 sequence and sender uptime identify copies across receivers.
         uint64_t id;
         memcpy(&id, data + 8, sizeof id);
-        onPacket(i, data[7], id);
+        onPacket(i, data[5], data[7], id);
       }
     }
   }

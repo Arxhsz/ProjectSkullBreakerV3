@@ -89,9 +89,8 @@ uint8_t easeAlpha(uint32_t elapsed) {
 
 // Track only opacity. No status item changes position during a transition.
 bool updateBar(uint32_t now) {
-  const auto &gauge = fuelGaugeReading();
-  const bool charging = chargerInputPresent() && gauge.state == GaugeState::Ready &&
-                        gauge.rateTenths > 0;
+  // The bolt describes charger input, including when charge has terminated.
+  const bool charging = chargerInputPresent();
   static bool target = charging;
   static uint8_t from = charging ? 255 : 0;
   static uint32_t changedAt = now;
@@ -209,8 +208,8 @@ void swatch(float cx, float cy, float r, uint32_t rgb, uint16_t ringBg) {
 
 // --------------------------------------------------------- chrome: status
 uint16_t batteryColor(const FuelReading &gauge, uint16_t gray, bool light, bool charging) {
-  if (gauge.state != GaugeState::Ready) return gray;
   if (charging) return light ? hex(0x007A41) : hex(0x45EF91);
+  if (gauge.state != GaugeState::Ready) return gray;
 
   const uint16_t yellow = light ? hex(0x906C00) : hex(0xFFDC42);
   const uint16_t orange = light ? hex(0xBD5000) : hex(0xFF902E);

@@ -62,14 +62,15 @@ receiver chips. This does not disconnect the module power rail.
 - **Channel activity** groups readings by nearby frequency ranges. Turn
   between WiFi, BLE advertising and Zigbee. Press to pause or resume.
   Overlapping bands can all respond to the same signal.
-- **Packet analyzer** listens for V2 SBT2 diagnostic frames on one
-  channel at a time. Turn to tune (starts at 76). Press to browse groups
-  collected this session and press a group to retune. BOOT returns from
-  groups. Hold the knob to clear. Each group tracks the receiver mask,
-  last observation and unique packet count. The last 16 channel, mode,
-  sequence and sender uptime combinations suppress duplicate counts within
-  one second. Two test senders with identical fields can appear as one.
-  No raw payloads are retained. Leaving the app ends the session.
+- **Packet analyzer** opens a newest-first list of up to 128 V2 SBT2
+  test packets. Turn to browse, press for details and use BOOT to return.
+  Hold the knob to tune (starts at channel 76), turn to change channels,
+  and press to return to the list. Hold BOOT to clear the session.
+  The packet format reports the V2 radio number and mode but has no
+  unique sender address. The RX numbers show which local receivers heard
+  the frame. Matching channel, radio ID, mode, sequence and sender uptime
+  within one second share a row. Two senders with identical fields may
+  appear as one. No raw payloads are retained.
 
 One hit means the NRF24L01+ received power detector tripped during a
 sample. Percentages describe samples with hits. They cannot establish

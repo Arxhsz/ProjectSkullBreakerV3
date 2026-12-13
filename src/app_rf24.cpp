@@ -17,47 +17,59 @@ uint32_t updated;
 WaterfallHistory wf{};
 uint8_t persistence[channels];
 
-struct Group {
-  uint32_t unique, copies, last;
-  uint8_t radios;
+// The V2 test format has a sender radio number, not a device address.
+// Store parsed metadata only. Identical copies share one list entry.
+struct Packet {
+  uint64_t id; // low 32 bits: sequence, high 32 bits: sender uptime
+  uint32_t seen;
+  uint16_t copies;
+  uint8_t channel, source, mode, radios;
 };
-struct Recent {
-  uint64_t id;
-  uint32_t time;
-  uint8_t ch, mode;
-  bool valid;
-};
-Group groups[channels];
-Recent recent[16];
-int nextId, groupCount, groupIndex, groupTop;
-uint8_t order[channels];
+constexpr int capacity = 128;
+Packet packets[capacity], detail;
+int newest, packetCount, packetIndex, packetTop;
 uint32_t totalPackets;
-bool browsing;
+enum Page { List, Tune, Detail };
+Page page;
 
-void recordPacket(int radio, uint8_t mode, uint64_t id) {
-  Group &g = groups[selected];
-  const uint32_t now = millis();
-  g.radios |= 1 << radio;
-  g.last = now;
-  for (const auto &entry : recent) {
-    if (entry.valid && entry.id == id && entry.ch == selected && entry.mode == mode &&
-        now - entry.time < 1000) {
-      ++g.copies;
-      return;
-    }
-  }
-  recent[nextId] = {id, now, uint8_t(selected), mode, true};
-  nextId = (nextId + 1) % 16;
-  if (!g.unique) order[groupCount++] = selected;
-  ++totalPackets;
-  ++g.unique;
+Packet &packetAt(int index) {
+  return packets[(newest + capacity - index) % capacity];
 }
 
-void resetGroups() {
-  memset(groups, 0, sizeof groups);
-  memset(recent, 0, sizeof recent);
-  totalPackets = nextId = groupCount = groupIndex = groupTop = 0;
-  browsing = false;
+void recordPacket(int radio, uint8_t source, uint8_t mode, uint64_t id) {
+  const uint32_t now = millis();
+  for (int j = 0; j < packetCount; ++j) {
+    auto &pkt = packetAt(j);
+    if (now - pkt.seen >= 1000) break;
+    if (pkt.id != id || pkt.channel != selected || pkt.source != source || pkt.mode != mode) continue;
+    pkt.radios |= 1 << radio;
+    if (pkt.copies < 65535) ++pkt.copies;
+    if (page == Detail && detail.seen == pkt.seen && detail.id == id &&
+        detail.channel == selected && detail.source == source && detail.mode == mode) detail = pkt;
+    return;
+  }
+  // Follow new packets at the top. Keep a scrolled selection pinned.
+  if (packetIndex || page == Detail) packetIndex = min(capacity - 1, packetIndex + 1);
+  newest = (newest + 1) % capacity;
+  packets[newest] = {id, now, 0, uint8_t(selected), source, mode, uint8_t(1 << radio)};
+  packetCount = min(capacity, packetCount + 1);
+  ++totalPackets;
+}
+
+void clearPackets() {
+  packetCount = packetIndex = packetTop = totalPackets = newest = 0;
+  page = List;
+}
+
+const char *modeName(uint8_t mode) {
+  switch (mode) {
+    case 0: return "Idle";
+    case 1: return "Scanner";
+    case 2: return "Noise";
+    case 3: return "Radio test";
+    case 4: return "Protocol";
+    default: return "Other";
+  }
 }
 
 void pushWaterfall() {
@@ -88,7 +100,7 @@ void begin(View v) {
   memset(peak, 0, sizeof peak);
   memset(hits, 0, sizeof hits);
   memset(samples, 0, sizeof samples);
-  resetGroups();
+  clearPackets();
   if ((v == Spectrum || v == Noise) && !wf.rows)
     wf.rows = static_cast<uint8_t (*)[WATERFALL_WIDTH]>(
         heap_caps_malloc(WATERFALL_WIDTH * WATERFALL_ROWS, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -129,30 +141,31 @@ bool tick() {
   return true;
 }
 
-void groupRow(int i, kit::Row &r);
 void move(int steps) {
   if (view == Noise || !receivers) return;
   if (view == Bands) {
     family = ((family + steps) % 3 + 3) % 3;
     return;
   }
-  if (view == Packets && browsing) {
-    if (groupCount) kit::moveList(steps, groupIndex, groupTop, groupCount, groupRow);
+  if (view == Packets && page != Tune) {
+    if (packetCount) {
+      packetIndex = constrain(packetIndex + steps, 0, packetCount - 1);
+      if (page == Detail) detail = packetAt(packetIndex);
+    }
     return;
   }
-  selected = constrain(selected + steps, 0, channels - 1);
-  if (view == Packets) {
-    receivers = start(true, selected);
-  }
+  const int next = constrain(selected + steps, 0, channels - 1);
+  if (next == selected) return;
+  selected = next;
+  if (view == Packets) receivers = start(true, selected);
 }
+
 void press() {
   if (!receivers) { begin(view); return; }
   if (view == Packets) {
-    if (browsing && groupCount && selected != order[groupIndex]) {
-      selected = order[groupIndex];
-      receivers = start(true, selected);
-    }
-    browsing = !browsing;
+    if (page != List) page = List;
+    else if (!packetCount) page = Tune;
+    else { detail = packetAt(packetIndex); page = Detail; }
     return;
   }
   if (view == Spectrum) { expanded = !expanded; return; }
@@ -250,21 +263,61 @@ void bands() {
   rd::textCentered(small(), 160, 419, "Energy only / bands overlap", p.text2);
 }
 
-void groupRow(int i, kit::Row &r) {
-  static char label[32], sub[48], value[20];
-  const int ch = order[i];
-  const auto &g = groups[ch];
-  snprintf(label, sizeof label, "CH %d / %d MHz", ch, 2400 + ch);
-  snprintf(sub, sizeof sub, "%lu copies / %lu s ago", (unsigned long)g.copies,
-           (unsigned long)((millis() - g.last) / 1000));
-  snprintf(value, sizeof value, "%lu", (unsigned long)g.unique);
+void packetRow(int i, kit::Row &r) {
+  static char label[42], sub[56], value[20];
+  const Packet &pkt = packetAt(i);
+  snprintf(label, sizeof label, "SBT2 %s", modeName(pkt.mode));
+  snprintf(sub, sizeof sub, "From V2 R%u / CH %u / #%lu", unsigned(pkt.source),
+           unsigned(pkt.channel), (unsigned long)uint32_t(pkt.id));
+  snprintf(value, sizeof value, "%lus", (unsigned long)((millis() - pkt.seen) / 1000));
   r.label = label;
   r.sub = sub;
-  r.value = value;
-  r.number = i + 1;
+  r.subValue = value;
+  r.trail = kit::TR_CHEVRON;
+}
+
+void drawPackets() {
+  char sub[56];
+  if (page == Detail) {
+    const Packet &d = detail;
+    snprintf(sub, sizeof sub, "SBT2 / %s / Mode %u", modeName(d.mode), unsigned(d.mode));
+    kit::header("Packet details", sub);
+    const char *labels[] = {"Type", "Source radio", "Device ID", "Frequency",
+                            "Sequence", "Sender uptime", "Received by", "Extra copies", "First seen"};
+    char v[9][28] = {};
+    snprintf(v[0], 28, "V2 test / 16 B");
+    snprintf(v[1], 28, "V2 radio %u", unsigned(d.source));
+    snprintf(v[2], 28, "Not in frame");
+    snprintf(v[3], 28, "CH %u / %u MHz", unsigned(d.channel), 2400u + d.channel);
+    snprintf(v[4], 28, "%lu", (unsigned long)uint32_t(d.id));
+    snprintf(v[5], 28, "%lu ms", (unsigned long)(d.id >> 32));
+    snprintf(v[6], 28, "%s%s%s", d.radios & 1 ? "RX1 " : "", d.radios & 2 ? "RX2 " : "", d.radios & 4 ? "RX3" : "");
+    snprintf(v[7], 28, "%u", unsigned(d.copies));
+    snprintf(v[8], 28, "%lu s ago", (unsigned long)((millis() - d.seen) / 1000));
+    kit::infoTable(106, labels, v, 9, 1);
+    kit::footer("packet", "list", true);
+    return;
+  }
+  snprintf(sub, sizeof sub, "CH %d / %d RX / %lu unique", selected, receivers, (unsigned long)totalPackets);
+  kit::header("Packet analyzer", sub);
+  if (page == Tune) {
+    char channel[32];
+    snprintf(channel, sizeof channel, "CH %d / %d MHz", selected, 2400 + selected);
+    kit::message(ICON_RADIO, channel, "Listening for V2 test frames", kit::ink());
+    kit::footer("channel", "list", true);
+    return;
+  }
+  if (packetCount) {
+    kit::list(packetIndex, packetTop, packetCount, packetRow);
+    kit::footer("move", "details", true);
+  } else {
+    kit::message(ICON_RADIO, "Listening", "Waiting for V2 SBT2 test packets", kit::ink());
+    kit::footer(nullptr, "channel", true);
+  }
 }
 
 void draw() {
+  if (view == Packets && receivers) { drawPackets(); return; }
   const char *titles[] = {"Spectrum scanner", "Noise analyzer", "Channel activity", "Packet analyzer"};
   char sub[48];
   snprintf(sub, sizeof sub, "%d RX  /  %s", receivers, paused ? "Paused" :
@@ -275,33 +328,10 @@ void draw() {
     kit::footer(nullptr, "retry", true);
     return;
   }
-  if (view == Packets) {
-    if (browsing) {
-      if (groupCount) kit::list(groupIndex, groupTop, groupCount, groupRow);
-      else kit::message(ICON_RADIO, "No groups yet", "Waiting for V2 test packets", kit::ink());
-      kit::footer("group", groupCount ? "tune" : "return", true);
-      return;
-    }
-    const Group &g = groups[selected];
-    const char *labels[] = {"Listening", "Unique packets", "Duplicate copies", "Heard by",
-                            "Last packet", "Channel groups", "Session packets"};
-    char v[7][28] = {};
-    snprintf(v[0], 28, "CH %d / %d MHz", selected, 2400 + selected);
-    snprintf(v[1], 28, "%lu", (unsigned long)g.unique);
-    snprintf(v[2], 28, "%lu", (unsigned long)g.copies);
-    snprintf(v[3], 28, "%s%s%s", g.radios & 1 ? "RX1 " : "", g.radios & 2 ? "RX2 " : "", g.radios & 4 ? "RX3" : "");
-    if (!g.radios) snprintf(v[3], 28, "--");
-    if (g.unique) snprintf(v[4], 28, "%lu s ago", (unsigned long)((millis() - g.last)/1000));
-    else snprintf(v[4], 28, "Waiting");
-    snprintf(v[5], 28, "%d", groupCount);
-    snprintf(v[6], 28, "%lu", (unsigned long)totalPackets);
-    kit::infoTable(113, labels, v, 7, 0);
-    rd::textCentered(small(), 160, 384, "SBT2  /  Grouped by channel", kit::pal().text2);
-    rd::textCentered(small(), 160, 406, "Hold knob to clear session", kit::pal().text2);
-  } else if (view == Bands) bands();
+  if (view == Bands) bands();
   else graphs();
   kit::footer(view == Noise ? nullptr : view == Bands ? "band" : "channel",
-              view == Packets ? "groups" : view == Spectrum ? (expanded ? "split" : "expand") :
+              view == Spectrum ? (expanded ? "split" : "expand") :
               paused ? "resume" : "pause", true);
 }
 bool awake() { return receivers && !paused; }
@@ -310,5 +340,8 @@ const AppSpec RF_SPECTRUM_APP = {[] { begin(Spectrum); }, rx24::stop, draw, tick
 const AppSpec RF_NOISE_APP = {[] { begin(Noise); }, rx24::stop, draw, tick, move, press, nullptr, awake};
 const AppSpec RF_BANDS_APP = {[] { begin(Bands); }, rx24::stop, draw, tick, move, press, nullptr, awake};
 const AppSpec RF_PACKETS_APP = {[] { begin(Packets); }, rx24::stop, draw, tick, move, press,
-    [] { if (!browsing) return false; browsing = false; return true; }, awake,
-    [](int which) { if (!which) { resetGroups(); uiSystemNotice("Counts cleared"); } }};
+    [] { if (page == List) return false; page = List; return true; },
+    awake, [](int which) {
+      if (which == 1) { clearPackets(); uiSystemNotice("List cleared"); }
+      else if (receivers) page = page == Tune ? List : Tune;
+    }};

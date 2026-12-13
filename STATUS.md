@@ -41,7 +41,7 @@
   [ESP32-S3 sleep modes](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32s3/api-reference/system/sleep_modes.html)
 
 ## Battery power (2026-12-12)
-- Status battery and percentage fade from gray at 80% through yellow at 45%, orange at 25% and red at 10%. The green bolt requires USB and positive MAX17048 trend.
+- Status battery and percentage fade from gray at 80% through yellow at 45%, orange at 25% and red at 10%. The green bolt means charger USB is present regardless of SOC trend.
 - Settings → Battery shows cell voltage, percentage, and gauge-estimated
   SOC trend. The top bar uses the same reading. The MAX17048 register
   driver polls every two seconds and retries when the gauge is absent.
@@ -326,7 +326,7 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## NRF24 receivers
-Replaced ESB receiver screen with a channel-grouped Packet analyzer for V2 SBT2 frames. Spectrum and Noise use the shared WiFi/BLE waterfall, V2 color scaling and visual decay. COM11 upload verified, three NRF24s detected, live waterfall and analyzer navigation tested. Host tests passed 126 groups, duplicate handling, reset and waterfall wrap. Live SBT2 frames still needed for hardware verification.
+COM11 flashed. All three NRF24s passed boot. Verified five UI-only attack previews, analyzer empty state, tuning and clearing. Newest 128 V2 SBT2 test packets grouped by duplicate receptions, with sender radio number, mode and packet details. No unique device address in this format. Host tests passed duplicate merging, detail formatting, ring wrap and USB fades with zero trend. Live V2 frames and connected USB indicator remain unverified on this build.
 
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the
