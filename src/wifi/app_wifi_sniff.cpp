@@ -1,5 +1,5 @@
 // Project Skull Breaker v3 — passive WiFi sniffer screens. All views over
-// one promiscuous engine (src/wifi_sniff.cpp). Receive-only; no transmit.
+// one promiscuous engine (src/wifi/wifi_sniff.cpp). Receive-only; no transmit.
 //
 // One AppSpec per sniffer sets a `view` in enter(); the shared draw/tick/
 // move/select switch on it. Graphs follow the Project SKULLBREAKER v2 look:

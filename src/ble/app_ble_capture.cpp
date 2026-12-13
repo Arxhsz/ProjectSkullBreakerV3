@@ -1,6 +1,6 @@
 // Project Skull Breaker v3 — BLE advertising capture (receive-only).
 //
-// Rides the passive BLE scan engine (src/ble_sniff.cpp): it transmits nothing
+// Rides the passive BLE scan engine (src/ble/ble_sniff.cpp): it transmits nothing
 // (no SCAN_REQ). The ESP32 controller hands up the REAL advertising address,
 // address type, event type, RSSI and advertising-data bytes, but not the raw
 // link-layer frame (it validated and stripped the access-address + CRC). To let

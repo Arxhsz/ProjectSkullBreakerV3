@@ -1,6 +1,6 @@
 // Project Skull Breaker v3 — WiFi packet capture (receive-only).
 //
-// Rides the passive promiscuous engine (src/wifi_sniff.cpp) so radio
+// Rides the passive promiscuous engine (src/wifi/wifi_sniff.cpp) so radio
 // start/stop and channel hopping use the already-proven path. Every 802.11
 // frame the radio overhears (management / data / control, minus its FCS) is
 // shown live and can be saved to the SD card as:
