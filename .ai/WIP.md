@@ -41,14 +41,30 @@ or decode BLE link-layer. "Every 2.4 GHz packet" here = every ESB packet from
 any device (mice, keyboards, drones, RF24 gadgets), which is what this does.
 WiFi/BLE nearby are correctly rejected by the CRC.
 
-STILL TODO (milestone 2, in progress):
-- Confirm a LIVE capture with a real ESB device (wireless mouse/keyboard
-  dongle near the board) — needs the user; no TX allowed on our side.
-- Battery top-bar icon vs level number alignment (src/ui.cpp).
-- Vendor/address + channel/rate FILTER (reuse knob_text keyboard and the
-  mac_vendor OUI DB; ESB addresses aren't guaranteed OUIs — label any vendor
-  guess as best-effort).
-- SAVE captures to SD: CSV (existing schema) + a Wireshark-openable PCAP.
+Milestone 2 (committed): DONE except live-device check.
+- Battery top bar: digits were ~1.5 px high of the icon; `battery()` in
+  src/ui.cpp now draws the label at `cy - lineHeight/2 + 2`. Verified on COM11
+  (text center 15.5 vs icon 15.0; bottoms aligned at y=20).
+- FILTER: knob-hold on a packet filters to that 5-byte device address (hold
+  again, or BOOT, clears). Header shows the filter + best-effort vendor (OUI
+  lookup via mac_vendor; labeled a hint since ESB addresses aren't guaranteed
+  OUIs). `visibleCount/visibleOffset/matches` map display rows to feed offsets.
+- VENDOR in detail: details now have a Vendor row + vendor in the list sub.
+- SAVE: BOOT-hold writes the shown packets (respects the filter) to
+  /nrf24/captures/capture_NNNN.csv AND .pcap. PCAP = libpcap, DLT_USER0 (147),
+  each record = 8-byte pseudo-header [chan,rate,pid,addr0..4] + payload; opens
+  in Wireshark (add a User DLT dissector to decode). Verified the save control
+  on COM11 (empty feed -> "Nothing to save" toast). Controls doc updated in
+  docs/nrf24-wiring.md.
+- Build 94.1% flash / 42.6% RAM.
+
+STILL TODO:
+- LIVE capture + populated save/import need a real ESB device (wireless
+  mouse/keyboard dongle) near the board — user-only (no TX on our side).
+  Watch Packet feed fill, group, open details, filter by the device, BOOT-hold
+  to save, then open capture_0001.pcap in Wireshark / capture_0001.csv.
+- Optional next: a dedicated VENDOR PICKER filter (scroll/search manufacturers
+  like the BLE Company-ID filter via knob_text) rather than address-focus only.
 
 ## 2026-12-12 — All-channel packet feed
 Receivers #4 Packet feed merges V2 SBT2 frames across channels 0–125. Hold knob for separate /nrf24/captures/packets.csv view. #5 Activity analyzer retains energy history. COM11 flashed, all three RX detected. Verified listening, clear, missing SD file and return to energy view. Host simulations passed all channel/receiver combinations, duplicate grouping, 128-entry wrap, sample CSV details and invalid input. Live V2 source and populated SD import still need hardware verification.

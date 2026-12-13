@@ -4,6 +4,19 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-12 — Claude (Opus 4.8) — packet filter, SD save (CSV+PCAP), battery fix
+- Battery top bar: the percentage sat ~1.5 px above the icon; nudged the label
+  down so digits center on the icon. Verified on COM11.
+- Packet feed filtering: knob-hold filters to the selected device's 5-byte
+  address (hold again or BOOT to clear); header shows the filter and a
+  best-effort vendor (OUI lookup, labeled a hint). Details gained a Vendor row.
+- Packet feed SD save: BOOT-hold writes the shown packets (filter-aware) to
+  /nrf24/captures/capture_NNNN.csv and .pcap. The PCAP is standard libpcap,
+  DLT_USER0 (147), records = [chan,rate,pid,addr5]+payload — opens in Wireshark.
+  Verified the control on COM11 (empty -> "Nothing to save"). Docs updated.
+- Still needs a real ESB device near the board to confirm live capture and a
+  populated save/import; no transmit on our side.
+
 ## 2026-12-12 — Claude (Opus 4.8) — real ESB packet capture
 - Replaced the V2/SBT2 placeholder "Packet feed" with a genuine nRF24
   pseudo-promiscuous sniffer that captures REAL Enhanced ShockBurst packets
