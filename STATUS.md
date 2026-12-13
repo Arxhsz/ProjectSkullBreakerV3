@@ -326,7 +326,24 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## NRF24 receivers
-Receivers #4 Packet feed merges V2 SBT2 frames across channels 0–125. Hold knob for separate /nrf24/captures/packets.csv view. #5 Activity analyzer retains energy history. COM11 flashed, all three RX detected. Verified listening, clear, missing SD file and return to energy view. Host simulations passed all channel/receiver combinations, duplicate grouping, 128-entry wrap, sample CSV details and invalid input. Live V2 source and populated SD import still need hardware verification.
+Spectrum / Noise / Channel activity / Activity analyzer are real RPD energy
+views. **Packet feed now captures REAL Enhanced ShockBurst (ESB) packets**
+(not the old V2/SBT2 placeholder): nRF24 pseudo-promiscuous mode, 2-byte sync,
+hardware CRC off, every candidate validated by a software CRC-16 so only
+genuine over-the-air frames appear (Bastille nrf-research-firmware method, see
+`include/esb_decode.h`). Rows show the real 5-byte address, channel, data rate
+and payload length; press for details (PID, receiver set, payload hex, copies).
+Same frames group into one row (OR-ing the receiver mask into a copy count).
+Each sweep alternates 2M and 1M. Receive-only: no TX/inject/jam path.
+Decode verified by a host port test (valid accepted; corrupted/noise rejected
+at ~0.005%). COM11 flashed, all 3 RX detected, honest "Listening / 0 packets"
+empty state confirmed. **Hardware ceiling:** an nRF24 only demodulates GFSK
+ShockBurst (1/2/250k) — it cannot capture WiFi (OFDM) or BLE link-layer, so
+"every 2.4 GHz packet" means every ESB packet from any device. SD CSV import
+schema: `time_ms,address,channel,rate,pid,length,receiver,payload`.
+**Still to verify/build:** live capture of a real ESB device (needs a wireless
+mouse/keyboard dongle near the board); vendor/address filtering; on-device SD
+save (CSV + Wireshark PCAP).
 
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the
@@ -337,7 +354,9 @@ Receivers #4 Packet feed merges V2 SBT2 frames across channels 0–125. Hold kno
    hand-tests the knob, BOOT, and panel quality at the current 60 MHz.
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
-3. Verify a known V2 test frame and the sample CSV on hardware. See docs/nrf24-wiring.md.
+3. Verify live ESB packet capture: bring a 2.4 GHz wireless mouse/keyboard
+   (or other ShockBurst device) near the board and open Packet feed. See
+   docs/nrf24-wiring.md. Then finish vendor filtering and SD save (CSV + PCAP).
 4. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision

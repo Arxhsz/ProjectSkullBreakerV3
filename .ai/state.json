@@ -2,7 +2,7 @@
   "project": "Project Skull Breaker v3",
   "schema_version": 1,
   "last_updated": "2026-12-12",
-  "last_updated_by": "Codex",
+  "last_updated_by": "Claude",
   "phase": "wifi_ble_diagnostics_and_ui",
   "build_status": "firmware_build_and_serial_hardware_checks",
   "wifi_waterfall_reference": "Project-SKULLBREAKER-v2 d537fe3, src/ui/MainMenu.cpp and src/wifi/WifiTools.cpp",
@@ -131,6 +131,6 @@
   "battery_power_setup": "Confirm blue TP-series charger, cell label, and the TPS63802 module's measured output before power wiring. See docs/power-setup.md.",
   "power_ui": "USB and SD notices use the status bar. App feedback uses the footer for 2.6 s. Notifications restart idle timing. Battery shows three-decimal cell voltage, session low/high since boot or gauge recovery, trend, USB and time to light sleep. A five-second warning appears in the bar or over the saver. COM11 upload verified. Serial J previews USB status. Captured USB connected with all icons visible at 97% and 4.196 V. Host timer tests passed. Matrix saver counted from 5 to 1 and COM11 confirmed light sleep.",
   "status_motion": "Hardware messages use a centered pill at x=160 for 2.2 s, with 260 ms eased fades. The battery and percent stay fixed. Battery ends 14 px from the right edge in both states. The bolt fades in before the percentage. COM11 upload verified, USB undetected at 99%. Checked 0–100% with the longest notice, at least 10 px clearance.",
-  "radio_setup": "Receivers #4 Packet feed merges V2 SBT2 frames across channels 0\u2013125. Hold knob for separate /nrf24/captures/packets.csv view. #5 Activity analyzer retains energy history. COM11 flashed, all three RX detected. Verified listening, clear, missing SD file and return to energy view. Host simulations passed all channel/receiver combinations, duplicate grouping, 128-entry wrap, sample CSV details and invalid input. Live V2 source and populated SD import still need hardware verification.",
+  "radio_setup": "Packet feed captures REAL Enhanced ShockBurst (ESB) packets via nRF24 pseudo-promiscuous mode: 2-byte sync, hardware CRC off, every candidate validated by software CRC-16 (Bastille nrf-research-firmware method). Only CRC-valid frames shown, so noise is rejected. Shows real 5-byte address, channel, data rate (sweeps alternate 2M/1M), PID, payload length and payload bytes. Decode logic (include/esb_decode.h) verified by host port test (valid accepted, corrupted/noise rejected at ~0.005%). COM11 flashed, 3 RX detected, honest 'Listening / 0 packets' empty state confirmed. LIVE CAPTURE of a real ESB device (wireless mouse/keyboard dongle) still needs an on-device check; nothing was transmitting during verification. Receive-only, no TX path. SD CSV import schema is time_ms,address,channel,rate,pid,length,receiver,payload. Activity analyzer retains energy history (RPD).",
   "sleep_timeout": "ESP32-S3 light sleep with panel and LED off. Encoder or BOOT resumes the UI, and timer-driven SD polling wakes the screen on a storage notification."
 }

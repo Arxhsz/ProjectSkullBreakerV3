@@ -4,6 +4,32 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-12 — Claude (Opus 4.8) — real ESB packet capture
+- Replaced the V2/SBT2 placeholder "Packet feed" with a genuine nRF24
+  pseudo-promiscuous sniffer that captures REAL Enhanced ShockBurst packets
+  from any device. The user asked for "real packets, nothing fake ... every
+  2.4 GHz packet not some special packet."
+- New `include/esb_decode.h`: pure, host-testable `decodeFrame()` that ports
+  Bastille's nrf-research-firmware (src/radio.c, GPL-3.0) — two-pass 1-bit
+  shift reconstruction + CRC-16-CCITT (0x1021, init 0xFFFF) over address +
+  9-bit PCF + payload. Only CRC-valid frames pass, so RF noise is rejected.
+- `rx24` engine: `startSniffer()` (2-byte sync 0x00AA, SETUP_AW=0, EN_AA off,
+  CRC off, RX_PW 32) and non-blocking `pollSniffer()` (tune → dwell → drain →
+  hop, alternating 2M/1M). Receive-only; no transmit path (AGENTS.md scope).
+- `app_rf24.cpp` Packet feed shows real address / channel / rate / length,
+  groups identical frames (OR-ing the receiver mask into a copy count), and
+  details show PID and payload hex. Honest "Listening / 0 packets" empty state.
+- CSV schema is now real (`time_ms,address,channel,rate,pid,length,receiver,
+  payload`); parser rewritten; docs/packets.csv header-only; menu subtitle
+  updated. Purged all SBT2/V2-test/Demo strings from code and docs.
+- Host test (Python port of esb_decode.h): valid accepted, corrupted/noise
+  rejected (noise ~0.005%). Build 94.0% flash / 42.6% RAM; flashed COM11; all
+  3 NRF24 detected; promiscuous capture + empty state confirmed on device.
+- Hardware ceiling noted: an nRF24 only demodulates GFSK ShockBurst, so it
+  cannot capture WiFi/BLE — "every 2.4 GHz packet" = every ESB packet.
+- Still open (milestone 2): live-device capture check, battery top-bar
+  alignment, vendor/address filtering, SD save (CSV + Wireshark PCAP).
+
 ## 2026-12-09 — Claude (Sonnet 5.5)
 - Created the `ProjectSkullBreakerV3` project folder (clean slate, not a
   branch of the existing v1/v2 trees found elsewhere on this machine).

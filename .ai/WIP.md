@@ -1,5 +1,55 @@
 # WIP handoff log (live — another AI can resume from here)
 
+## 2026-12-12 — Real ESB packet capture (Claude) — replaces V2/SBT2 feed
+User: "make it real packets nothing fake ... every 2.4 GHz packet not some
+special packet ... group same ones, click for details, filter by vendor,
+save to SD in a Wireshark format."
+
+Done so far (committed as milestone 1):
+- `rx24` engine (`include/radio_checks.h`, `src/radio_checks.cpp`): added
+  pseudo-promiscuous ESB capture alongside the energy detector.
+  `startSniffer()` sets 2-byte sync (0x00AA), SETUP_AW=0, EN_AA off, pipe 0,
+  RX_PW=32, CONFIG=0x03 (hardware CRC OFF). `pollSniffer(handler)` is
+  non-blocking: tune → 6 ms dwell → drain FIFO → hop; each full sweep
+  alternates 2M and 1M. Register readback validates its own config (CONFIG
+  0x03, not RX_ON) so the energy-mode readback check doesn't reject it.
+- `include/esb_decode.h` (shared, pure, host-testable): `decodeFrame()` ports
+  Bastille nrf-research-firmware src/radio.c — two-pass 1-bit-shift
+  reconstruction + CRC-16-CCITT (poly 0x1021, init 0xFFFF) over address(5) +
+  9-bit PCF + payload. Only CRC-valid frames returned → noise rejected.
+- `src/app_rf24.cpp` packetFeed: real `Packet` (addr[5], channel, rate, pid,
+  length, data[23], copies, mask). `onFrame()` fed by pollSniffer. Dedup/group
+  on addr+channel+rate+pid+len+payload within 1 s, OR-ing the receiver mask
+  (= "copies"). Row shows address / CH / rate / bytes; details show address,
+  channel, data rate, length, PID, receiver set, payload hex, copies. Empty
+  state is honest "Listening / 0 packets". No SBT2/V2 strings anywhere.
+- CSV schema is real: `time_ms,address,channel,rate,pid,length,receiver,payload`
+  (parser rewritten, hex fields). docs/packets.csv header-only. menus.cpp
+  subtitle now "Captured ESB packets".
+- HOST TEST (scratchpad/esb_test.py, Python port of esb_decode.h): valid
+  frame accepted + fields recovered; corrupted payload/address rejected;
+  all-0/all-FF rejected; shifted buffer not misdecoded; zero-length ok; random
+  noise validates at 1/20000 (~0.005%, = the ~1/65536 a 16-bit CRC allows).
+- Build 94.0% flash / 42.6% RAM. Flashed COM11. All 3 NRF24 now DETECTED
+  (user wired #2/#3). Packet feed enters "3 receivers, promiscuous capture"
+  and shows the honest "Listening / 0 packets" state. No ESB device was
+  transmitting, so 0 is correct.
+
+HARDWARE CEILING (tell the user, don't overpromise): an nRF24L01+ can only
+demodulate GFSK ShockBurst/ESB (1/2/250k Mbps). It CANNOT capture WiFi (OFDM)
+or decode BLE link-layer. "Every 2.4 GHz packet" here = every ESB packet from
+any device (mice, keyboards, drones, RF24 gadgets), which is what this does.
+WiFi/BLE nearby are correctly rejected by the CRC.
+
+STILL TODO (milestone 2, in progress):
+- Confirm a LIVE capture with a real ESB device (wireless mouse/keyboard
+  dongle near the board) — needs the user; no TX allowed on our side.
+- Battery top-bar icon vs level number alignment (src/ui.cpp).
+- Vendor/address + channel/rate FILTER (reuse knob_text keyboard and the
+  mac_vendor OUI DB; ESB addresses aren't guaranteed OUIs — label any vendor
+  guess as best-effort).
+- SAVE captures to SD: CSV (existing schema) + a Wireshark-openable PCAP.
+
 ## 2026-12-12 — All-channel packet feed
 Receivers #4 Packet feed merges V2 SBT2 frames across channels 0–125. Hold knob for separate /nrf24/captures/packets.csv view. #5 Activity analyzer retains energy history. COM11 flashed, all three RX detected. Verified listening, clear, missing SD file and return to energy view. Host simulations passed all channel/receiver combinations, duplicate grouping, 128-entry wrap, sample CSV details and invalid input. Live V2 source and populated SD import still need hardware verification.
 

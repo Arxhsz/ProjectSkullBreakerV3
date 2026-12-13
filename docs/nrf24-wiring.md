@@ -62,13 +62,18 @@ receiver chips. This does not disconnect the module power rail.
 - **Channel activity** groups readings by nearby frequency ranges. Turn
   between WiFi, BLE advertising and Zigbee. Press to pause or resume.
   Overlapping bands can all respond to the same signal.
-- **Packet feed** combines decoded V2 SBT2 test packets across channels
-  0–125 in one newest-first list. The modules listen on different channels
-  and advance together. Short transmissions can occur between visits.
-  The source is the V2 radio number, not a unique device identity. Time
+- **Packet feed** captures real Enhanced ShockBurst (ESB) packets across
+  channels 0–125 in one newest-first list. Hardware CRC is disabled and a
+  2-byte sync lets each module lock onto the ESB preamble; every candidate
+  is then validated against its own CRC-16 in software, so only genuine
+  over-the-air packets appear (method from Bastille's nrf-research-firmware).
+  Each sweep alternates 2 Mbps and 1 Mbps. A row shows the real 5-byte
+  device address, channel, data rate and payload length; details add the
+  packet id, the receiver set, the payload bytes and the copy count. Time
   is elapsed since entry or clear. Turn to browse, press for packet details,
   press again or use BOOT to return. Hold BOOT to clear live history.
   Hold the knob to open an SD packet log. See the import format below.
+  This is receive-only: there is no transmit, inject or jam path.
 - **Activity analyzer** sweeps all 126 channels and adds one row per
   frequency with a hit. Rows stay in discovery order. Turn to browse,
   press to toggle the live detail graph, or hold the knob to clear.
@@ -91,18 +96,19 @@ The Attacks menu uses only inert preview items.
 
 ## Packet log import
 
-Use [the synthetic example](packets.csv) as a template. Copy a log to
+Use [the header-only CSV](packets.csv) as a template. Copy a log to
 `/nrf24/captures/packets.csv`. Hold the knob in Packet feed to switch
 between live and SD. Import pauses the receivers and keeps live history
 separate. BOOT from the SD list also resumes live reception.
 
 Supply the exact header, followed by unquoted, comma-separated ASCII
-metadata in ascending elapsed time. Use milliseconds and sequence values
-0–4294967295, type 1–20 characters, source 1–24 characters, channel 0–125,
-length 1–65535 bytes, receiver 1–3. Maximum file size is 64 KiB. Invalid
-files leave the live list intact. No payloads are parsed from the CSV.
+records in ascending elapsed time. Fields: `time_ms` 0–4294967295;
+`address` exactly 10 hex digits (5 bytes, most significant first); `channel`
+0–125; `rate` 1 or 2 (Mbps); `pid` 0–3; `length` 0–23 (payload bytes);
+`receiver` 1–3; `payload` exactly `length`×2 hex digits (empty when length
+is 0). Maximum file size is 64 KiB. Invalid files leave the live list intact.
 
-Both views retain 128 unique records. Records matching source, type,
-sequence, channel, length and (when present) sender uptime within 1000 ms
-of the first observation share a row. Details include the receiver set
-and number of additional copies. Equal metadata can merge distinct senders.
+Both views retain 128 unique records. Records matching address, channel,
+rate, packet id, length and payload within 1000 ms of the first observation
+share a row. Details include the receiver set and the number of additional
+copies. Identical fields can merge distinct senders.
