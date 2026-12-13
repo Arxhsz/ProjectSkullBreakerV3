@@ -1,4 +1,6 @@
 #include <Arduino.h>
+#include <SD.h>
+#include "storage.h"
 #include "apps.h"
 #include "radio_checks.h"
 #include "ui_kit.h"
@@ -319,3 +321,263 @@ const AppSpec RF_ACTIVITY_APP = {[] { begin(Activity); }, rx24::stop, draw, tick
     awake, [](int which) {
       if (!which) { clearActivity(); uiSystemNotice("List cleared"); }
     }};
+
+
+namespace packetFeed {
+constexpr int capacity = 128;
+constexpr char path[] = "/nrf24/captures/packets.csv";
+constexpr char csvHeader[] = "time_ms,type,source,channel,length,receiver,sequence";
+struct Packet {
+  uint32_t time, sequence, uptime;
+  uint16_t length, copies;
+  uint8_t channel, mask;
+  char type[21], source[25];
+};
+struct Feed {
+  Packet entries[capacity];
+  int head, size, cursor, top;
+  uint32_t total;
+  Packet &at(int offset) { return entries[(head + capacity - offset) % capacity]; }
+
+  void add(const Packet &p, bool pinned) {
+    for (int n = 0; n < size; ++n) {
+      auto &q = at(n);
+      if (p.time - q.time >= 1000) break;
+      if (q.sequence != p.sequence || q.channel != p.channel || q.uptime != p.uptime ||
+          q.length != p.length || strcmp(q.type, p.type) || strcmp(q.source, p.source)) continue;
+      q.mask |= p.mask;
+      if (q.copies < 65535) ++q.copies;
+      return;
+    }
+    if (size && (cursor || pinned)) cursor = min(cursor + 1, capacity - 1);
+    head = (head + 1) % capacity;
+    entries[head] = p;
+    size = min(capacity, size + 1);
+    ++total;
+  }
+};
+
+Feed *live, *imported;
+Packet detail;
+bool viewingSD, inDetail, changed;
+uint32_t began, lastDraw;
+int online;
+
+Feed *newFeed() {
+  return static_cast<Feed *>(heap_caps_calloc(1, sizeof(Feed), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+}
+Feed *current() { return viewingSD ? imported : live; }
+
+void receive(uint8_t radio, uint8_t ch, uint8_t mode, uint32_t seq, uint32_t uptime) {
+  Packet p{};
+  p.time = millis() - began;
+  p.sequence = seq;
+  p.uptime = uptime;
+  p.length = 16;
+  p.channel = ch;
+  p.mask = 1 << radio;
+  snprintf(p.type, sizeof p.type, "SBT2 / mode %u", unsigned(mode));
+  snprintf(p.source, sizeof p.source, "V2 radio 1");
+  live->add(p, inDetail);
+  if (inDetail) {
+    const auto &atCursor = live->at(live->cursor);
+    if (atCursor.time == detail.time && atCursor.channel == detail.channel &&
+        atCursor.sequence == detail.sequence && atCursor.uptime == detail.uptime &&
+        !strcmp(atCursor.type, detail.type)) detail = atCursor;
+  }
+  changed = true;
+}
+
+// Strict, unquoted metadata only. Reject malformed files before changing views.
+bool number(const char *s, uint32_t limit, uint32_t &out) {
+  if (!*s) return false;
+  out = 0;
+  for (; *s; ++s) {
+    if (*s < '0' || *s > '9') return false;
+    unsigned digit = *s - '0';
+    if (digit > limit || out > (limit - digit) / 10) return false;
+    out = out * 10 + digit;
+  }
+  return true;
+}
+
+bool parseRow(char *line, Packet &p) {
+  char *field[7] = {line};
+  for (int i = 1; i < 7; ++i) {
+    char *comma = strchr(field[i-1], ',');
+    if (!comma) return false;
+    *comma = 0;
+    field[i] = comma + 1;
+  }
+  uint32_t ch, bytes, rx;
+  if (!number(field[0], UINT32_MAX, p.time) || !number(field[3], 125, ch) ||
+      !number(field[4], 65535, bytes) || !bytes || !number(field[5], 3, rx) || !rx ||
+      !number(field[6], UINT32_MAX, p.sequence) ||
+      !*field[1] || strlen(field[1]) >= sizeof p.type ||
+      !*field[2] || strlen(field[2]) >= sizeof p.source) return false;
+  strcpy(p.type, field[1]);
+  strcpy(p.source, field[2]);
+  p.channel = ch;
+  p.length = bytes;
+  p.mask = 1 << (rx - 1);
+  return true;
+}
+
+bool readLog(File &file, Feed &out) {
+  const size_t bytes = file.size();
+  if (!bytes || bytes > 65536) return false;
+  char line[112];
+  unsigned len = 0;
+  bool header = true;
+  uint32_t previous = 0;
+  for (size_t pos = 0; pos <= bytes; ++pos) {
+    const int c = pos == bytes ? '\n' : file.read();
+    if (c == '\r') continue;
+    if (c != '\n') {
+      if (c < 32 || c > 126 || len >= sizeof line - 1) return false;
+      line[len++] = char(c);
+      continue;
+    }
+    if (!len) continue;
+    line[len] = 0;
+    len = 0;
+    if (header) {
+      if (strcmp(line, csvHeader)) return false;
+      header = false;
+    } else {
+      Packet p{};
+      if (!parseRow(line, p) || p.time < previous) return false;
+      previous = p.time;
+      out.add(p, false);
+    }
+  }
+  return out.size > 0;
+}
+
+void openLive() {
+  viewingSD = inDetail = false;
+  online = live ? rx24::start(true) : 0;
+  lastDraw = millis();
+  changed = true;
+}
+void enter() {
+  live = newFeed();
+  began = millis();
+  openLive();
+}
+void leave() {
+  rx24::stop();
+  heap_caps_free(live);
+  heap_caps_free(imported);
+  live = imported = nullptr;
+}
+void toggleLog() {
+  if (viewingSD) {
+    heap_caps_free(imported);
+    imported = nullptr;
+    openLive();
+    return;
+  }
+  if (!storageInfo().mounted) { uiToast("!No SD card", ICON_SD); return; }
+  File file = SD.open(path, FILE_READ);
+  if (!file || file.isDirectory()) { uiToast("!Missing packets.csv", ICON_SD); return; }
+  Feed *tmp = newFeed();
+  if (!tmp) { uiToast("!No memory for import"); return; }
+  const bool ok = readLog(file, *tmp);
+  file.close();
+  if (!ok) { heap_caps_free(tmp); uiToast("!Check CSV format and size", ICON_SD); return; }
+  rx24::stop();
+  imported = tmp;
+  viewingSD = true;
+  inDetail = false;
+}
+
+bool tick() {
+  if (viewingSD || !online) return false;
+  rx24::pollTestFrames(receive);
+  if (!changed || millis() - lastDraw < 125) return false;
+  lastDraw = millis();
+  changed = false;
+  return true;
+}
+void stamp(char *buf, size_t n, uint32_t t) {
+  snprintf(buf, n, "%02lu:%02lu.%03lu", (unsigned long)(t/60000),
+           (unsigned long)(t/1000%60), (unsigned long)(t%1000));
+}
+void row(int i, kit::Row &r) {
+  const auto &p = current()->at(i);
+  static char label[40], sub[56], time[20];
+  snprintf(label, sizeof label, "%s  /  CH %u", p.type, unsigned(p.channel));
+  snprintf(sub, sizeof sub, "%s / %u B", p.source, unsigned(p.length));
+  stamp(time, sizeof time, p.time);
+  r.label = label;
+  r.sub = sub;
+  r.subValue = time;
+  r.trail = kit::TR_CHEVRON;
+}
+void draw() {
+  Feed *f = current();
+  char sub[48];
+  if (viewingSD) snprintf(sub, sizeof sub, "SD import / %lu packets", (unsigned long)f->total);
+  else snprintf(sub, sizeof sub, "Live / %d RX / CH 0-125 / %lu packets", online,
+                (unsigned long)(f ? f->total : 0));
+  kit::header(inDetail ? "Packet details" : "Packet feed", sub);
+  if (!f || (!online && !viewingSD)) {
+    kit::message(ICON_RADIO, f ? "No receivers" : "Memory unavailable", "Hold for SD import", kit::ink());
+  } else if (inDetail) {
+    const auto &d = detail;
+    const char *labels[] = {"Type", "Source", "Channel", "Time", "Length", "Receiver",
+                            "Sequence", "Extra copies", "Sender uptime"};
+    char v[9][28]{};
+    snprintf(v[0],28,"%s",d.type);
+    snprintf(v[1],28,"%s",d.source);
+    snprintf(v[2],28,"%u / %u MHz",unsigned(d.channel), 2400u + d.channel);
+    stamp(v[3],28,d.time);
+    snprintf(v[4],28,"%u bytes",unsigned(d.length));
+    snprintf(v[5],28,"%s%s%s",d.mask&1?"RX1 ":"",d.mask&2?"RX2 ":"",d.mask&4?"RX3":"");
+    snprintf(v[6],28,"%lu",(unsigned long)d.sequence);
+    snprintf(v[7],28,"%u",unsigned(d.copies));
+    if (!viewingSD) snprintf(v[8],28,"%lu ms",(unsigned long)d.uptime);
+    kit::infoTable(105,labels,v,viewingSD ? 8 : 9,0);
+    kit::footer("packet","list",true);
+    return;
+  } else if (f->size) {
+    kit::list(f->cursor, f->top, f->size, row);
+    kit::footer("move","details",true);
+    return;
+  } else {
+    kit::message(ICON_RADIO, "Listening", "V2 test frames / Hold for SD", kit::ink());
+  }
+  kit::footer(nullptr, f && !online ? "retry" : "SD log", true);
+}
+void move(int steps) {
+  Feed *f = current();
+  if (!f || !f->size) return;
+  f->cursor = constrain(f->cursor + steps, 0, f->size - 1);
+  if (inDetail) detail = f->at(f->cursor);
+}
+void press() {
+  Feed *f = current();
+  if (f && !online && !viewingSD) { openLive(); return; }
+  if (!f || !f->size) { toggleLog(); return; }
+  inDetail = !inDetail;
+  if (inDetail) detail = f->at(f->cursor);
+}
+bool back() {
+  if (inDetail) { inDetail = false; return true; }
+  if (viewingSD) { toggleLog(); return true; }
+  return false;
+}
+void hold(int which) {
+  if (!which) toggleLog();
+  else if (live && !viewingSD) {
+    memset(live, 0, sizeof *live);
+    inDetail = false;
+    began = millis();
+    uiSystemNotice("Feed cleared");
+  }
+}
+}
+const AppSpec RF_FEED_APP = {packetFeed::enter, packetFeed::leave, packetFeed::draw,
+    packetFeed::tick, packetFeed::move, packetFeed::press, packetFeed::back,
+    [] { return !packetFeed::viewingSD && packetFeed::online > 0; }, packetFeed::hold};

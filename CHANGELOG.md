@@ -506,3 +506,7 @@ COM11 flashed. All three NRF24s passed boot. Verified five UI-only attack previe
 ## 2026-12-12 — Live frequency activity
 
 Replaced test-only packet view with 2.4 GHz Activity analyzer. All 126 channels rotate across available receivers. Group by MHz, press for graph and hit statistics, turn to browse, hold knob to clear. COM11 boot detected three NRF24s. Verified 83 frequencies, details and clear/repopulation on hardware. Host tests covered all receiver combinations, burst boundaries and timer rollover. Gaps of 100 ms start new bursts. These are energy hits only.
+
+## 2026-12-12 — All-channel packet feed
+
+Receivers #4 Packet feed merges V2 SBT2 frames across channels 0–125. Hold knob for separate /nrf24/captures/packets.csv view. #5 Activity analyzer retains energy history. COM11 flashed, all three RX detected. Verified listening, clear, missing SD file and return to energy view. Host simulations passed all channel/receiver combinations, duplicate grouping, 128-entry wrap, sample CSV details and invalid input. Live V2 source and populated SD import still need hardware verification.

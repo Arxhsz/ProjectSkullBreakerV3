@@ -326,7 +326,7 @@ silkscreen labels of the specific board.
   wired yet). `include/pins.h` is authoritative.
 
 ## NRF24 receivers
-Replaced test-only packet view with 2.4 GHz Activity analyzer. All 126 channels rotate across available receivers. Group by MHz, press for graph and hit statistics, turn to browse, hold knob to clear. COM11 boot detected three NRF24s. Verified 83 frequencies, details and clear/repopulation on hardware. Host tests covered all receiver combinations, burst boundaries and timer rollover. Gaps of 100 ms start new bursts. These are energy hits only.
+Receivers #4 Packet feed merges V2 SBT2 frames across channels 0–125. Hold knob for separate /nrf24/captures/packets.csv view. #5 Activity analyzer retains energy history. COM11 flashed, all three RX detected. Verified listening, clear, missing SD file and return to energy view. Host simulations passed all channel/receiver combinations, duplicate grouping, 128-entry wrap, sample CSV details and invalid input. Live V2 source and populated SD import still need hardware verification.
 
 ## Next step (concrete)
 1. Confirm the charger marking and cell specifications. Check the
@@ -337,7 +337,7 @@ Replaced test-only packet view with 2.4 GHz Activity analyzer. All 126 channels 
    hand-tests the knob, BOOT, and panel quality at the current 60 MHz.
    If off, read the serial `knob:` lines and adjust `ENC_COUNTS_PER_STEP`
    / `ENC_DIRECTION` in `src/main.cpp`.
-3. Compare receiver counts against a known quiet interval on battery power.
+3. Verify a known V2 test frame and the sample CSV on hardware. See docs/nrf24-wiring.md.
 4. Confirm the exact rotary encoder model.
 
 ## Open questions / needs a human decision
