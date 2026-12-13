@@ -26,6 +26,7 @@ enum View : uint8_t { V_PROBES, V_HIDDEN, V_BEACONS, V_STATIONS, V_DEAUTH,
                       V_PACKETS, V_EAPOL, V_PWN, V_SECURITY, V_VENDOR };
 View view = V_PROBES;
 int sel = 0, top = 0;
+char vendorHeld[64] = ""; // name of the highlighted vendor, held across re-sorts
 uint32_t lastDraw = 0;
 SsidGroup beaconGroups[SNIFF_MAX_APS];
 SniffAp beaconRows[SNIFF_MAX_APS];
@@ -39,6 +40,7 @@ const char *ssidOr(const char *s) { return s && s[0] ? s : "(hidden)"; }
 void startView(View v) {
   view = v;
   sel = top = 0;
+  vendorHeld[0] = 0;
   beaconGroupCount = 0;
   showingAp = false;
   sniffStart(v == V_PACKETS);
@@ -333,9 +335,19 @@ void drawVendor() {
   for (int i = 0; i < sniffApCount(); i++) addVend(macVendor(sniffApAt(i).bssid));
   for (int i = 0; i < sniffStaCount(); i++) addVend(macVendor(sniffStaAt(i).mac));
   if (!vendN) { drawEmpty(ICON_FOLDER, "Vendor summary"); kit::footer(nullptr, nullptr, true); return; }
+  const int rowOff = sel - top;
   std::sort(vends, vends + vendN, [](const VendAgg &a, const VendAgg &b) {
     return a.count == b.count ? strcmp(a.name, b.name) < 0 : a.count > b.count;
   });
+  // Keep the highlight on the same vendor across the re-sort.
+  if (vendorHeld[0]) {
+    for (int i = 0; i < vendN; ++i)
+      if (!strcmp(vends[i].name, vendorHeld)) {
+        sel = i;
+        top = constrain(i - rowOff, 0, max(0, vendN - 1));
+        break;
+      }
+  }
   sel = constrain(sel, 0, vendN - 1);
   kit::keepVisible(sel, top, vendN);
   const int end = min(vendN, top + kit::visibleRows());
@@ -418,6 +430,8 @@ void move(int s) {
     return;
   }
   if (n > 0) sel = constrain(sel + s, 0, n - 1);
+  if (view == V_VENDOR && sel < vendN)
+    snprintf(vendorHeld, sizeof vendorHeld, "%s", vends[sel].name);
 }
 void select() {
   if (showingAp || sel < 0 || sel >= listCount()) return;

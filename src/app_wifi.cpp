@@ -297,8 +297,30 @@ bool scanTick() {
   const WifiScanState st = wifiScanPoll();
   const bool fullScanFinished = wifiScansDone() != previousScans;
   if (fullScanFinished) {
+    // Hold the highlighted network across the RSSI re-sort: capture its identity
+    // (SSID, or BSSID for hidden networks) and the screen row, then restore both
+    // after the list is rebuilt so the selection stays on the same network.
+    char selSsid[sizeof(WifiAp::ssid)] = {0};
+    uint8_t selBssid[6] = {0};
+    const bool track = view == View::List && groupN > 0 && sel < groupN;
+    const int rowOff = sel - top;
+    if (track) {
+      const WifiAp &a = wifiAp(groups[sel].rep);
+      memcpy(selSsid, a.ssid, sizeof selSsid);
+      memcpy(selBssid, a.bssid, 6);
+    }
     refreshGroups();
     updatePinHistory();
+    if (track) {
+      for (int i = 0; i < groupN; ++i) {
+        const WifiAp &a = wifiAp(groups[i].rep);
+        if (selSsid[0] ? !strcmp(a.ssid, selSsid) : !memcmp(a.bssid, selBssid, 6)) {
+          sel = i;
+          top = constrain(i - rowOff, 0, max(0, groupN - 1));
+          break;
+        }
+      }
+    }
     if (view == View::Detail && detail.ssid[0]) {
       for (int i = 0; i < groupN; ++i) {
         const auto &group = groups[i];

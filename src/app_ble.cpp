@@ -46,6 +46,7 @@ BleAdvertiser selected;
 
 struct CompanyCount { const char *name; int count; };
 CompanyCount companies[BLE_DEVICE_LIMIT];
+char companyHeld[64] = ""; // name of the highlighted vendor, held across re-sorts
 
 const char *advertiserVendor(const BleAdvertiser &d) {
   if (const char *company = bleCompanyName(d.company)) return company;
@@ -55,6 +56,7 @@ const char *advertiserVendor(const BleAdvertiser &d) {
 void enter(View next) {
   view = next;
   sel = top = companyCount = listCount = 0;
+  companyHeld[0] = 0;
   activeCompany = BLE_NO_COMPANY;
   details = false;
   drawnAt = millis();
@@ -211,9 +213,19 @@ void drawCompanies() {
     if (j == companyCount) companies[companyCount++] = {name, 0};
     ++companies[j].count;
   }
+  const int rowOff = sel - top;
   std::sort(companies, companies + companyCount, [](const CompanyCount &a, const CompanyCount &b) {
     return a.count == b.count ? strcmp(a.name, b.name) < 0 : a.count > b.count;
   });
+  // Keep the highlight on the same vendor across the re-sort.
+  if (companyHeld[0]) {
+    for (int i = 0; i < companyCount; ++i)
+      if (!strcmp(companies[i].name, companyHeld)) {
+        sel = i;
+        top = constrain(i - rowOff, 0, max(0, companyCount - 1));
+        break;
+      }
+  }
   sel = constrain(sel, 0, max(0, companyCount - 1));
   kit::list(sel, top, companyCount, companyRow);
   kit::footer("move", nullptr, true);
@@ -593,6 +605,8 @@ void move(int steps) {
   if (view == View::Companies) count = companyCount;
   sel = constrain(sel + steps, 0, max(0, count - 1));
   if (view == View::Radar && radarCount) rememberRadarFocus(bleAdvertiserAt(radarDevices[sel]));
+  if (view == View::Companies && sel < companyCount)
+    snprintf(companyHeld, sizeof companyHeld, "%s", companies[sel].name);
 }
 void select() {
   if (editingSearch) { if (searchKeyboard.press()) applyTextFilter(); return; }
