@@ -29,6 +29,13 @@ RawPkt ring[RING];
 volatile uint16_t ringHead = 0, ringTail = 0;
 volatile uint32_t dropped = 0;
 
+// ---- raw-frame capture ring (PSRAM), SPSC: callback writes, app drains ----
+constexpr int CAP_RING = 128;
+CapFrame *capRing = nullptr;
+std::atomic<bool> captureOn{false};
+volatile uint16_t capHead = 0, capTail = 0;
+volatile uint32_t capDropped = 0;
+
 bool running = false;
 int lockChannel = 0;       // 0 = hop
 int curChannel = 1;
@@ -180,9 +187,31 @@ void onRx(void *buf, wifi_promiscuous_pkt_type_t ptype) {
   if (observeChannels.load(std::memory_order_relaxed) && ptype != WIFI_PKT_MISC &&
       !pkt->rx_ctrl.rx_state && rxChannel >= 1 && rxChannel <= WIFI_MAX_CHANNEL)
     receivedByChannel[rxChannel].fetch_add(1, std::memory_order_relaxed);
+  // Raw capture: copy every frame type (mgmt/data/ctrl), minus its FCS.
+  if (captureOn.load(std::memory_order_relaxed) && capRing && len >= 4) {
+    const uint16_t next = (capHead + 1) % CAP_RING;
+    if (next == capTail) { capDropped = capDropped + 1; }
+    else {
+      CapFrame &c = capRing[capHead];
+      c.ms = millis();
+      c.len = uint16_t(len - 4); // strip FCS
+      c.caplen = c.len < CAP_SNAPLEN ? c.len : uint16_t(CAP_SNAPLEN);
+      c.channel = uint8_t(rxChannel);
+      c.rssi = pkt->rx_ctrl.rssi;
+      const uint16_t fc = p[0] | (p[1] << 8);
+      c.type = (fc >> 2) & 3;
+      c.subtype = (fc >> 4) & 0xF;
+      memset(c.a1, 0, 6);
+      memset(c.a2, 0, 6);
+      if (len >= 10) memcpy(c.a1, p + 4, 6);
+      if (len >= 16) memcpy(c.a2, p + 10, 6);
+      memcpy(c.buf, p, c.caplen);
+      capHead = next;
+    }
+  }
   if (len < 24) return;
   const uint16_t next = (ringHead + 1) % RING;
-  if (next == ringTail) { dropped++; return; }
+  if (next == ringTail) { dropped = dropped + 1; return; }
   RawPkt &r = ring[ringHead];
   const uint16_t fc = p[0] | (p[1] << 8);
   r.type = (fc >> 2) & 3;
@@ -406,6 +435,38 @@ void sniffStop() {
 }
 
 bool sniffRunning() { return running; }
+
+bool sniffCaptureBegin() {
+  if (!capRing)
+    capRing = static_cast<CapFrame *>(
+        heap_caps_malloc(sizeof(CapFrame) * CAP_RING, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!capRing) return false;
+  capTail = 0;
+  capHead = 0;
+  capDropped = 0;
+  captureOn.store(true, std::memory_order_relaxed);
+  return true;
+}
+
+// Call after sniffStop() (promiscuous off) so the callback can't touch the ring.
+void sniffCaptureEnd() {
+  captureOn.store(false, std::memory_order_relaxed);
+  if (capRing) {
+    heap_caps_free(capRing);
+    capRing = nullptr;
+  }
+  capTail = 0;
+  capHead = 0;
+}
+
+bool sniffCapturePull(CapFrame &out) {
+  if (!capRing || capTail == capHead) return false;
+  out = capRing[capTail];
+  capTail = (capTail + 1) % CAP_RING;
+  return true;
+}
+
+uint32_t sniffCaptureDropped() { return capDropped; }
 
 void sniffSetChannel(int ch) {
   lockChannel = (running ? channelRange.contains(ch) : ch >= 1 && ch <= WIFI_MAX_CHANNEL) ? ch : 0;

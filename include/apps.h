@@ -17,6 +17,7 @@ extern const AppSpec WIFI_EAPOL_APP;
 extern const AppSpec WIFI_PWN_APP;
 extern const AppSpec WIFI_SECURITY_APP;
 extern const AppSpec WIFI_VENDOR_APP;
+extern const AppSpec WIFI_CAPTURE_APP;   // raw 802.11 capture -> PCAP/CSV (src/app_wifi_capture.cpp)
 
 extern const AppSpec BLE_DEVICES_APP;
 extern const AppSpec BLE_ACTIVITY_APP;

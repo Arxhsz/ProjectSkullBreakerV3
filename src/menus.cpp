@@ -216,6 +216,7 @@ static const MenuItem WIFI_SNIFF_ITEMS[] = {
     {"Stations", "Clients seen on networks", ItemKind::App, &WIFI_STATIONS_APP, ICON_SYSTEM},
     {"Deauth detector", "Spot deauth attacks nearby", ItemKind::App, &WIFI_DEAUTH_APP, ICON_ABOUT},
     {"Packet monitor", "Live traffic across channels", ItemKind::App, &WIFI_PACKETS_APP, ICON_LAYOUT},
+    {"Packet capture", "Save frames as PCAP for Wireshark", ItemKind::App, &WIFI_CAPTURE_APP, ICON_SD},
     {"EAPOL / PMKID", "Handshake frames nearby", ItemKind::App, &WIFI_EAPOL_APP, ICON_SD},
     {"Pwnagotchi detect", "Pwnagotchis broadcasting nearby", ItemKind::App, &WIFI_PWN_APP, ICON_BLUETOOTH},
     {"Hidden SSIDs", "Recover names from probes", ItemKind::App, &WIFI_HIDDEN_APP, ICON_THEME},
