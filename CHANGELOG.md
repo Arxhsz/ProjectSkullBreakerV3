@@ -4,6 +4,35 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-13 — Claude (Opus 4.8) — list drift fixes + jammer detection rework
+- Fixed the real cause of the highlighted row still drifting down under incoming
+  packets:
+  * With a filter active, add() bumped the cursor for EVERY new packet, including
+    ones filtered out of view — so each non-matching packet walked the highlight
+    down. Now the viewport only shifts for packets actually shown (counts ==
+    matches(p)). Applied to all three feeds (nRF24 / WiFi / BLE). Verified on
+    COM11: filter on, 9 matching frames added amid background traffic, highlight
+    held exactly in place.
+  * The ring filling up let keepVisible clamp the viewport while the cursor kept
+    climbing, sliding the selection off. Raised feed capacities to 1024 entries
+    each (PSRAM) so a session effectively never fills.
+  Note: the sorted lists (WiFi scan, BLE nearby) still re-sort on new data — a
+  separate identity-tracking fix, not yet done.
+- Jammer detector detection reworked for sensitivity + fewer false alarms:
+  * Was: HOT=75%, Broadband needed 25 channels, Carrier needed 90% — a narrowband
+    jammer on a couple channels could never trigger.
+  * Now: a channel is "elevated" at 40% duty; a few channels "pinned" (elevated
+    several windows running — continuous, unlike bursty WiFi) in a narrow run
+    (<= 6 ch, narrower than a WiFi channel) => Narrowband jamming likely.
+    Energy smeared across the band (>= 80 faint channels) OR energy in the
+    2483-2525 MHz quiet zone (where no WiFi/BLE lives) => Broadband. Wide WiFi
+    humps classify as Busy, not jamming.
+  * Status now shows a severity colour: green clear / amber busy / orange
+    narrowband / red broadband.
+  * Added a 1 Hz serial diagnostic (band/hot/sustained/spread/peak + lit
+    channels) to tune against a real jammer if one still slips past.
+  * Fixed the graph frequency label (channels 0-125 = 2400-2525 MHz, not 2480).
+
 ## 2026-12-13 — Claude (Opus 4.8) — list pinning + jammer UI rework
 - Live feeds (nRF24 Packet feed, WiFi Packet capture, BLE Packet capture) now
   pin the highlighted row: when you've scrolled off the newest item, incoming
