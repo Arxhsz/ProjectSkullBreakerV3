@@ -1,0 +1,10 @@
+# Project Skull Breaker v3 — 16 MB (ESP32-S3-N16R8) partition table.
+# Single factory app so almost all of the flash is available to firmware
+# (the board default gave only ~3.3 MB). NVS stays at the standard 0x9000
+# offset and size, so saved settings survive the layout change.
+# Name,     Type, SubType,  Offset,    Size
+nvs,        data, nvs,      0x9000,    0x5000,
+otadata,    data, ota,      0xe000,    0x2000,
+factory,    app,  factory,  0x10000,   0xC00000,
+spiffs,     data, spiffs,   0xC10000,  0x3D0000,
+coredump,   data, coredump, 0xFE0000,  0x20000,

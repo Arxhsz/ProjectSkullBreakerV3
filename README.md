@@ -6,10 +6,9 @@ understand exactly what's going on, and pick up the work right where a
 previous session (yours or a different AI's) left off, even if that
 session ran out of credits or got closed mid-task.
 
-> This folder currently lives in a temporary session workspace on this
-> machine. If you want it kept permanently, tell Claude where (e.g. a
-> folder under Documents) and it'll move there — nothing is lost either
-> way until you close this session without moving it.
+> This folder lives permanently under
+> `Documents/Skull Breaker V3/ProjectSkullBreakerV3` and is linked to the
+> private GitHub repo below. It is no longer a temporary workspace.
 
 ## How the "any AI can pick up where it left off" system works
 

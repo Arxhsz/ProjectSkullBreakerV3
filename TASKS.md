@@ -7,6 +7,16 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [ ] User hand-test: one row per knob click, direction, BOOT = back
 - [x] Wire the three NRF24L01 radios on SPI3 (user reported wiring complete)
 - [ ] Confirm exact rotary encoder model
+- [ ] User: bring a 2.4 GHz mouse/keyboard dongle near the board and confirm
+      the nRF24 Packet feed fills with real grouped ESB packets + a
+      Wireshark-openable saved capture (needs a live transmitter; no TX here)
+- [ ] User: validate battery/charger specs + cell voltage by meter (GPIO39 is
+      presence-only); measure sleep current
+- [x] Expand firmware space: 16 MB partition table, 12 MB app (flash 94% -> 25%) (2026-12-12)
+- [x] nRF24 Packet feed: real promiscuous ESB capture, grouping, details,
+      address/vendor filter, SD save (CSV + Wireshark PCAP) (2026-12-12)
+- [x] Redraw the WiFi/BLE/RF "Attacks" icon (clean fan + bolt) (2026-12-12)
+- [x] Align the battery icon with its percentage in the status bar (2026-12-12)
 
 - [x] WiFi passive sniffers (promiscuous): probe/beacon/station/deauth/
       packet/EAPOL/pwnagotchi/hidden/security/vendor (2026-12-10)
