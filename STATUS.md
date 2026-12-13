@@ -11,6 +11,21 @@
 
 ---
 
+## Latest (2026-12-13, Claude) — WiFi/BLE packet capture + jammer detector
+- **Three new receive-only tools, built and committed, NOT yet flashed** (COM11
+  de-enumerated mid-session and needs a USB replug):
+  - **WiFi > Sniffers > Packet capture** — raw 802.11 frames to PCAP
+    (DLT_IEEE802_11, opens in Wireshark) + CSV, under /wifi/captures.
+  - **Bluetooth > Sniffers > Packet capture** — advertising packets to a
+    reconstructed PCAP (DLT 256, btle dissector) + CSV, under
+    /bluetooth/captures. AdvA + AdvData are real; access-address/PDU-header/CRC
+    are reconstructed (the controller strips them) and labeled.
+  - **2.4 GHz > Receivers > Jammer detector** — nRF24 RPD energy heuristic for
+    broadband or carrier jamming (energy-only likelihood, not proof).
+- Both capture apps reuse the proven promiscuous / passive-scan engines, so
+  radio handoff stays on the tested start/stop path.
+- **Next:** replug the board, then flash + verify all three on COM11.
+
 ## Latest (2026-12-12, Claude) — flash headroom + nRF24 packet feed + polish
 - **Flash space solved.** Custom `partitions.csv` uses the full 16 MB flash
   (12 MB app). Firmware dropped from 94% to ~25% — lots of room for the

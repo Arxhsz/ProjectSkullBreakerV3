@@ -47,3 +47,24 @@ int bleAdvertiserCount();
 const BleAdvertiser &bleAdvertiserAt(int index);
 const BleAdvertiser *bleFindAdvertiser(const uint8_t address[6], uint8_t type);
 bool bleAdvertiserIsRandom(const BleAdvertiser &device);
+
+// --- Raw advertising capture (feeds the BLE capture app -> PCAP/CSV) ---
+// Passive scanning hands up the real AdvA, address type, event type, RSSI and
+// the real advertising-data bytes, but NOT the raw link-layer frame (the
+// controller validated and stripped the access-address + CRC). The capture app
+// rebuilds a BLE LL advertising PDU around this real data so Wireshark can
+// dissect it; that reconstruction is clearly labeled. Receive-only.
+constexpr int BLE_CAP_SNAP = 31; // legacy AdvData max
+struct BleCapFrame {
+  uint32_t ms;
+  int8_t rssi;
+  uint8_t addrType;   // 0 public, 1 random (per NimBLE ble_addr_t.type)
+  uint8_t eventType;  // BLE_HCI_ADV_RPT_EVTYPE_*
+  uint8_t addr[6];    // AdvA, on-air order (little-endian)
+  uint8_t len;        // AdvData length
+  uint8_t buf[BLE_CAP_SNAP];
+};
+bool bleCaptureBegin();
+void bleCaptureEnd();
+bool bleCapturePull(BleCapFrame &out);
+uint32_t bleCaptureDropped();

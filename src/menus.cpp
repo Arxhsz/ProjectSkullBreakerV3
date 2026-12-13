@@ -254,6 +254,7 @@ static const MenuItem BLE_SNIFF_ITEMS[] = {
     {"Advertised services", "Broadcast service UUIDs", ItemKind::App, &BLE_SERVICES_APP, nullptr},
     {"Company ID filter", "Search and save company IDs", ItemKind::App, &BLE_FILTER_APP, nullptr},
     {"Vendor summary", "Group addresses by vendor", ItemKind::App, &BLE_COMPANIES_APP, nullptr},
+    {"Packet capture", "Save advertising as PCAP for Wireshark", ItemKind::App, &BLE_CAPTURE_APP, nullptr},
 };
 static const Menu BLE_SNIFF_MENU = {"Sniffers", "Passive - listen only", BLE_SNIFF_ITEMS,
                                    COUNT(BLE_SNIFF_ITEMS), MenuLayout::NumberedList};

@@ -26,6 +26,7 @@ extern const AppSpec BLE_ANALYZER_APP;
 extern const AppSpec BLE_RADAR_APP;
 extern const AppSpec BLE_SERVICES_APP;
 extern const AppSpec BLE_FILTER_APP;
+extern const AppSpec BLE_CAPTURE_APP;    // advertising capture -> PCAP/CSV (src/app_ble_capture.cpp)
 
 extern const AppSpec FILES_APP;
 void filesAppStorageChanged();
