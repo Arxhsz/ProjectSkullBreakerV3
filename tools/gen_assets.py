@@ -203,14 +203,28 @@ def icon_radio(pen):
         pen.arc(50, 38, r, -40, 40)
 
 
+def _inflate(pts, k):
+    # Push each vertex out from the centroid by k units (to cut a clean margin).
+    cx = sum(p[0] for p in pts) / len(pts)
+    cy = sum(p[1] for p in pts) / len(pts)
+    out = []
+    for x, y in pts:
+        dx, dy = x - cx, y - cy
+        d = math.hypot(dx, dy) or 1
+        out.append((x + dx / d * k, y + dy / d * k))
+    return out
+
+
 def icon_attack(pen):
-    # Interrupted WiFi arcs with a clear lightning silhouette through the middle.
-    pen.arc(50, 76, 52, 222, 258, w=8)
-    pen.arc(50, 76, 52, 290, 318, w=8)
-    pen.arc(50, 76, 35, 222, 244, w=7)
-    pen.arc(50, 76, 35, 296, 318, w=7)
-    pen.poly([(58, 14), (34, 54), (48, 54), (41, 86),
-              (69, 43), (53, 43)])
+    # Wireless signal struck by a lightning bolt: a clean upward fan, cut by a
+    # gap so the bolt reads clearly over the arcs.
+    cx, cy = 50, 74
+    for r in (20, 36, 52):
+        pen.arc(cx, cy, r, 234, 306, w=8)
+    pen.dot(cx, cy, 7)
+    bolt = [(57, 18), (37, 55), (50, 55), (44, 86), (66, 45), (52, 45)]
+    pen.poly(_inflate(bolt, 3.4), fill=0)
+    pen.poly(bolt, fill=255)
 
 
 def wrench_shape(pen, fill=255):

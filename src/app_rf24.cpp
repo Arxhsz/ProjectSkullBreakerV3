@@ -217,7 +217,7 @@ void bands() {
     const int bins = frames * (radius * 2 + 1);
     const int pct = bins ? (total + bins / 2) / bins : 0;
     const int y = 139 + i * (family == 1 ? 68 : 17);
-    char label[12], value[12];
+    char label[16], value[12];
     snprintf(label, sizeof label, "%d", i + (family == 0 ? 1 : family == 1 ? 37 : 11));
     snprintf(value, sizeof value, "%d%%", pct);
     rd::text(small(), 18, y, label, p.text);
@@ -567,11 +567,11 @@ void pcapRecord(File &f, const Packet &p) {
 
 void saveToSd() {
   Feed *f = current();
-  if (!f || !visibleCount(f)) { uiToast("!Nothing to save", ICON_SD); return; }
-  if (!storageInfo().mounted) { uiToast("!No SD card", ICON_SD); return; }
+  if (!f || !visibleCount(f)) { uiToast("!Nothing to save", ICON_SD_X); return; }
+  if (!storageInfo().mounted) { uiToast("!No SD card", ICON_SD_X); return; }
   if (!SD.exists("/nrf24")) SD.mkdir("/nrf24");
   if (!SD.exists("/nrf24/captures") && !SD.mkdir("/nrf24/captures")) {
-    uiToast("!No captures folder", ICON_SD); return;
+    uiToast("!No captures folder", ICON_SD_X); return;
   }
   unsigned index = 1;
   char csvPath[48], pcapPath[48];
@@ -581,12 +581,12 @@ void saveToSd() {
     if (!SD.exists(csvPath) && !SD.exists(pcapPath)) break;
     if (!(index % 32)) yield();
   }
-  if (index > 9999) { uiToast("!Captures folder full", ICON_SD); return; }
+  if (index > 9999) { uiToast("!Captures folder full", ICON_SD_X); return; }
 
   File csv = SD.open(csvPath, FILE_WRITE);
-  if (!csv) { uiToast("!Can't write CSV", ICON_SD); return; }
+  if (!csv) { uiToast("!Can't write CSV", ICON_SD_X); return; }
   File pcap = SD.open(pcapPath, FILE_WRITE);
-  if (!pcap) { csv.close(); SD.remove(csvPath); uiToast("!Can't write PCAP", ICON_SD); return; }
+  if (!pcap) { csv.close(); SD.remove(csvPath); uiToast("!Can't write PCAP", ICON_SD_X); return; }
   csv.print(csvHeader); csv.print("\n");
   pcapGlobal(pcap);
   char line[128], hexbuf[48];

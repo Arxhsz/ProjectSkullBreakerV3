@@ -5,11 +5,24 @@
 > on right now" — more current than anyone's chat history.
 
 **Last updated:** 2026-12-12
-**Last updated by:** Codex
+**Last updated by:** Claude (Opus 4.8)
 **Project phase:** Core peripherals, UI, WiFi and BLE diagnostics
 **Repo:** https://github.com/Arxhsz/ProjectSkullBreakerV3 (private)
 
 ---
+
+## Latest (2026-12-12, Claude) — flash headroom + nRF24 packet feed + polish
+- **Flash space solved.** Custom `partitions.csv` uses the full 16 MB flash
+  (12 MB app). Firmware dropped from 94% to ~25% — lots of room for the
+  transmission work next. Boots with saved settings intact (nvs kept at 0x9000).
+- **nRF24 Packet feed** captures real ShockBurst/ESB packets (receive-only),
+  groups duplicates, shows per-packet details + vendor hint, filters by address,
+  and saves CSV + Wireshark PCAP to `/nrf24/captures`.
+- **Attacks icon** redrawn (clean WiFi fan + bolt); save toast uses the SD-X icon.
+- **Hardware limit to know:** an nRF24 can only decode 2.4 GHz GFSK ShockBurst.
+  WiFi (OFDM) and BLE link-layer packets come from the ESP32-S3's own radios —
+  those live in the WiFi → Sniffers and Bluetooth → Sniffers apps, not here.
+- Unpushed: local commits are ahead of GitHub (push when you want).
 
 ## ⚠️ In-progress / unstable
 - Before further charging verify cell maximum voltage, charger specification and cell voltage by meter. GPIO39 reports input presence only.

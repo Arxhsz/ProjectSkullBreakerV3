@@ -4,6 +4,25 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-12 — Claude (Opus 4.8) — flash headroom, Attacks icon, SD-X toast, warning
+- Flash space (was 94.1% of a ~3.3 MB board-default app partition, the #1
+  blocker for new features): added a custom `partitions.csv` for the full 16 MB
+  flash — single 12 MB factory app, nvs kept at 0x9000 so saved settings
+  survive. Firmware now uses ~25%. Built, flashed and confirmed it boots with
+  settings intact on COM11.
+- Attacks icon (WiFi/BLE/RF "Attacks" cards) redrawn: the old interrupted-arc
+  stubs + lopsided bolt read as clutter; replaced with a clean upward WiFi fan
+  and a lightning bolt struck through a cut gap. Regenerated assets, verified on
+  COM11.
+- "Nothing to save" (and the other save-time SD errors) in the Packet feed now
+  use the SD-card-with-X icon instead of the plain SD icon.
+- Fixed the -Wformat-truncation warning in app_rf24 bands() (label buffer 12->16).
+- Deep-analysis review of main.cpp / render / ui / platformio found no bugs: the
+  core is sound (PSRAM diff-flush renderer, coalesced encoder input, no blocking
+  delays in loop, dirty-redraw with partial-row flush, -O2). Remaining:
+  WiFi/BLE live packets need the ESP32-S3 radios (nRF24 can't demodulate them);
+  the CORE_DEBUG_LEVEL "redefined" warning is a benign PlatformIO duplicate-define.
+
 ## 2026-12-12 — Claude (Opus 4.8) — packet filter, SD save (CSV+PCAP), battery fix
 - Battery top bar: the percentage sat ~1.5 px above the icon; nudged the label
   down so digits center on the icon. Verified on COM11.
