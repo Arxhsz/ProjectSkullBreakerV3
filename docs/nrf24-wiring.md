@@ -62,6 +62,13 @@ receiver chips. This does not disconnect the module power rail.
 - **Channel activity** groups readings by nearby frequency ranges. Turn
   between WiFi, BLE advertising and Zigbee. Press to pause or resume.
   Overlapping bands can all respond to the same signal.
+- **Packet feed** combines decoded V2 SBT2 test packets across channels
+  0–125 in one newest-first list. The modules listen on different channels
+  and advance together. Short transmissions can occur between visits.
+  The source is the V2 radio number, not a unique device identity. Time
+  is elapsed since entry or clear. Turn to browse, press for packet details,
+  press again or use BOOT to return. Hold BOOT to clear live history.
+  Hold the knob to open an SD packet log. See the import format below.
 - **Activity analyzer** sweeps all 126 channels and adds one row per
   frequency with a hit. Rows stay in discovery order. Turn to browse,
   press to toggle the live detail graph, or hold the knob to clear.
@@ -81,3 +88,21 @@ signal strength in dBm, decode a protocol, or identify a device. See the
 The [ESP32-DIV feature list](https://github.com/cifertech/ESP32-DIV)
 and local V2 scanner and waterfall informed these views.
 The Attacks menu uses only inert preview items.
+
+## Packet log import
+
+Use [the synthetic example](packets.csv) as a template. Copy a log to
+`/nrf24/captures/packets.csv`. Hold the knob in Packet feed to switch
+between live and SD. Import pauses the receivers and keeps live history
+separate. BOOT from the SD list also resumes live reception.
+
+Supply the exact header, followed by unquoted, comma-separated ASCII
+metadata in ascending elapsed time. Use milliseconds and sequence values
+0–4294967295, type 1–20 characters, source 1–24 characters, channel 0–125,
+length 1–65535 bytes, receiver 1–3. Maximum file size is 64 KiB. Invalid
+files leave the live list intact. No payloads are parsed from the CSV.
+
+Both views retain 128 unique records. Records matching source, type,
+sequence, channel, length and (when present) sender uptime within 1000 ms
+of the first observation share a row. Details include the receiver set
+and number of additional copies. Equal metadata can merge distinct senders.
