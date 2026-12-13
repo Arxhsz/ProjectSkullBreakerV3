@@ -1,20 +1,14 @@
-# checkpoint.ps1
-# Quick helper so a human (or an AI shelling out) can append a timestamped
-# checkpoint line to CHANGELOG.md without hand-formatting the date.
-#
-# Usage:
-#   ./scripts/checkpoint.ps1 "Ported GPS module from v2, builds clean"
-#
-# This does NOT replace updating STATUS.md / .ai/state.json by hand per
-# AGENTS.md — it just makes the changelog part fast.
+param([Parameter(Mandatory = $true)][string]$Note)
 
-param(
-    [Parameter(Mandatory = $true)]
-    [string]$Note
-)
-
-$date = Get-Date -Format "yyyy-MM-dd"
-$entry = "`n## $date`n- $Note`n"
-Add-Content -Path (Join-Path $PSScriptRoot "..\CHANGELOG.md") -Value $entry -Encoding utf8
-Write-Host "Appended to CHANGELOG.md: $Note"
-Write-Host "Reminder: also update STATUS.md and .ai/state.json (see AGENTS.md)."
+$Note = $Note.Trim()
+if (!$Note -or $Note.Length -gt 300 -or $Note -match '[\r\n]') {
+    throw 'Use one line of up to 300 characters.'
+}
+$path = Join-Path $PSScriptRoot '..\README.md'
+$body = [IO.File]::ReadAllText($path)
+$hits = [regex]::Matches($body, '(?m)^Latest update \(\d{4}-\d{2}-\d{2}\) - [^\r\n]*')
+if ($hits.Count -ne 1) { throw 'Expected one latest update in README.md.' }
+$hit = $hits[0]
+$entry = "Latest update ($(Get-Date -Format yyyy-MM-dd)) - $Note"
+$body = $body.Remove($hit.Index, $hit.Length).Insert($hit.Index, $entry)
+[IO.File]::WriteAllText($path, $body, [Text.UTF8Encoding]::new($false))

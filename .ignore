@@ -1,0 +1,5 @@
+# Keep large artifacts out of default ripgrep searches.
+/.pio/
+/assets/
+/src/gen/
+/docs/ui/
