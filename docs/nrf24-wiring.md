@@ -94,12 +94,42 @@ The [ESP32-DIV feature list](https://github.com/cifertech/ESP32-DIV)
 and local V2 scanner and waterfall informed these views.
 The Attacks menu uses only inert preview items.
 
+## Packet feed controls
+
+- **Turn** moves the selection; **press** opens packet details (press on an
+  empty live list opens the SD import instead). **BOOT** backs out: it leaves
+  details, then clears an active filter, then returns from SD import to live.
+- **Hold the knob** to filter to the selected packet's device address — only
+  that device's packets are shown. Hold again (or BOOT) to clear. The header
+  shows the active filter and the best-effort vendor.
+- **Hold BOOT** to save the shown packets to the SD card (see below).
+
+## Filtering by device / vendor
+
+The filter keys on the full 5-byte ESB address, so it isolates one device. The
+header and the packet details also show a best-effort vendor, looked up from
+the address OUI in the embedded IEEE registry. ESB addresses are not guaranteed
+to be real OUIs, so treat the vendor as a hint, not proof.
+
+## Saving captures to SD
+
+Hold BOOT in the live (or filtered) feed to write the shown packets to
+`/nrf24/captures/capture_NNNN.csv` and `capture_NNNN.pcap` (next free number).
+When a filter is active, only the matching packets are saved.
+
+- The **CSV** uses the import schema below and can be re-imported.
+- The **PCAP** is a standard libpcap file with link type `DLT_USER0` (147),
+  openable in Wireshark. Each record's bytes are an 8-byte pseudo-header
+  `[channel, rate, pid, addr0..addr4]` followed by the real payload. Wireshark
+  shows the raw bytes; add a small User DLT dissector to decode the fields.
+  The record timestamp is the elapsed capture time (seconds since feed start).
+
 ## Packet log import
 
 Use [the header-only CSV](packets.csv) as a template. Copy a log to
-`/nrf24/captures/packets.csv`. Hold the knob in Packet feed to switch
-between live and SD. Import pauses the receivers and keeps live history
-separate. BOOT from the SD list also resumes live reception.
+`/nrf24/captures/packets.csv`, then press on an empty live list to load it.
+Import pauses the receivers and keeps live history separate. BOOT returns to
+live reception.
 
 Supply the exact header, followed by unquoted, comma-separated ASCII
 records in ascending elapsed time. Fields: `time_ms` 0–4294967295;

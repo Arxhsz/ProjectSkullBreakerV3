@@ -3,6 +3,7 @@
 #include "storage.h"
 #include "apps.h"
 #include "radio_checks.h"
+#include "mac_vendor.h"
 #include "ui_kit.h"
 #include "wifi_waterfall.h"
 #include <esp_heap_caps.h>
@@ -362,6 +363,8 @@ struct Feed {
 Feed *live, *imported;
 Packet detail;
 bool viewingSD, inDetail, changed;
+bool focused;          // filter to a single device address
+uint8_t focusAddr[5];
 uint32_t began, lastDraw;
 int online;
 
@@ -369,6 +372,31 @@ Feed *newFeed() {
   return static_cast<Feed *>(heap_caps_calloc(1, sizeof(Feed), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 }
 Feed *current() { return viewingSD ? imported : live; }
+
+// Best-effort vendor from the address OUI. ESB addresses are not guaranteed to
+// be IEEE OUIs, so this is informational; returns nullptr when unknown.
+const char *vendorName(const uint8_t *a) {
+  uint8_t m[6] = {a[0], a[1], a[2], a[3], a[4], 0};
+  const char *v = macVendor(m);
+  return (v && *v && strcmp(v, "Unknown")) ? v : nullptr;
+}
+
+bool matches(const Packet &p) { return !focused || !memcmp(p.addr, focusAddr, 5); }
+int visibleCount(Feed *f) {
+  if (!f) return 0;
+  if (!focused) return f->size;
+  int n = 0;
+  for (int i = 0; i < f->size; ++i) if (matches(f->at(i))) ++n;
+  return n;
+}
+// Map a display row (after filtering) to the feed offset, or -1.
+int visibleOffset(Feed *f, int displayIndex) {
+  if (!focused) return displayIndex;
+  int n = 0;
+  for (int i = 0; i < f->size; ++i)
+    if (matches(f->at(i))) { if (n == displayIndex) return i; ++n; }
+  return -1;
+}
 
 void onFrame(const rx24::Frame &fr) {
   Packet p{};
@@ -382,9 +410,12 @@ void onFrame(const rx24::Frame &fr) {
   memcpy(p.data, fr.data, p.length);
   live->add(p, inDetail);
   if (inDetail) {
-    const auto &c = live->at(live->cursor);
-    if (c.time == detail.time && c.channel == detail.channel && c.pid == detail.pid &&
-        c.length == detail.length && !memcmp(c.addr, detail.addr, 5)) detail = c;
+    // Refresh the open detail if its frame got another copy (identity is stable).
+    for (int i = 0; i < live->size; ++i) {
+      const auto &q = live->at(i);
+      if (q.time == detail.time && q.channel == detail.channel && q.pid == detail.pid &&
+          q.length == detail.length && !memcmp(q.addr, detail.addr, 5)) { detail = q; break; }
+    }
   }
   changed = true;
 }
@@ -473,7 +504,7 @@ bool readLog(File &file, Feed &out) {
 }
 
 void openLive() {
-  viewingSD = inDetail = false;
+  viewingSD = inDetail = focused = false;
   online = live ? rx24::startSniffer() : 0;
   lastDraw = millis();
   changed = true;
@@ -507,7 +538,79 @@ void toggleLog() {
   rx24::stop();
   imported = tmp;
   viewingSD = true;
-  inDetail = false;
+  inDetail = focused = false;
+  imported->cursor = imported->top = 0;
+}
+
+// --- SD capture save: CSV (re-importable) + PCAP (open in Wireshark) ---
+void le32(File &f, uint32_t v) {
+  uint8_t b[4] = {uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16), uint8_t(v >> 24)};
+  f.write(b, 4);
+}
+void le16(File &f, uint16_t v) {
+  uint8_t b[2] = {uint8_t(v), uint8_t(v >> 8)};
+  f.write(b, 2);
+}
+// libpcap global header, DLT_USER0 (147). Each record payload is an 8-byte
+// pseudo-header [channel, rate, pid, addr0..4] followed by the real payload.
+void pcapGlobal(File &f) {
+  le32(f, 0xa1b2c3d4); le16(f, 2); le16(f, 4);
+  le32(f, 0); le32(f, 0); le32(f, 65535); le32(f, 147);
+}
+void pcapRecord(File &f, const Packet &p) {
+  const uint32_t len = 8u + p.length;
+  le32(f, p.time / 1000); le32(f, (p.time % 1000) * 1000); le32(f, len); le32(f, len);
+  uint8_t hdr[8] = {p.channel, p.rate, p.pid, p.addr[0], p.addr[1], p.addr[2], p.addr[3], p.addr[4]};
+  f.write(hdr, 8);
+  if (p.length) f.write(p.data, p.length);
+}
+
+void saveToSd() {
+  Feed *f = current();
+  if (!f || !visibleCount(f)) { uiToast("!Nothing to save", ICON_SD); return; }
+  if (!storageInfo().mounted) { uiToast("!No SD card", ICON_SD); return; }
+  if (!SD.exists("/nrf24")) SD.mkdir("/nrf24");
+  if (!SD.exists("/nrf24/captures") && !SD.mkdir("/nrf24/captures")) {
+    uiToast("!No captures folder", ICON_SD); return;
+  }
+  unsigned index = 1;
+  char csvPath[48], pcapPath[48];
+  for (; index <= 9999; ++index) {
+    snprintf(csvPath, sizeof csvPath, "/nrf24/captures/capture_%04u.csv", index);
+    snprintf(pcapPath, sizeof pcapPath, "/nrf24/captures/capture_%04u.pcap", index);
+    if (!SD.exists(csvPath) && !SD.exists(pcapPath)) break;
+    if (!(index % 32)) yield();
+  }
+  if (index > 9999) { uiToast("!Captures folder full", ICON_SD); return; }
+
+  File csv = SD.open(csvPath, FILE_WRITE);
+  if (!csv) { uiToast("!Can't write CSV", ICON_SD); return; }
+  File pcap = SD.open(pcapPath, FILE_WRITE);
+  if (!pcap) { csv.close(); SD.remove(csvPath); uiToast("!Can't write PCAP", ICON_SD); return; }
+  csv.print(csvHeader); csv.print("\n");
+  pcapGlobal(pcap);
+  char line[128], hexbuf[48];
+  int saved = 0;
+  for (int n = f->size - 1; n >= 0; --n) { // oldest first = ascending time
+    const auto &p = f->at(n);
+    if (!matches(p)) continue;
+    int pos = 0;
+    for (int b = 0; b < p.length; ++b) pos += snprintf(hexbuf + pos, sizeof hexbuf - pos, "%02X", p.data[b]);
+    hexbuf[pos] = 0;
+    const int rx = p.mask & 1 ? 1 : p.mask & 2 ? 2 : 3;
+    snprintf(line, sizeof line, "%lu,%02X%02X%02X%02X%02X,%u,%u,%u,%u,%u,%s\n",
+             (unsigned long)p.time, p.addr[0], p.addr[1], p.addr[2], p.addr[3], p.addr[4],
+             unsigned(p.channel), unsigned(p.rate), unsigned(p.pid), unsigned(p.length), rx, hexbuf);
+    csv.print(line);
+    pcapRecord(pcap, p);
+    ++saved;
+    if (!(saved % 32)) yield();
+  }
+  csv.close();
+  pcap.close();
+  char msg[44];
+  snprintf(msg, sizeof msg, "Saved capture_%04u (%d pkt)", index, saved);
+  uiSystemNotice(msg);
 }
 
 bool tick() {
@@ -526,11 +629,16 @@ void addrText(char *out, size_t n, const uint8_t *a) {
   snprintf(out, n, "%02X:%02X:%02X:%02X:%02X", a[0], a[1], a[2], a[3], a[4]);
 }
 void row(int i, kit::Row &r) {
-  const auto &p = current()->at(i);
+  Feed *f = current();
+  const int off = visibleOffset(f, i);
+  if (off < 0) return;
+  const auto &p = f->at(off);
   static char label[40], sub[56], time[20];
   addrText(label, sizeof label, p.addr);
-  snprintf(sub, sizeof sub, "CH %u  /  %u Mbps  /  %u B", unsigned(p.channel),
-           unsigned(p.rate), unsigned(p.length));
+  const char *v = vendorName(p.addr);
+  if (v) snprintf(sub, sizeof sub, "%s  /  CH %u  /  %u B", v, unsigned(p.channel), unsigned(p.length));
+  else snprintf(sub, sizeof sub, "CH %u  /  %u Mbps  /  %u B", unsigned(p.channel),
+                unsigned(p.rate), unsigned(p.length));
   stamp(time, sizeof time, p.time);
   r.label = label;
   r.sub = sub;
@@ -539,70 +647,97 @@ void row(int i, kit::Row &r) {
 }
 void draw() {
   Feed *f = current();
-  char sub[52];
-  if (viewingSD) snprintf(sub, sizeof sub, "SD import / %lu packets", (unsigned long)f->total);
-  else snprintf(sub, sizeof sub, "Live / %d RX / ESB / %lu packets", online,
-                (unsigned long)(f ? f->total : 0));
+  const int vc = visibleCount(f);
+  char sub[64];
+  if (focused) {
+    char a[18]; addrText(a, sizeof a, focusAddr);
+    const char *v = vendorName(focusAddr);
+    snprintf(sub, sizeof sub, "Filter %s  /  %d shown  /  hold clears", v ? v : a, vc);
+  } else if (viewingSD) {
+    snprintf(sub, sizeof sub, "SD import  /  %lu packets", (unsigned long)(f ? f->total : 0));
+  } else {
+    snprintf(sub, sizeof sub, "%d RX  /  %lu pkts  /  hold filter, save", online,
+             (unsigned long)(f ? f->total : 0));
+  }
   kit::header(inDetail ? "Packet details" : "Packet feed", sub);
   if (!f || (!online && !viewingSD)) {
     kit::message(ICON_RADIO, f ? "No receivers" : "Memory unavailable",
                  f ? "Check Settings / Radios" : "Hold for SD import", kit::ink());
   } else if (inDetail) {
     const auto &d = detail;
-    const char *labels[] = {"Address", "Channel", "Data rate", "Length", "PID",
-                            "Receiver", "Payload", "Copies"};
-    char v[8][28]{};
+    const char *ven = vendorName(d.addr);
+    const char *labels[] = {"Address", "Vendor", "Channel", "Data rate", "Length",
+                            "PID", "Receiver", "Payload", "Copies"};
+    char v[9][28]{};
     addrText(v[0], 28, d.addr);
-    snprintf(v[1], 28, "%u / %u MHz", unsigned(d.channel), 2400u + d.channel);
-    snprintf(v[2], 28, "%u Mbps", unsigned(d.rate));
-    snprintf(v[3], 28, "%u bytes", unsigned(d.length));
-    snprintf(v[4], 28, "%u", unsigned(d.pid));
-    snprintf(v[5], 28, "%s%s%s", d.mask&1?"RX1 ":"", d.mask&2?"RX2 ":"", d.mask&4?"RX3":"");
-    if (!d.length) snprintf(v[6], 28, "(none)");
+    snprintf(v[1], 28, "%s", ven ? ven : "Unknown");
+    snprintf(v[2], 28, "%u / %u MHz", unsigned(d.channel), 2400u + d.channel);
+    snprintf(v[3], 28, "%u Mbps", unsigned(d.rate));
+    snprintf(v[4], 28, "%u bytes", unsigned(d.length));
+    snprintf(v[5], 28, "%u", unsigned(d.pid));
+    snprintf(v[6], 28, "%s%s%s", d.mask&1?"RX1 ":"", d.mask&2?"RX2 ":"", d.mask&4?"RX3":"");
+    if (!d.length) snprintf(v[7], 28, "(none)");
     else {
       const int shown = d.length > 11 ? 11 : d.length;
       int pos = 0;
-      for (int b = 0; b < shown; ++b) pos += snprintf(v[6] + pos, 28 - pos, "%02X", d.data[b]);
-      if (d.length > shown) snprintf(v[6] + pos, 28 - pos, "+");
+      for (int b = 0; b < shown; ++b) pos += snprintf(v[7] + pos, 28 - pos, "%02X", d.data[b]);
+      if (d.length > shown) snprintf(v[7] + pos, 28 - pos, "+");
     }
-    snprintf(v[7], 28, "%u", unsigned(d.copies));
-    kit::infoTable(105, labels, v, 8, 0);
+    snprintf(v[8], 28, "%u", unsigned(d.copies));
+    kit::infoTable(105, labels, v, 9, 0);
     kit::footer("packet", "list", true);
     return;
-  } else if (f->size) {
-    kit::list(f->cursor, f->top, f->size, row);
+  } else if (vc) {
+    if (f->cursor >= vc) f->cursor = vc - 1;   // live inserts can outrun a filter
+    if (f->top > f->cursor) f->top = f->cursor;
+    kit::list(f->cursor, f->top, vc, row);
     kit::footer("move", "details", true);
     return;
   } else {
-    kit::message(ICON_RADIO, "Listening", "2.4 GHz ESB  /  Hold for SD", kit::ink());
+    kit::message(ICON_RADIO, focused ? "No matches" : "Listening",
+                 focused ? "Hold knob to clear" : "2.4 GHz ESB  /  Hold for SD", kit::ink());
   }
   kit::footer(nullptr, f && !online ? "retry" : "SD log", true);
 }
 void move(int steps) {
   Feed *f = current();
-  if (!f || !f->size) return;
-  f->cursor = constrain(f->cursor + steps, 0, f->size - 1);
-  if (inDetail) detail = f->at(f->cursor);
+  if (!f) return;
+  const int vc = visibleCount(f);
+  if (!vc) return;
+  f->cursor = constrain(f->cursor + steps, 0, vc - 1);
+  if (inDetail) { const int off = visibleOffset(f, f->cursor); if (off >= 0) detail = f->at(off); }
 }
 void press() {
   Feed *f = current();
   if (f && !online && !viewingSD) { openLive(); return; }
-  if (!f || !f->size) { toggleLog(); return; }
+  if (!f) { toggleLog(); return; }
+  if (!visibleCount(f)) { if (!focused) toggleLog(); return; }
   inDetail = !inDetail;
-  if (inDetail) detail = f->at(f->cursor);
+  if (inDetail) { const int off = visibleOffset(f, f->cursor); if (off >= 0) detail = f->at(off); }
 }
 bool back() {
   if (inDetail) { inDetail = false; return true; }
+  if (focused) { focused = false; Feed *f = current(); if (f) f->cursor = f->top = 0; return true; }
   if (viewingSD) { toggleLog(); return true; }
   return false;
 }
+// knob-hold = filter to the selected device address (hold again clears);
+// BOOT-hold = save the shown packets to SD as CSV + PCAP.
 void hold(int which) {
-  if (!which) toggleLog();
-  else if (live && !viewingSD) {
-    memset(live, 0, sizeof *live);
-    inDetail = false;
-    began = millis();
-    uiSystemNotice("Feed cleared");
+  Feed *f = current();
+  if (!which) {
+    if (focused) { focused = false; if (f) f->cursor = f->top = 0; uiSystemNotice("Filter cleared"); return; }
+    if (!f || !f->size) return;
+    const int off = visibleOffset(f, f->cursor);
+    if (off < 0) return;
+    memcpy(focusAddr, f->at(off).addr, 5);
+    focused = true; f->cursor = f->top = 0;
+    char a[18]; addrText(a, sizeof a, focusAddr);
+    const char *v = vendorName(focusAddr);
+    char m[40]; snprintf(m, sizeof m, "Filter %s", v ? v : a);
+    uiSystemNotice(m);
+  } else {
+    saveToSd();
   }
 }
 }

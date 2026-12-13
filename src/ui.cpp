@@ -257,7 +257,9 @@ void battery(int rightX, int cy, uint16_t gray, const AAFont &f) {
     };
     rd::mask({pixels, 10, 14}, bx - 6 - rd::textWidth(f, label) - 15, cy - 7, green, chargeAlpha);
   }
-  rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2, label, c);
+  // Digits carry no descender, so lineHeight-centering leaves them ~2 px high
+  // of the battery body; nudge down to sit on the icon's vertical center.
+  rd::textRight(f, bx - 6, cy - rd::lineHeight(f) / 2 + 2, label, c);
 }
 
 constexpr int BAR_H = 32; // Modern top bar height
