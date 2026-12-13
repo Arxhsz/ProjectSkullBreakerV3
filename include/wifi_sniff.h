@@ -97,6 +97,28 @@ int sniffProbeCount();  const SniffProbe &sniffProbeAt(int i);
 int sniffDeauthCount(); const SniffDeauth &sniffDeauthAt(int i); // newest first
 int sniffEapolCount();  const SniffEapol &sniffEapolAt(int i);   // newest first
 
+// --- Raw frame capture (feeds the Packet capture app -> PCAP/CSV) ---
+// Independent of the parse tables above: while capture is on, the promiscuous
+// callback also copies each raw 802.11 frame (minus its 4-byte FCS, up to
+// CAP_SNAPLEN bytes) into a lock-free ring. Drain it from the main loop. This
+// rides the same promiscuous engine, so channel hopping and radio teardown use
+// the already-proven sniffStart()/sniffStop() path.
+constexpr int CAP_SNAPLEN = 256;
+struct CapFrame {
+  uint32_t ms;
+  uint16_t len;      // on-air length minus FCS
+  uint16_t caplen;   // bytes stored in buf (<= CAP_SNAPLEN)
+  uint8_t channel;
+  int8_t rssi;
+  uint8_t type, subtype;
+  uint8_t a1[6], a2[6];
+  uint8_t buf[CAP_SNAPLEN];
+};
+bool sniffCaptureBegin();              // alloc ring + enable; false = no memory
+void sniffCaptureEnd();                // disable + free ring
+bool sniffCapturePull(CapFrame &out);  // dequeue one frame; false if empty
+uint32_t sniffCaptureDropped();        // frames dropped (ring full) since begin
+
 const char *sniffAuthName(uint8_t auth);
 void sniffFormatMac(const uint8_t m[6], char *out);
 // True if a beacon SSID looks like a pwnagotchi advertisement (JSON).

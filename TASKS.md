@@ -16,6 +16,10 @@ off items here. Keep it current — this is read alongside STATUS.md.
 - [x] nRF24 Packet feed: real promiscuous ESB capture, grouping, details,
       address/vendor filter, SD save (CSV + Wireshark PCAP) (2026-12-12)
 - [x] Redraw the WiFi/BLE/RF "Attacks" icon (clean fan + bolt) (2026-12-12)
+- [x] WiFi: Packet capture app -> PCAP (Wireshark) + CSV to /wifi/captures (2026-12-13, pending flash-verify)
+- [ ] 2.4 GHz: jammer detector (passive, nRF24 RPD broadband-energy)
+- [ ] Bluetooth: BLE capture app -> reconstructed PCAP + CSV to /bluetooth/captures
+- [ ] User: replug the board's USB (COM11 dropped) so firmware can be flashed/verified
 - [x] Align the battery icon with its percentage in the status bar (2026-12-12)
 
 - [x] WiFi passive sniffers (promiscuous): probe/beacon/station/deauth/

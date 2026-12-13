@@ -4,6 +4,21 @@ Dated, human-readable log of what changed and why. Append, don't rewrite
 old entries. This is the project's long-term memory — more durable than
 any single AI's context window.
 
+## 2026-12-13 — Claude (Opus 4.8) — WiFi packet capture (PCAP for Wireshark)
+- New "Packet capture" app under WiFi > Sniffers. Rides the existing passive
+  promiscuous engine (so channel hopping + radio teardown use the proven
+  sniffStart/sniffStop path), with a new raw-frame capture ring in the engine
+  (src/wifi_sniff.cpp: sniffCaptureBegin/End/Pull, CapFrame, 256-byte snaplen,
+  FCS stripped). Captures every frame type (mgmt/data/ctrl), receive-only.
+- Live grouped list (by transmitter), per-frame details (type, transmitter +
+  vendor via OUI, receiver, channel, signal, length, payload), knob-hold to
+  filter by transmitter, BOOT-hold to save.
+- Save writes /wifi/captures/capture_NNNN.pcap (libpcap DLT_IEEE802_11 = 105,
+  opens in Wireshark) + a .csv summary (time,channel,rssi,type,src,dst,len).
+- Cleaned the -Wvolatile deprecation warnings on the engine ring counters.
+- Builds clean (flash 25.0%). NOT yet flashed/verified on hardware: COM11
+  de-enumerated after a reset toggle and needs a USB replug.
+
 ## 2026-12-12 — Claude (Opus 4.8) — flash headroom, Attacks icon, SD-X toast, warning
 - Flash space (was 94.1% of a ~3.3 MB board-default app partition, the #1
   blocker for new features): added a custom `partitions.csv` for the full 16 MB
