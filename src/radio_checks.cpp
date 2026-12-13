@@ -245,8 +245,7 @@ void sample(uint16_t *hits, uint16_t *counts) {
   }
 }
 
-int diagnostics(int channel, uint32_t *perRadio) {
-  int received = 0;
+void pollPackets(int channel, void (*onPacket)(int radio, uint8_t mode, uint64_t id)) {
   for (int k = 0; k < count; ++k) {
     const int i = used[k];
     for (int n = 0; n < 3 && !(reg(i, FIFO_STATUS) & 1); ++n) {
@@ -256,11 +255,12 @@ int diagnostics(int channel, uint32_t *perRadio) {
       finishCommand(i);
       setReg(i, STATUS, 0x40);
       if (!memcmp(data, "SBT2", 4) && data[4] == 3 && data[5] == 1 && data[6] == channel) {
-        ++perRadio[i];
-        ++received;
+        // V2 sequence and sender uptime identify copies across receivers.
+        uint64_t id;
+        memcpy(&id, data + 8, sizeof id);
+        onPacket(i, data[7], id);
       }
     }
   }
-  return received;
 }
 } // namespace rx24

@@ -2,21 +2,85 @@
 #include "apps.h"
 #include "radio_checks.h"
 #include "ui_kit.h"
+#include "wifi_waterfall.h"
+#include <esp_heap_caps.h>
 
 namespace {
 using namespace rx24;
-enum View { Spectrum, Noise, Bands, Diagnostic };
+enum View { Spectrum, Noise, Bands, Packets };
 View view;
 constexpr int rows = 72;
 uint16_t hits[channels], samples[channels];
 uint8_t history[rows][channels], mean[rows], peak[rows];
 int head, frames, selected, family, receivers;
-uint32_t updated, perRadio[3], lastPacket;
+uint32_t updated;
+WaterfallHistory wf{};
+uint8_t persistence[channels];
+
+struct Group {
+  uint32_t unique, copies, last;
+  uint8_t radios;
+};
+struct Recent {
+  uint64_t id;
+  uint32_t time;
+  uint8_t ch, mode;
+  bool valid;
+};
+Group groups[channels];
+Recent recent[16];
+int nextId, groupCount, groupIndex, groupTop;
+uint8_t order[channels];
+uint32_t totalPackets;
+bool browsing;
+
+void recordPacket(int radio, uint8_t mode, uint64_t id) {
+  Group &g = groups[selected];
+  const uint32_t now = millis();
+  g.radios |= 1 << radio;
+  g.last = now;
+  for (const auto &entry : recent) {
+    if (entry.valid && entry.id == id && entry.ch == selected && entry.mode == mode &&
+        now - entry.time < 1000) {
+      ++g.copies;
+      return;
+    }
+  }
+  recent[nextId] = {id, now, uint8_t(selected), mode, true};
+  nextId = (nextId + 1) % 16;
+  if (!g.unique) order[groupCount++] = selected;
+  ++totalPackets;
+  ++g.unique;
+}
+
+void resetGroups() {
+  memset(groups, 0, sizeof groups);
+  memset(recent, 0, sizeof recent);
+  totalPackets = nextId = groupCount = groupIndex = groupTop = 0;
+  browsing = false;
+}
+
+void pushWaterfall() {
+  if (!wf.rows) return;
+  // V2 activity scale. Decay affects only the color, never measured counts.
+  for (int c = 0; c < channels; ++c) {
+    const int intensity = min(255, int(history[head][c]) * 255 / 25);
+    persistence[c] = max(intensity, persistence[c] * 3 / 4);
+  }
+  auto &line = wf.rows[wf.head];
+  for (int x = 0; x < WATERFALL_WIDTH; ++x) {
+    const int pos = x * (channels - 1) * 256 / (WATERFALL_WIDTH - 1);
+    const int a = pos >> 8, b = min(a + 1, channels - 1), t = pos & 255;
+    line[x] = (persistence[a] * (256 - t) + persistence[b] * t) >> 8;
+  }
+  wf.head = (wf.head + 1) % WATERFALL_ROWS;
+  wf.count = min(wf.count + 1, WATERFALL_ROWS);
+}
 bool paused, expanded;
 
 void begin(View v) {
   view = v;
-  selected = v == Diagnostic ? 76 : 37;
+  selected = v == Packets ? 76 : 37;
   family = head = frames = 0;
   paused = expanded = false;
   memset(history, 0, sizeof history);
@@ -24,16 +88,20 @@ void begin(View v) {
   memset(peak, 0, sizeof peak);
   memset(hits, 0, sizeof hits);
   memset(samples, 0, sizeof samples);
-  memset(perRadio, 0, sizeof perRadio);
-  lastPacket = 0;
-  receivers = start(view == Diagnostic, selected);
+  resetGroups();
+  if ((v == Spectrum || v == Noise) && !wf.rows)
+    wf.rows = static_cast<uint8_t (*)[WATERFALL_WIDTH]>(
+        heap_caps_malloc(WATERFALL_WIDTH * WATERFALL_ROWS, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  wf.count = wf.head = 0;
+  memset(persistence, 0, sizeof persistence);
+  receivers = start(view == Packets, selected);
   updated = millis();
 }
 
 bool tick() {
   if (!receivers || paused) return false;
-  if (view == Diagnostic) {
-    if (diagnostics(selected, perRadio)) lastPacket = millis();
+  if (view == Packets) {
+    pollPackets(selected, recordPacket);
     if (millis() - updated < 250) return false;
     updated = millis();
     return true;
@@ -54,27 +122,39 @@ bool tick() {
     checks += n;
     samples[ch] = hits[ch] = 0;
   }
+  if (view != Bands) pushWaterfall();
   mean[head] = checks ? (100 * total + checks / 2) / checks : 0;
   if (!checks) { stop(); receivers = 0; }
   if (frames == 5) Serial.printf("rx24: %u samples, %u hits\n", checks, total);
   return true;
 }
 
+void groupRow(int i, kit::Row &r);
 void move(int steps) {
   if (view == Noise || !receivers) return;
   if (view == Bands) {
     family = ((family + steps) % 3 + 3) % 3;
     return;
   }
+  if (view == Packets && browsing) {
+    if (groupCount) kit::moveList(steps, groupIndex, groupTop, groupCount, groupRow);
+    return;
+  }
   selected = constrain(selected + steps, 0, channels - 1);
-  if (view == Diagnostic) {
-    memset(perRadio, 0, sizeof perRadio);
-    lastPacket = 0;
+  if (view == Packets) {
     receivers = start(true, selected);
   }
 }
 void press() {
-  if (!receivers || view == Diagnostic) { begin(view); return; }
+  if (!receivers) { begin(view); return; }
+  if (view == Packets) {
+    if (browsing && groupCount && selected != order[groupIndex]) {
+      selected = order[groupIndex];
+      receivers = start(true, selected);
+    }
+    browsing = !browsing;
+    return;
+  }
   if (view == Spectrum) { expanded = !expanded; return; }
   paused = !paused;
   if (paused) stop();
@@ -93,20 +173,20 @@ uint16_t heat(int v) {
   if (v < 50) return rd::blend(rd::hex(0xFFD043), rd::hex(0x14C9C3), (v - 15) * 255 / 35);
   return rd::blend(rd::hex(0xFF434F), rd::hex(0xFFD043), (v - 50) * 255 / 50);
 }
-void waterfall(int y, int scale) {
-  const auto &p = kit::pal();
-  rd::fillRoundRect(12, y - 6, 296, rows * scale + 12, 10, p.surf);
-  for (int r = 0; r < frames; ++r) {
-    const auto &line = history[(head + rows - r) % rows];
-    for (int ch = 0; ch < channels; ++ch)
-      if (line[ch]) rd::fillRect(34 + 2 * ch, y + r * scale, 2, scale, heat(line[ch]));
+void waterfall(int y) {
+  const auto axis = drawWaterfall(wf, y, 434 - y, "Waterfall", "Listening...");
+  for (int i = 0; i <= 5; ++i) {
+    char text[8];
+    snprintf(text, sizeof text, "%d", 2400 + i * 25);
+    const int x = axis.x + (axis.width - 1) * i / 5;
+    const int w = rd::textWidth(FONT_MONO, text);
+    rd::text(FONT_MONO, constrain(x - w / 2, axis.x, axis.x + axis.width - w),
+             axis.y + 1, text, kit::pal().text2);
   }
-  if (view == Spectrum)
-    rd::line(34 + selected * 2, y, 34 + selected * 2, y + rows * scale - 1, p.text, 116);
-  const int base = y + rows * scale + 12;
-  rd::text(small(), 18, base, "2400", p.text2);
-  rd::textCentered(small(), 160, base, "MHz", p.text2);
-  rd::textRight(small(), 302, base, "2525", p.text2);
+  if (view == Spectrum) {
+    const int x = axis.x + selected * (axis.width - 1) / (channels - 1);
+    rd::line(x, y + 33, x, axis.y - 2, rd::hex(0xFFFFFF), 90);
+  }
 }
 void graphs() {
   const auto &p = kit::pal();
@@ -119,7 +199,7 @@ void graphs() {
     snprintf(right, sizeof right, "Peak %u%%", unsigned(peak[head]));
   }
   caption(108, left, right);
-  if (expanded) { waterfall(136, 3); caption(397, "Newest at top", "Hit rate"); return; }
+  if (expanded) { waterfall(132); return; }
   rd::fillRoundRect(12, 134, 296, 96, 10, p.surf);
   for (int k = 0; k < 5; ++k) rd::fillRect(34, 142 + k * 20, 252, 1, p.line);
   if (view == Spectrum) {
@@ -136,8 +216,7 @@ void graphs() {
       rd::line(x, 222 - mean[a] * .8f, x + 3.5f, 222 - mean[b] * .8f, p.text);
     }
   }
-  caption(241, "Waterfall", "Newest at top");
-  waterfall(270, 2);
+  waterfall(238);
 }
 void bands() {
   const auto &p = kit::pal();
@@ -171,33 +250,58 @@ void bands() {
   rd::textCentered(small(), 160, 419, "Energy only / bands overlap", p.text2);
 }
 
+void groupRow(int i, kit::Row &r) {
+  static char label[32], sub[48], value[20];
+  const int ch = order[i];
+  const auto &g = groups[ch];
+  snprintf(label, sizeof label, "CH %d / %d MHz", ch, 2400 + ch);
+  snprintf(sub, sizeof sub, "%lu copies / %lu s ago", (unsigned long)g.copies,
+           (unsigned long)((millis() - g.last) / 1000));
+  snprintf(value, sizeof value, "%lu", (unsigned long)g.unique);
+  r.label = label;
+  r.sub = sub;
+  r.value = value;
+  r.number = i + 1;
+}
+
 void draw() {
-  const char *titles[] = {"Spectrum scanner", "Noise analyzer", "Channel activity", "ESB receiver"};
+  const char *titles[] = {"Spectrum scanner", "Noise analyzer", "Channel activity", "Packet analyzer"};
   char sub[48];
   snprintf(sub, sizeof sub, "%d RX  /  %s", receivers, paused ? "Paused" :
-           view == Diagnostic ? "V2 test frames only" : "Energy detector");
+           view == Packets ? "V2 test frames only" : "Energy detector");
   kit::header(titles[view], sub);
   if (!receivers) {
     kit::message(ICON_RADIO, "No receivers", "Check Settings / Radios", kit::ink());
     kit::footer(nullptr, "retry", true);
     return;
   }
-  if (view == Diagnostic) {
-    const char *labels[] = {"Channel", "Frequency", "Frame", "NRF24 #1", "NRF24 #2", "NRF24 #3", "Last received"};
+  if (view == Packets) {
+    if (browsing) {
+      if (groupCount) kit::list(groupIndex, groupTop, groupCount, groupRow);
+      else kit::message(ICON_RADIO, "No groups yet", "Waiting for V2 test packets", kit::ink());
+      kit::footer("group", groupCount ? "tune" : "return", true);
+      return;
+    }
+    const Group &g = groups[selected];
+    const char *labels[] = {"Listening", "Unique packets", "Duplicate copies", "Heard by",
+                            "Last packet", "Channel groups", "Session packets"};
     char v[7][28] = {};
-    snprintf(v[0], 28, "%d", selected);
-    snprintf(v[1], 28, "%d MHz", 2400 + selected);
-    snprintf(v[2], 28, "SBT2 / 16 bytes");
-    for (int i = 0; i < 3; ++i) snprintf(v[i+3], 28, "%lu", (unsigned long)perRadio[i]);
-    if (lastPacket) snprintf(v[6], 28, "%lu s ago", (unsigned long)((millis() - lastPacket)/1000));
-    else snprintf(v[6], 28, "Waiting");
+    snprintf(v[0], 28, "CH %d / %d MHz", selected, 2400 + selected);
+    snprintf(v[1], 28, "%lu", (unsigned long)g.unique);
+    snprintf(v[2], 28, "%lu", (unsigned long)g.copies);
+    snprintf(v[3], 28, "%s%s%s", g.radios & 1 ? "RX1 " : "", g.radios & 2 ? "RX2 " : "", g.radios & 4 ? "RX3" : "");
+    if (!g.radios) snprintf(v[3], 28, "--");
+    if (g.unique) snprintf(v[4], 28, "%lu s ago", (unsigned long)((millis() - g.last)/1000));
+    else snprintf(v[4], 28, "Waiting");
+    snprintf(v[5], 28, "%d", groupCount);
+    snprintf(v[6], 28, "%lu", (unsigned long)totalPackets);
     kit::infoTable(113, labels, v, 7, 0);
-    rd::textCentered(small(), 160, 385, "Counts per receiver", kit::pal().text2);
-    rd::textCentered(small(), 160, 407, "Auto-ack off", kit::pal().text2);
+    rd::textCentered(small(), 160, 384, "SBT2  /  Grouped by channel", kit::pal().text2);
+    rd::textCentered(small(), 160, 406, "Hold knob to clear session", kit::pal().text2);
   } else if (view == Bands) bands();
   else graphs();
   kit::footer(view == Noise ? nullptr : view == Bands ? "band" : "channel",
-              view == Diagnostic ? "reset" : view == Spectrum ? (expanded ? "split" : "expand") :
+              view == Packets ? "groups" : view == Spectrum ? (expanded ? "split" : "expand") :
               paused ? "resume" : "pause", true);
 }
 bool awake() { return receivers && !paused; }
@@ -205,4 +309,6 @@ bool awake() { return receivers && !paused; }
 const AppSpec RF_SPECTRUM_APP = {[] { begin(Spectrum); }, rx24::stop, draw, tick, move, press, nullptr, awake};
 const AppSpec RF_NOISE_APP = {[] { begin(Noise); }, rx24::stop, draw, tick, move, press, nullptr, awake};
 const AppSpec RF_BANDS_APP = {[] { begin(Bands); }, rx24::stop, draw, tick, move, press, nullptr, awake};
-const AppSpec RF_ESB_APP = {[] { begin(Diagnostic); }, rx24::stop, draw, tick, move, press, nullptr, awake};
+const AppSpec RF_PACKETS_APP = {[] { begin(Packets); }, rx24::stop, draw, tick, move, press,
+    [] { if (!browsing) return false; browsing = false; return true; }, awake,
+    [](int which) { if (!which) { resetGroups(); uiSystemNotice("Counts cleared"); } }};
