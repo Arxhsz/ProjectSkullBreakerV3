@@ -289,7 +289,7 @@ void setup() {
   prepareSpiPins();
   Serial.begin(115200);
   delay(200);
-  Serial.println("\nProject Skull Breaker v3");
+  Serial.printf("\nProject Skull Breaker v3 [boot %lu]\n", (unsigned long)millis());
 
   settingsFound = settingsLoad();
   ledcAttach(PIN_TFT_BL, BL_PWM_FREQ_HZ, BL_PWM_RESOLUTION_BITS);

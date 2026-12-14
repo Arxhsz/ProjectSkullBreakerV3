@@ -749,11 +749,17 @@ def main():
         print(f"{name}: {len(glyphs)} glyphs, {len(blob)} bytes, ascent {ascent}")
     previews["fonts"] = font_prev
 
-    with open(os.path.join(ROOT, "include", "gen", "assets.h"), "w", newline="\n") as fh:
+    # Output dirs are overridable so the PlatformIO build can emit the big
+    # assets.cpp into .pio/ (out of the source tree) instead of src/gen/.
+    inc_out = os.environ.get("SB_GEN_INC_DIR", os.path.join(ROOT, "include", "gen"))
+    src_out = os.environ.get("SB_GEN_SRC_DIR", os.path.join(ROOT, "src", "gen"))
+    os.makedirs(inc_out, exist_ok=True)
+    os.makedirs(src_out, exist_ok=True)
+    with open(os.path.join(inc_out, "assets.h"), "w", newline="\n") as fh:
         fh.write("\n".join(h_lines) + "\n")
-    with open(os.path.join(ROOT, "src", "gen", "assets.cpp"), "w", newline="\n") as fh:
+    with open(os.path.join(src_out, "assets.cpp"), "w", newline="\n") as fh:
         fh.write("\n".join(c_lines) + "\n")
-    print("wrote include/gen/assets.h, src/gen/assets.cpp")
+    print(f"wrote {inc_out}\\assets.h, {src_out}\\assets.cpp")
 
     if PREVIEW:
         write_previews(previews)

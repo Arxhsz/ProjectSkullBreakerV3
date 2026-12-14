@@ -64,6 +64,14 @@ struct BleCapFrame {
   uint8_t len;        // AdvData length
   uint8_t buf[BLE_CAP_SNAP];
 };
+// --- Advertising TX (attack screens) ---
+// Starts the NimBLE host once, cancels scanning, and advertises raw AD data.
+// `addr` is in display order (MSB first); it is reversed for NimBLE.
+bool bleHostStart();
+bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
+                 bool connectable, uint16_t intervalMs);
+void bleAdvStop();
+bool bleAdvActive();
 bool bleCaptureBegin();
 void bleCaptureEnd();
 bool bleCapturePull(BleCapFrame &out);

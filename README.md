@@ -5,7 +5,7 @@ Use only with equipment and networks you own or have permission to test.
 
 ## Handoff
 
-Latest update (2026-12-13) - Grouped sources by feature and combined battery code. Clean PlatformIO build passed with warnings. Local menu preview edits excluded. No device test.
+Latest update (2026-12-13) - Best working jamming build: BlueJammer CW scheme (Chirp/Clean/Random), BLE 40 / BLE data 37 / BT 79 / BT+BLE 80, max PA on all 3 radios, Protokill protocol selector
 
 Open hardware checks include the encoder model, one row per detent, direction and BOOT as Back. Check local edits with `git status -sb` before working.
 
