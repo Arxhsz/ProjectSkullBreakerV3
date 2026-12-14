@@ -20,6 +20,15 @@ uint32_t lastPoll;
 FuelReading reading;
 uint16_t minMv, maxMv;
 
+// Session voltage history for the Battery screen graph. One sample every
+// HIST_MS while a valid reading is present, so the ring spans ~1 hour.
+constexpr int HIST = 120;
+constexpr uint32_t HIST_MS = 30000;
+uint16_t histMv[HIST];
+int histHead, histCount;
+uint32_t lastHistMs;
+uint16_t histAt(int i) { return histMv[(histHead - histCount + i + 2 * HIST) % HIST]; }
+
 bool readRegister(uint8_t reg, uint16_t &value) {
   Wire.beginTransmission(ADDRESS);
   Wire.write(reg);
@@ -65,6 +74,12 @@ bool refresh() {
   } else {
     if (!minMv || next.millivolts < minMv) minMv = next.millivolts;
     if (next.millivolts > maxMv) maxMv = next.millivolts;
+    if (!histCount || millis() - lastHistMs >= HIST_MS) {
+      lastHistMs = millis();
+      histMv[histHead] = next.millivolts;
+      histHead = (histHead + 1) % HIST;
+      if (histCount < HIST) ++histCount;
+    }
   }
   reading = next;
   return changed;
@@ -129,22 +144,45 @@ void draw() {
 
   const auto &p = kit::pal();
   const int y = kit::contentTop();
-  char percent[8], volts[16], rate[20], low[16], high[16], sleep[16];
+  char percent[8], volts[16], rate[20], sleep[16];
   snprintf(percent, sizeof percent, "%u%%", static_cast<unsigned>(gauge.percent));
   snprintf(volts, sizeof volts, "%.3f V", gauge.millivolts / 1000.0);
   snprintf(rate, sizeof rate, "%+.1f%%/h", gauge.rateTenths / 10.0);
-  snprintf(low, sizeof low, "%.3f V", fuelMinMv() / 1000.0);
-  snprintf(high, sizeof high, "%.3f V", fuelMaxMv() / 1000.0);
   if (shownSleep < 0) snprintf(sleep, sizeof sleep, "Off");
   else snprintf(sleep, sizeof sleep, "%d:%02d", shownSleep / 60, shownSleep % 60);
-  rd::textCentered(kit::fBig(), rd::W / 2, y + 12, percent, p.text);
-  rd::fillRoundRect(26, y + 82, rd::W - 52, 10, 5, p.line);
+  rd::textCentered(kit::fBig(), rd::W / 2, y + 4, percent, p.text);
+  rd::fillRoundRect(26, y + 66, rd::W - 52, 10, 5, p.line);
   const int width = (rd::W - 52) * gauge.percent / 100;
-  if (width) rd::fillRoundRect(26, y + 82, width, 10, 5, kit::ink());
-  static const char *const labels[] = {"Cell voltage", "Session low", "Session high",
-                                        "Estimated trend", "Charger USB", "Light sleep in"};
-  const char *const values[] = {volts, low, high, rate, chargerInputPresent() ? "Connected" : "Disconnected", sleep};
-  kit::infoTable(y + 110, labels, values, 6, 0);
+  if (width) rd::fillRoundRect(26, y + 66, width, 10, 5, kit::ink());
+
+  // Session voltage graph.
+  const int gx = 26, gy = y + 90, gw = rd::W - 52, gh = 88;
+  rd::fillRoundRect(gx, gy, gw, gh, 8, p.surf);
+  rd::text(kit::fSmall(), gx + 10, gy + 7, "Voltage \xc2\xb7 session", p.label);
+  if (histCount >= 2) {
+    uint16_t lo = 0xFFFF, hi = 0;
+    for (int i = 0; i < histCount; ++i) { const uint16_t v = histAt(i); lo = min(lo, v); hi = max(hi, v); }
+    if (hi < lo + 10) hi = lo + 10; // keep a sane span if the cell is flat
+    const int plotT = gy + 28, plotB = gy + gh - 10;
+    char hiTxt[10], loTxt[10];
+    snprintf(hiTxt, sizeof hiTxt, "%.2f", hi / 1000.0);
+    snprintf(loTxt, sizeof loTxt, "%.2f", lo / 1000.0);
+    rd::textRight(kit::fSmall(), gx + gw - 10, gy + 7, hiTxt, p.text3);
+    rd::textRight(kit::fSmall(), gx + gw - 10, plotB - kit::fSmall().ascent, loTxt, p.text3);
+    float px = 0, py = 0;
+    for (int i = 0; i < histCount; ++i) {
+      const float nx = gx + 10 + float(gw - 20) * (histCount == 1 ? 0.f : float(i) / (histCount - 1));
+      const float ny = plotB - float(plotB - plotT) * (histAt(i) - lo) / (hi - lo);
+      if (i) rd::line(px, py, nx, ny, kit::ink(), 255, 2);
+      px = nx; py = ny;
+    }
+  } else {
+    rd::textCentered(kit::fSmall(), rd::W / 2, gy + gh / 2 - 4, "Collecting history\xe2\x80\xa6", p.text3);
+  }
+
+  static const char *const labels[] = {"Cell voltage", "Estimated trend", "Charger USB", "Light sleep in"};
+  const char *const values[] = {volts, rate, chargerInputPresent() ? "Connected" : "Disconnected", sleep};
+  kit::infoTable(gy + gh + 10, labels, values, 4, 0);
   kit::footer(nullptr, nullptr, true);
 }
 }
