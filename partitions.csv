@@ -1,10 +1,16 @@
 # Project Skull Breaker v3 — 16 MB (ESP32-S3-N16R8) partition table.
-# Single factory app so almost all of the flash is available to firmware
-# (the board default gave only ~3.3 MB). NVS stays at the standard 0x9000
-# offset and size, so saved settings survive the layout change.
+# Two OTA app slots (6 MB each) so firmware can be updated in the field: the
+# running slot stays intact while the new image is written to the other slot,
+# then the bootloader switches over on reboot. Used by the SD-card updater
+# (Settings > System > Update from SD) and any future network OTA.
+#
+# The current firmware is ~3.3 MB, so 6 MB per slot leaves generous headroom.
+# NVS stays at the standard 0x9000 offset/size, so saved settings survive this
+# layout change. SPIFFS keeps its previous offset and size.
 # Name,     Type, SubType,  Offset,    Size
 nvs,        data, nvs,      0x9000,    0x5000,
 otadata,    data, ota,      0xe000,    0x2000,
-factory,    app,  factory,  0x10000,   0xC00000,
+ota_0,      app,  ota_0,    0x10000,   0x600000,
+ota_1,      app,  ota_1,    0x610000,  0x600000,
 spiffs,     data, spiffs,   0xC10000,  0x3D0000,
 coredump,   data, coredump, 0xFE0000,  0x20000,
