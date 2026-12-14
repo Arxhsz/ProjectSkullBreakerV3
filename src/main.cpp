@@ -22,6 +22,7 @@
 #include <SPI.h>
 #include "fuel_gauge.h"
 #include "radio_checks.h"
+#include "boot_banner.h"
 #include <esp_sleep.h>
 #include <driver/gpio.h>
 #include <Arduino_GFX_Library.h>
@@ -300,7 +301,8 @@ void setup() {
   prepareSpiPins();
   Serial.begin(115200);
   delay(200);
-  Serial.printf("\nProject Skull Breaker v3 [boot %lu] reset=%d\n",
+  Serial.println(BOOT_BANNER);
+  Serial.printf("[boot] start %lu ms  reset=%d\n",
                 (unsigned long)millis(), (int)esp_reset_reason());
   // Three E01-2G4M27D modules at max PA sag the 3V3 rail during TX, and the
   // ESP32-S3 brownout reset then reboots the board mid-attack (reset=9). On the
