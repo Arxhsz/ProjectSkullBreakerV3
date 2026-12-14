@@ -62,14 +62,14 @@ static bool nrfProbe(uint8_t csn, uint32_t hz) {
   const uint8_t b = xfer(R_REG | SETUP_AW, 0xFF);
   if (previous == 1 || previous == 2) xfer(W_REG | SETUP_AW, previous);
   const bool ok = a == 1 && b == 3;
-  if (!ok) Serial.printf("NRF24 CSN=%u %lu Hz: read %02X/%02X, expected 01/03\n",
+  if (!ok) Serial.printf("NRF24 CSN=%u %lu Hz: read %02X/%02X, expected 01/03\r\n",
                          unsigned(csn), (unsigned long)hz, unsigned(a), unsigned(b));
   return ok;
 }
 
 static void checkExternal(bool boot) {
   busReady = radioSPI.begin(PIN_NRF_SCK, PIN_NRF_MISO, PIN_NRF_MOSI, -1);
-  Serial.printf("NRF24 SPI3: %s SCK=%d MOSI=%d MISO=%d\n", busReady ? "ready" : "failed",
+  Serial.printf("NRF24 SPI3: %s SCK=%d MOSI=%d MISO=%d\r\n", busReady ? "ready" : "failed",
                 PIN_NRF_SCK, PIN_NRF_MOSI, PIN_NRF_MISO);
   for (int i = 0; i < 3; ++i) {
     char label[16];
@@ -81,7 +81,7 @@ static void checkExternal(bool boot) {
     if (boot) expected[i] = detected[i]; // baseline: watch for these dropping out
     const char *result = !busReady ? "SPI3 init failed" : detected[i] ? "detected" : "not connected";
     if (boot) bootStepDone(!busReady ? BootState::Fail : detected[i] ? BootState::Ok : BootState::NotConnected, result);
-    else Serial.printf("%s: %s\n", label, result);
+    else Serial.printf("%s: %s\r\n", label, result);
   }
 }
 
@@ -99,7 +99,7 @@ void checkRadios(bool boot) {
   bleOk = btStarted() || btStart();
   if (bleOk) btStop();
   if (boot) bootStepDone(bleOk ? BootState::Ok : BootState::Fail, bleOk ? "controller ok" : "init failed");
-  else Serial.printf("radio check: WiFi=%d BLE=%d\n", wifiOk, bleOk);
+  else Serial.printf("radio check: WiFi=%d BLE=%d\r\n", wifiOk, bleOk);
   checkExternal(boot);
 }
 
