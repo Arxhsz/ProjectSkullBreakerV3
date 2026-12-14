@@ -434,12 +434,13 @@ int pickCount() {
 
 void drawPick() {
   if (spoofPick) {
-    kit::header("Send device", "One shot  /  v2 device list");
+    // Show the last send in the header subtitle so it never overlaps a row.
+    char sub[40];
+    if (lastSpoofName[0]) snprintf(sub, sizeof sub, "%s", lastSpoofName);
+    else snprintf(sub, sizeof sub, "One shot  /  v2 device list");
+    kit::header("Send device", sub);
     sel = clampi(sel, 0, SPOOF_N - 1);
     kit::list(sel, top, SPOOF_N, spoofRow);
-    if (lastSpoofName[0])
-      rd::text(fSmall(), 16, kit::contentBottom() - 18, lastSpoofName,
-               kit::pal().text2);
     kit::footer("move", "send", true);
     return;
   }
