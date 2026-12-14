@@ -15,6 +15,14 @@
 #include "storage.h"
 #include "ui_kit.h"
 #include "radio_checks.h"
+#include <esp_heap_caps.h>
+
+// Logs free internal + PSRAM heap around every app open/close so a crash from
+// "too many apps" shows which app leaks and whether internal RAM is the floor.
+static void logHeap(const char *tag);
+// Below this much free internal RAM, refuse to open another app and say so,
+// rather than letting the next allocation hard-fault.
+static constexpr size_t MIN_APP_INTERNAL = 24000;
 
 namespace {
 using rd::hex;
@@ -635,10 +643,14 @@ void drawInfoTable(int y0, const char *const *k, const char *const *v, int n, in
 }
 
 void drawAbout() {
-  header(openItem->label, "Project Skull Breaker v3");
-  static const char *const k[9] = {"Firmware", "Built", "Board", "PSRAM", "Display",
-                                   "SD card", "Theme", "Layout", "Mode"};
-  char v[9][28];
+  const Pal &p = P();
+  const int cx = W / 2;
+  // Branded header: the real skull logo + V3 wordmark instead of plain text.
+  rd::mask(LOGO_MID, cx - LOGO_MID.w / 2, 36, p.text);
+  rd::mask(WORDMARK_V3, cx - WORDMARK_V3.w / 2, 36 + LOGO_MID.h + 10, A());
+  static const char *const k[7] = {"Firmware", "Built", "Board", "PSRAM",
+                                   "Display", "SD card", "Theme"};
+  char v[7][28];
   snprintf(v[0], 28, "v3.0-dev");
   snprintf(v[1], 28, "%s", __DATE__);
   snprintf(v[2], 28, "ESP32-S3 N16R8");
@@ -646,9 +658,7 @@ void drawAbout() {
   snprintf(v[4], 28, "ST7796 320x480");
   snprintf(v[5], 28, "%s", storageInfo().desc);
   snprintf(v[6], 28, "%s", THEMES[settings.theme].name);
-  snprintf(v[7], 28, "%s", LAYOUT_NAMES[settings.layout]);
-  snprintf(v[8], 28, "%s", MODE_NAMES[settings.mode]);
-  kit::infoTable(104, k, v, 9, 0);
+  kit::infoTable(36 + LOGO_MID.h + 10 + WORDMARK_V3.h + 16, k, v, 7, 0);
   footer(nullptr, nullptr, true);
 }
 
@@ -784,10 +794,17 @@ void openItemAt(const MenuItem &it) {
     case ItemKind::About: screen = Screen::About; break;
     case ItemKind::StorageInfo: screen = Screen::Storage; break;
     case ItemKind::App:
+      if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < MIN_APP_INTERNAL) {
+        logHeap("app blocked");
+        uiToast("!Low memory, restart device", ICON_ABOUT);
+        return;
+      }
       screen = Screen::App;
       openItem = &it;
       app = (const AppSpec *)it.ref;
+      logHeap("app enter");
       if (app->enter) app->enter();
+      logHeap("app ready");
       return;
     case ItemKind::Option:
       screen = Screen::Option;
@@ -801,8 +818,15 @@ void openItemAt(const MenuItem &it) {
 
 } // namespace
 
+static void logHeap(const char *tag) {
+  Serial.printf("heap %s: int free %u (max blk %u) / psram free %u\n", tag,
+      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+      (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+
 void uiBegin() {
-  if (app && app->exit) app->exit();
+  if (app && app->exit) { app->exit(); logHeap("app exit"); }
   app = nullptr;
   depth = 0;
   stack[0] = {&MAIN_MENU, 0, 0};
@@ -898,6 +922,7 @@ void uiBack() {
   if (screen == Screen::App) {
     if (!app->back || !app->back()) { // app didn't handle it: close the app
       if (app->exit) app->exit();
+      logHeap("app exit");
       app = nullptr;
       screen = Screen::Menu;
     }
