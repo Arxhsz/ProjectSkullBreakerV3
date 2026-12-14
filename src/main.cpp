@@ -405,6 +405,16 @@ bool inputWake() {
   return swallowed;
 }
 
+// Polled from long-running attack loops so a quick BOOT tap is never missed
+// (the main loop can be blocked for hundreds of ms by a BLE burst).
+bool uiBackTap() {
+  switch (backBtn.poll()) {
+    case 1: if (!inputWake()) uiBack(); return true;
+    case 2: if (!inputWake()) uiHold(1); return true;
+  }
+  return false;
+}
+
 void loop() {
   // Knob: apply all detents since last loop, then render once.
   int64_t count = encoder.getCount();
