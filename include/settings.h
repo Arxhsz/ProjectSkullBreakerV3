@@ -51,6 +51,8 @@ struct Settings {
   uint8_t ledEffect;  // LedEffect
   uint8_t saver;      // SaverStyle
   uint8_t saverWait;  // index into SAVER_WAIT_SECONDS
+  uint8_t setupDone;  // 1 once the first-boot setup wizard has run
+  char deviceName[24];// user-chosen name (shown in About; hostname)
 };
 
 extern Settings settings;

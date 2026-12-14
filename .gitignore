@@ -9,3 +9,4 @@ Thumbs.db
 # Big generated UI assets: emitted into .pio/ at build time (tools/pio_assets.py)
 src/gen/assets.cpp
 .pio-cl/
+backups/

@@ -35,5 +35,7 @@ extern const AppSpec BATTERY_APP;
 
 extern const AppSpec RADIOS_APP;
 
+extern const AppSpec SETUP_WIZARD_APP; // first-boot setup wizard (src/ui/setup_wizard.cpp)
+
 extern const AppSpec RF_SPECTRUM_APP, RF_NOISE_APP, RF_BANDS_APP, RF_ACTIVITY_APP, RF_FEED_APP;
 extern const AppSpec RF_JAMMER_APP;      // 2.4 GHz jammer detector (src/rf24/app_rf24_jammer.cpp)

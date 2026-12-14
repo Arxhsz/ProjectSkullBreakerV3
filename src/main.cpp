@@ -23,6 +23,7 @@
 #include "fuel_gauge.h"
 #include "radio_checks.h"
 #include "boot_banner.h"
+#include "apps.h"
 #include <esp_sleep.h>
 #include <driver/gpio.h>
 #include <Arduino_GFX_Library.h>
@@ -332,6 +333,7 @@ void setup() {
   runIntro(true);
 
   uiBegin();
+  if (!settings.setupDone) uiOpenApp(&SETUP_WIZARD_APP); // first boot only
   uiTick();
   lastInputMs = millis();
   Serial.println("Menu UI running.");

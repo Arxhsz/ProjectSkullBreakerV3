@@ -825,6 +825,17 @@ static void logHeap(const char *tag) {
       (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
+void uiOpenApp(const AppSpec *a) {
+  if (!a) return;
+  if (app && app->exit) { app->exit(); logHeap("app exit"); }
+  app = a;
+  screen = Screen::App;
+  openItem = nullptr;
+  logHeap("app enter");
+  if (app->enter) app->enter();
+  invalidate();
+}
+
 void uiBegin() {
   if (app && app->exit) { app->exit(); logHeap("app exit"); }
   app = nullptr;
@@ -911,6 +922,10 @@ void uiSelect() {
 }
 
 void uiHold(int which) {
+  if (which == 1) { // BOOT long-press: jump home from anywhere, closing any
+    uiBegin();      // open app first (its exit() stops that app's radios).
+    return;
+  }
   if (screen == Screen::App && app && app->hold) {
     app->hold(which);
     updateHover();

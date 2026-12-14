@@ -259,7 +259,7 @@ void draw() {
     char a[20]; addrText(a, sizeof a, focusAddr);
     snprintf(sub, sizeof sub, "Filter %s  /  %d shown  /  hold clears", a, vc);
   } else {
-    snprintf(sub, sizeof sub, "%lu adv  /  %lu dropped  /  hold filter, save",
+    snprintf(sub, sizeof sub, "%lu adv  /  %lu dropped  /  hold to save",
              (unsigned long)(f ? f->total : 0), (unsigned long)bleCaptureDropped());
   }
   kit::header(inDetail ? "Advertising details" : "BLE capture", sub);
@@ -325,20 +325,8 @@ bool back() {
   return false;
 }
 void hold(int which) {
-  Feed *f = live;
-  if (!which) {
-    if (focused) { focused = false; if (f) f->cursor = f->top = 0; uiSystemNotice("Filter cleared"); return; }
-    if (!f || !f->size) return;
-    const int off = visibleOffset(f, f->cursor);
-    if (off < 0) return;
-    memcpy(focusAddr, f->at(off).addr, 6);
-    focused = true; f->cursor = f->top = 0;
-    char a[20]; addrText(a, sizeof a, focusAddr);
-    char m[40]; snprintf(m, sizeof m, "Filter %s", a);
-    uiSystemNotice(m);
-  } else {
-    saveToSd();
-  }
+  // Knob long-press saves to SD. (BOOT long-press is the global "home" gesture.)
+  if (!which) saveToSd();
 }
 } // namespace cap
 } // namespace
