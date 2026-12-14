@@ -16,6 +16,7 @@
 #include "storage.h"
 #include "apps.h"
 #include "attacks.h"
+#include "tools.h"
 #include "saver.h"
 #include "ui.h"
 
@@ -257,6 +258,7 @@ static const MenuItem BLE_SNIFF_ITEMS[] = {
     {"Company ID filter", "Search and save company IDs", ItemKind::App, &BLE_FILTER_APP, nullptr},
     {"Vendor summary", "Group addresses by vendor", ItemKind::App, &BLE_COMPANIES_APP, nullptr},
     {"Packet capture", "Save advertising as PCAP for Wireshark", ItemKind::App, &BLE_CAPTURE_APP, nullptr},
+    {"Find My tracker", "Range and direction to a tag", ItemKind::App, &TRACKER_SCAN_APP, nullptr},
 };
 static const Menu BLE_SNIFF_MENU = {"Sniffers", "Passive - listen only", BLE_SNIFF_ITEMS,
                                    COUNT(BLE_SNIFF_ITEMS), MenuLayout::NumberedList};
@@ -303,6 +305,13 @@ static const MenuItem RF_ITEMS[] = {
 };
 static const Menu RF_MENU = {"2.4 GHz", "NRF24  /  SPI3", RF_ITEMS, COUNT(RF_ITEMS), MenuLayout::Cards};
 
+// ================================================================== Tools
+static const MenuItem TOOLS_ITEMS[] = {
+    {"USB Rubber Ducky", "Payload UI (no HID yet)", ItemKind::App, &DUCKY_APP, ICON_FILE},
+    {"Find My beacon", "Make this device trackable", ItemKind::App, &FINDMY_APP, ICON_BLUETOOTH},
+};
+static const Menu TOOLS_MENU = {"Tools", "Utilities", TOOLS_ITEMS, COUNT(TOOLS_ITEMS)};
+
 // =============================================================== Settings
 static const MenuItem SETTINGS_ITEMS[] = {
     {"Display", "Brightness, theme, layout", ItemKind::Submenu, &DISPLAY_MENU, ICON_DISPLAY},
@@ -320,7 +329,7 @@ static const MenuItem MAIN_ITEMS[] = {
     {"WiFi", "Wireless networks", ItemKind::Submenu, &WIFI_MENU, ICON_WIFI},
     {"Bluetooth", "Bluetooth tools", ItemKind::Submenu, &BLE_MENU, ICON_BLUETOOTH},
     {"2.4 GHz", "NRF24 radios", ItemKind::Submenu, &RF_MENU, ICON_RADIO},
-    {"Tools", "Utilities", ItemKind::Placeholder, nullptr, ICON_TOOLS},
+    {"Tools", "Utilities", ItemKind::Submenu, &TOOLS_MENU, ICON_TOOLS},
     {"Files", "Browse the SD card", ItemKind::App, &FILES_APP, ICON_FOLDER},
     {"Settings", "Display, LED, storage", ItemKind::Submenu, &SETTINGS_MENU, ICON_SETTINGS},
 };

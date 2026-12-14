@@ -242,8 +242,8 @@ bool bleHostStart() {
   return hostReady.load();
 }
 
-bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
-                 bool connectable, uint16_t intervalMs) {
+static bool bleAdvStartImpl(const uint8_t *data, uint8_t len, const uint8_t addr[6],
+                            bool connectable, uint16_t intervalMs, bool exactAddr) {
   if (!bleHostStart()) return false;
   if (ble_gap_disc_active()) ble_gap_disc_cancel();
   if (ble_gap_adv_active()) ble_gap_adv_stop();
@@ -264,7 +264,7 @@ bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
   } else {
     for (int i = 0; i < 6; ++i) rnd[i] = (uint8_t)esp_random();
   }
-  rnd[0] &= 0xFE;                              // unicast
+  if (!exactAddr) rnd[0] &= 0xFE;              // unicast (skip for key-derived addrs)
   rnd[5] = (uint8_t)((rnd[5] & 0x3F) | 0xC0);  // static random
   const int arc = ble_hs_id_set_rnd(rnd);
   ble_gap_adv_params advp{};
@@ -293,6 +293,16 @@ bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
                   addr ? "target" : "random");
   ++starts;
   return true;
+}
+
+bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
+                 bool connectable, uint16_t intervalMs) {
+  return bleAdvStartImpl(data, len, addr, connectable, intervalMs, false);
+}
+
+bool bleAdvStartExact(const uint8_t *data, uint8_t len, const uint8_t addr[6],
+                      bool connectable, uint16_t intervalMs) {
+  return bleAdvStartImpl(data, len, addr, connectable, intervalMs, true);
 }
 
 void bleAdvStop() {
