@@ -189,6 +189,7 @@ void runBootChecks(bool firstBoot) {
   bootStep("SD card", "mounting");
   ok = storageMount();
   bootStepDone(ok ? BootState::Ok : BootState::Fail, storageInfo().desc);
+  if (ok) storageSetupFolders();   // ensure /usb/ducky (+ templates) exists
 
   bootStep("Controls", "checking");
   if (firstBoot) {

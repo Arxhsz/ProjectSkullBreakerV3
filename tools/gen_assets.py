@@ -216,14 +216,9 @@ def _inflate(pts, k):
 
 
 def icon_attack(pen):
-    # Wireless signal struck by a lightning bolt: a clean upward fan, cut by a
-    # gap so the bolt reads clearly over the arcs.
-    cx, cy = 50, 74
-    for r in (20, 36, 52):
-        pen.arc(cx, cy, r, 234, 306, w=8)
-    pen.dot(cx, cy, 7)
-    bolt = [(57, 18), (37, 55), (50, 55), (44, 86), (66, 45), (52, 45)]
-    pen.poly(_inflate(bolt, 3.4), fill=0)
+    # A single bold lightning bolt: reads instantly as "attack / zap" and stays
+    # crisp all the way down to the 20 px size.
+    bolt = [(60, 10), (30, 54), (48, 54), (40, 90), (72, 40), (52, 40)]
     pen.poly(bolt, fill=255)
 
 

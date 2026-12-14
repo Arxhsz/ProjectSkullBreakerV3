@@ -5,7 +5,7 @@ Use only with equipment and networks you own or have permission to test.
 
 ## Handoff
 
-Latest update (2026-12-14) - Jammer: WiFi all 1-14 band, BLE/BT plans, max PA per radio. Protokill: protocol picker incl. AirTag (2402/2426/2480) and WiFi all. BLE spoofer: one-shot device list incl. AirTag. S3 brownout reset disabled + CE parked at boot.
+Latest update (2026-12-14) - Tools: USB Rubber Ducky browses .txt DuckyScripts from /usb/ducky (+ windows/macos/linux templates) and types them over native USB HID; SD folders/templates created at boot and on format.
 
 Open hardware checks include the encoder model, one row per detent, direction and BOOT as Back. Check local edits with `git status -sb` before working.
 
