@@ -70,6 +70,12 @@ struct BleCapFrame {
 bool bleHostStart();
 bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
                  bool connectable, uint16_t intervalMs);
+// Like bleAdvStart but uses the address bytes exactly as given (only forcing
+// the static-random top bits of the MSB, which the controller requires). Use
+// when the address carries data, e.g. an OpenHaystack / Find My key, where
+// bleAdvStart's unicast-bit clearing would corrupt the key material.
+bool bleAdvStartExact(const uint8_t *data, uint8_t len, const uint8_t addr[6],
+                      bool connectable, uint16_t intervalMs);
 void bleAdvStop();
 bool bleAdvActive();
 bool bleCaptureBegin();
