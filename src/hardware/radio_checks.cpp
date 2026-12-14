@@ -21,6 +21,9 @@ constexpr RadioPins radios[] = {
 };
 
 bool wifiOk, bleOk, busReady, detected[3], slow[3];
+bool expected[3];        // modules present at boot: the ones a dropout matters for
+char radioFault[32] = ""; // persistent "up top" note while a module is missing
+uint32_t lastWatch = 0;
 }
 
 // Deselect every peripheral before the first display or storage transfer.
@@ -75,6 +78,7 @@ static void checkExternal(bool boot) {
     detected[i] = busReady && nrfProbe(radios[i].csn, 4000000);
     slow[i] = busReady && !detected[i] && nrfProbe(radios[i].csn, 1000000);
     detected[i] |= slow[i];
+    if (boot) expected[i] = detected[i]; // baseline: watch for these dropping out
     const char *result = !busReady ? "SPI3 init failed" : detected[i] ? "detected" : "not connected";
     if (boot) bootStepDone(!busReady ? BootState::Fail : detected[i] ? BootState::Ok : BootState::NotConnected, result);
     else Serial.printf("%s: %s\n", label, result);
@@ -98,6 +102,42 @@ void checkRadios(bool boot) {
   else Serial.printf("radio check: WiFi=%d BLE=%d\n", wifiOk, bleOk);
   checkExternal(boot);
 }
+
+// Called once per loop while awake. Re-probes the nRF24 modules on a slow
+// cadence, but only when the SPI3 radios are idle, so it cannot disturb an
+// active sniffer or transmitter. Updates detected[] (so a reconnect is picked
+// up too) and surfaces changes up top.
+void radioWatchTick() {
+  const uint32_t now = millis();
+  if (now - lastWatch < 4000) return;
+  lastWatch = now;
+  if (!busReady || rx24::busy()) return; // never touch the bus mid-operation
+  bool changed = false;
+  int lost = -1, back = -1;
+  for (int i = 0; i < 3; ++i) {
+    const bool present = nrfProbe(radios[i].csn, 4000000) ||
+                         nrfProbe(radios[i].csn, 1000000);
+    if (present != detected[i]) {
+      detected[i] = present;
+      changed = true;
+      if (expected[i]) { if (present) back = i; else lost = i; }
+    }
+  }
+  if (!changed) return;
+  int miss = 0, first = -1;
+  for (int i = 0; i < 3; ++i)
+    if (expected[i] && !detected[i]) { ++miss; if (first < 0) first = i; }
+  if (!miss) radioFault[0] = 0;
+  else if (miss == 1) snprintf(radioFault, sizeof radioFault, "NRF24 #%d offline", first + 1);
+  else snprintf(radioFault, sizeof radioFault, "%d NRF24s offline", miss);
+  char msg[32];
+  if (lost >= 0) snprintf(msg, sizeof msg, "NRF24 #%d disconnected", lost + 1);
+  else if (back >= 0) snprintf(msg, sizeof msg, "NRF24 #%d reconnected", back + 1);
+  else msg[0] = 0;
+  if (msg[0]) uiSystemNotice(msg);
+}
+
+const char *radioFaultText() { return radioFault[0] ? radioFault : nullptr; }
 
 namespace {
 void draw() {
@@ -199,6 +239,8 @@ void stop() {
   for (int k = 0; k < count; ++k) powerDown(used[k]);
   count = 0;
 }
+
+bool busy() { return count > 0; }
 
 // --- Transmit side: continuous-wave carrier (attacks) ---------------------
 // Register order and values mirror the recovered ESP32-BlueJammer firmware:

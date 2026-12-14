@@ -8,9 +8,12 @@ namespace usbDucky {
 bool begin();
 bool ready();
 
-// Type a DuckyScript .txt from the SD card. `status` is called with the
-// current line so the UI can show progress. BOOT aborts.
-bool runFile(const char *path, void (*status)(const char *msg) = nullptr);
+// True once a host has enumerated our HID interface (USB plugged in).
+bool hostConnected();
+
+// Type a DuckyScript .txt from the SD card. Waits for the USB host first.
+// `status` is called with the current line and progress 0..100. BOOT aborts.
+bool runFile(const char *path, void (*status)(const char *msg, int pct) = nullptr);
 void stop();
 
 } // namespace usbDucky

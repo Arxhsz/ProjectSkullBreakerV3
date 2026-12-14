@@ -69,24 +69,58 @@ void scan() {
   Serial.printf("ducky: %d scripts on SD\n", count);
 }
 
-void onStatus(const char *msg) {
-  snprintf(statusLine, sizeof statusLine, "%s", msg);
-  // Redraw + flush here: runFile blocks the UI loop.
+int progress = 0;
+
+void drawRun() {
   const kit::Pal &p = kit::pal();
-  kit::header(items[sel].name, "Typing over USB HID");
-  char num[40];
-  snprintf(num, sizeof num, "%.36s", statusLine);
-  rd::text(kit::fBody(), 16, kit::contentTop() + 12, num, p.text);
+  const bool usb = usbDucky::hostConnected();
+  // Clear the whole body BEFORE the header: this screen draws raw text/bars, so
+  // otherwise both the payload list and the previous header title bleed through.
+  // y 0..31 is the status bar (left intact); 443 is the footer divider.
+  rd::fillRect(0, 32, rd::W, 443 - 32, p.bg);
+  kit::header(items[sel].name, usb ? "USB connected  /  typing" : "Waiting for USB");
+  int y = kit::contentTop() + 8;
+
+  char pct[8];
+  snprintf(pct, sizeof pct, "%d%%", progress);
+  rd::text(kit::fBody(), 16, y, pct, usb ? p.text : p.text3);
+  rd::text(kit::fSmall(), rd::W - 150, y + 2,
+           usb ? "HID ready" : "Plug into target PC", usb ? (uint16_t)0x3DCA : (uint16_t)0xFDC4);
+
+  // Progress bar
+  const int barW = rd::W - 32;
+  y += kit::fBody().ascent + 8;
+  rd::fillRoundRect(16, y, barW, 18, 9, p.border);
+  const int fill = (barW - 4) * progress / 100;
+  if (fill > 2) rd::fillRoundRect(18, y + 2, fill, 14, 7, kit::accent());
+  y += 26;
+
+  // Current DuckyScript line (or the wait message).
+  char line[44];
+  snprintf(line, sizeof line, "%.40s", statusLine);
+  rd::text(kit::fSmall(), 16, y + 4, "LINE", p.text3);
+  rd::text(kit::fBody(), 16, y + 20, line, p.text);
   rd::text(kit::fSmall(), 16, kit::contentBottom() - 18, "BOOT stops", p.text3);
   kit::footer(nullptr, nullptr, true);
+}
+
+void onStatus(const char *msg, int pctv) {
+  snprintf(statusLine, sizeof statusLine, "%s", msg);
+  progress = pctv;
+  drawRun();          // runFile blocks the UI loop, so draw + flush here
   rd::flushAll();
 }
+
+bool usbWas = false;
 
 void enter() {
   sel = 0;
   top = 0;
   running = false;
+  progress = 0;
   statusLine[0] = 0;
+  usbDucky::begin();     // so the header can show connected / not plugged
+  usbWas = usbDucky::hostConnected();
   scan();
 }
 void leave() { if (running) usbDucky::stop(); }
@@ -102,23 +136,25 @@ void rowAt(int i, kit::Row &r) {
 }
 
 void draw() {
-  const kit::Pal &p = kit::pal();
-  if (running) {
-    kit::header(items[sel].name, "Typing over USB HID");
-    rd::text(kit::fBody(), 16, kit::contentTop() + 12, statusLine, p.text);
-    rd::text(kit::fSmall(), 16, kit::contentBottom() - 18, "BOOT stops", p.text3);
-    kit::footer(nullptr, nullptr, true);
-    return;
-  }
+  if (running) { drawRun(); return; }
   if (!count) {
     kit::message(ICON_FILE, "No payloads",
                  "Put DuckyScript .txt files in /usb/ducky", kit::accent());
     kit::footer(nullptr, nullptr, true);
     return;
   }
-  kit::header("USB Rubber Ducky", "DuckyScript .txt from SD");
+  kit::header("USB Rubber Ducky",
+              usbDucky::hostConnected() ? "USB ready  /  select to type"
+                                         : "Plug USB into target PC");
   kit::list(sel, top, count, rowAt);
   kit::footer("move", "run", true);
+}
+
+bool tick() {
+  if (running) return false;
+  const bool now = usbDucky::hostConnected();
+  if (now != usbWas) { usbWas = now; return true; }
+  return false;
 }
 
 void move(int steps) {
@@ -643,7 +679,7 @@ bool back() {
 
 } // namespace
 
-const AppSpec DUCKY_APP = {ducky::enter, ducky::leave, ducky::draw, nullptr,
+const AppSpec DUCKY_APP = {ducky::enter, ducky::leave, ducky::draw, ducky::tick,
                           ducky::move, ducky::select, ducky::back, nullptr, nullptr};
 
 const AppSpec FINDMY_APP = {findmy::enter, findmy::leave, findmy::draw, findmy::tick,

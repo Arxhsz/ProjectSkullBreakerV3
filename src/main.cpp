@@ -487,6 +487,7 @@ void loop() {
     sleepUntilInputOrStorage();
     return;
   }
+  radioWatchTick(); // periodic nRF24 presence check (idle-gated, non-destructive)
   ledTick();
   if (saverActive()) saverTick();
   else uiTick();
