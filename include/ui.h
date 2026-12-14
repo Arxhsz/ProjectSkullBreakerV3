@@ -111,6 +111,7 @@ void uiStorageChanged();       // SD mount state changed: refresh Files and show
 void uiBusy(const char *msg);  // full-screen "working" card, drawn and flushed now
 void uiAppRedraw();            // an app's state changed: redraw on the next tick
 bool uiKeepAwake();            // the open app wants the screen kept on
+bool uiBackTap();              // poll BOOT now (for long attack loops)
 
 // Provided by main.cpp
 int getBrightness();
