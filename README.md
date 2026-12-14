@@ -5,7 +5,7 @@ Use only with equipment and networks you own or have permission to test.
 
 ## Handoff
 
-Latest update (2026-12-13) - Best working jamming build: BlueJammer CW scheme (Chirp/Clean/Random), BLE 40 / BLE data 37 / BT 79 / BT+BLE 80, max PA on all 3 radios, Protokill protocol selector
+Latest update (2026-12-14) - Jammer: WiFi all 1-14 band, BLE/BT plans, max PA per radio. Protokill: protocol picker incl. AirTag (2402/2426/2480) and WiFi all. BLE spoofer: one-shot device list incl. AirTag. S3 brownout reset disabled + CE parked at boot.
 
 Open hardware checks include the encoder model, one row per detent, direction and BOOT as Back. Check local edits with `git status -sb` before working.
 
