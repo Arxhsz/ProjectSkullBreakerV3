@@ -199,6 +199,7 @@ static const ActionSpec RESTORE = {
 };
 static const MenuItem SYSTEM_ITEMS[] = {
     {"About", "Firmware and hardware", ItemKind::About, nullptr, ICON_ABOUT},
+    {"Run setup", "First-boot wizard again", ItemKind::App, &SETUP_WIZARD_APP, ICON_SYSTEM},
     {"Restart", "Reboot the device", ItemKind::Action, &RESTART, ICON_POWER},
     {"Restore defaults", "Reset every setting", ItemKind::Action, &RESTORE, ICON_RESTORE},
 };

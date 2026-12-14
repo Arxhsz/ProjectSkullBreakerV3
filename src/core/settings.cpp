@@ -2,6 +2,7 @@
 
 #include "settings.h"
 #include <Preferences.h>
+#include <string.h>
 #include "render.h"
 
 const Theme THEMES[THEME_COUNT] = {
@@ -29,6 +30,7 @@ const Settings SETTINGS_DEFAULTS = {
     /*timeout*/ 0, /*splash*/ 1, /*invert*/ 0, /*rotate*/ 0,
     /*ledOn*/ 1, /*ledColor*/ 0, /*ledBright*/ 120, /*ledEffect*/ LED_SOLID,
     /*saver*/ SAVER_SKULL, /*saverWait*/ 0, // 15 s
+    /*setupDone*/ 0, /*deviceName*/ "Skull Breaker",
 };
 
 Settings settings = SETTINGS_DEFAULTS;
@@ -57,6 +59,7 @@ static const Field FIELDS[] = {
     {"ledFx", &Settings::ledEffect, LED_EFFECT_COUNT},
     {"saver", &Settings::saver, SAVER_COUNT},
     {"saverWait", &Settings::saverWait, SAVER_WAIT_COUNT},
+    {"setupOK", &Settings::setupDone, 2},
 };
 
 bool settingsLoad() {
@@ -78,6 +81,10 @@ bool settingsLoad() {
       uint8_t old = p.getUChar("timeout", 0);
       settings.timeout = old == 0 ? 0 : (old + 1 < TIMEOUT_COUNT ? old + 1 : TIMEOUT_COUNT - 1);
     }
+    if (p.isKey("devname")) p.getString("devname", settings.deviceName, sizeof settings.deviceName);
+    // A device that already has saved settings but no setup flag is an existing
+    // unit: treat it as set up so the wizard only shows on a truly new device.
+    if (!p.isKey("setupOK")) settings.setupDone = 1;
     p.end();
   }
   if (settings.brightness < 8) settings.brightness = 8;
@@ -86,13 +93,14 @@ bool settingsLoad() {
 }
 
 void settingsSave() {
-  bool changed = false;
+  bool changed = strcmp(settings.deviceName, stored.deviceName) != 0;
   for (const Field &f : FIELDS) changed |= settings.*f.ptr != stored.*f.ptr;
   if (!changed) return;
   Preferences p;
   if (!p.begin(NS, false)) return;
   for (const Field &f : FIELDS)
     if (settings.*f.ptr != stored.*f.ptr) p.putUChar(f.key, settings.*f.ptr);
+  if (strcmp(settings.deviceName, stored.deviceName) != 0) p.putString("devname", settings.deviceName);
   p.end();
   stored = settings;
 }

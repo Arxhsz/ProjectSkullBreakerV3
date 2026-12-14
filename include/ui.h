@@ -94,6 +94,7 @@ struct Menu {
 extern const Menu MAIN_MENU; // src/ui/menus.cpp
 
 void uiBegin();
+void uiOpenApp(const AppSpec *a); // open a feature app programmatically (e.g. the setup wizard)
 void uiMove(int steps); // + = down / right
 void uiSelect();
 void uiBack();

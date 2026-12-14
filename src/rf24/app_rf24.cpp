@@ -664,7 +664,7 @@ void draw() {
   } else if (viewingSD) {
     snprintf(sub, sizeof sub, "SD import  /  %lu packets", (unsigned long)(f ? f->total : 0));
   } else {
-    snprintf(sub, sizeof sub, "%d RX  /  %lu pkts  /  hold filter, save", online,
+    snprintf(sub, sizeof sub, "%d RX  /  %lu pkts  /  hold to save", online,
              (unsigned long)(f ? f->total : 0));
   }
   kit::header(inDetail ? "Packet details" : "Packet feed", sub);
@@ -732,21 +732,8 @@ bool back() {
 // knob-hold = filter to the selected device address (hold again clears);
 // BOOT-hold = save the shown packets to SD as CSV + PCAP.
 void hold(int which) {
-  Feed *f = current();
-  if (!which) {
-    if (focused) { focused = false; if (f) f->cursor = f->top = 0; uiSystemNotice("Filter cleared"); return; }
-    if (!f || !f->size) return;
-    const int off = visibleOffset(f, f->cursor);
-    if (off < 0) return;
-    memcpy(focusAddr, f->at(off).addr, 5);
-    focused = true; f->cursor = f->top = 0;
-    char a[18]; addrText(a, sizeof a, focusAddr);
-    const char *v = vendorName(focusAddr);
-    char m[40]; snprintf(m, sizeof m, "Filter %s", v ? v : a);
-    uiSystemNotice(m);
-  } else {
-    saveToSd();
-  }
+  // Knob long-press saves to SD. (BOOT long-press is the global "home" gesture.)
+  if (!which) saveToSd();
 }
 }
 const AppSpec RF_FEED_APP = {packetFeed::enter, packetFeed::leave, packetFeed::draw,

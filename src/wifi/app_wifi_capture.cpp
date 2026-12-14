@@ -227,7 +227,7 @@ void draw() {
     const char *v = vendorName(focusAddr);
     snprintf(sub, sizeof sub, "Filter %s  /  %d shown  /  hold clears", v ? v : a, vc);
   } else {
-    snprintf(sub, sizeof sub, "%lu frames  /  %lu dropped  /  hold filter, save",
+    snprintf(sub, sizeof sub, "%lu frames  /  %lu dropped  /  hold to save",
              (unsigned long)(f ? f->total : 0), (unsigned long)sniffCaptureDropped());
   }
   kit::header(inDetail ? "Frame details" : "Packet capture", sub);
@@ -293,21 +293,8 @@ bool back() {
   return false;
 }
 void hold(int which) {
-  Feed *f = live;
-  if (!which) {
-    if (focused) { focused = false; if (f) f->cursor = f->top = 0; uiSystemNotice("Filter cleared"); return; }
-    if (!f || !f->size) return;
-    const int off = visibleOffset(f, f->cursor);
-    if (off < 0) return;
-    memcpy(focusAddr, f->at(off).a2, 6);
-    focused = true; f->cursor = f->top = 0;
-    char a[20]; macText(a, sizeof a, focusAddr);
-    const char *v = vendorName(focusAddr);
-    char m[40]; snprintf(m, sizeof m, "Filter %s", v ? v : a);
-    uiSystemNotice(m);
-  } else {
-    saveToSd();
-  }
+  // Knob long-press saves to SD. (BOOT long-press is the global "home" gesture.)
+  if (!which) saveToSd();
 }
 } // namespace capture
 } // namespace
