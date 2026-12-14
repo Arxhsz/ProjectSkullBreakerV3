@@ -17,6 +17,8 @@
 //   B              -> switch serial to 921600 baud until reset (faster dumps)
 
 #include <Arduino.h>
+#include <esp_system.h>
+#include "soc/rtc_cntl_struct.h"
 #include <SPI.h>
 #include "fuel_gauge.h"
 #include "radio_checks.h"
@@ -286,10 +288,24 @@ void fatal(const char *msg) {
 }
 
 void setup() {
+  // Park all three PA modules first: a floating CE can leave them transmitting
+  // at power-on, and 3x +27 dBm at boot collapses a weak supply.
+  pinMode(PIN_NRF1_CE, OUTPUT); digitalWrite(PIN_NRF1_CE, LOW);
+  pinMode(PIN_NRF2_CE, OUTPUT); digitalWrite(PIN_NRF2_CE, LOW);
+  pinMode(PIN_NRF3_CE, OUTPUT); digitalWrite(PIN_NRF3_CE, LOW);
+  pinMode(PIN_NRF1_CSN, OUTPUT); digitalWrite(PIN_NRF1_CSN, HIGH);
+  pinMode(PIN_NRF2_CSN, OUTPUT); digitalWrite(PIN_NRF2_CSN, HIGH);
+  pinMode(PIN_NRF3_CSN, OUTPUT); digitalWrite(PIN_NRF3_CSN, HIGH);
   prepareSpiPins();
   Serial.begin(115200);
   delay(200);
-  Serial.printf("\nProject Skull Breaker v3 [boot %lu]\n", (unsigned long)millis());
+  Serial.printf("\nProject Skull Breaker v3 [boot %lu] reset=%d\n",
+                (unsigned long)millis(), (int)esp_reset_reason());
+  // Three E01-2G4M27D modules at max PA sag the 3V3 rail during TX, and the
+  // ESP32-S3 brownout reset then reboots the board mid-attack (reset=9). On the
+  // S3 the reset enable is RTCCNTL.brown_out.rst_ena - clear it and keep the
+  // detector's interrupt only.
+  RTCCNTL.brown_out.rst_ena = 0;
 
   settingsFound = settingsLoad();
   ledcAttach(PIN_TFT_BL, BL_PWM_FREQ_HZ, BL_PWM_RESOLUTION_BITS);
