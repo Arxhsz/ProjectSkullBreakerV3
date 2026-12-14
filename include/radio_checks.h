@@ -3,11 +3,19 @@
 void prepareSpiPins();
 void checkRadios(bool boot);
 
+// Periodic, non-destructive nRF24 presence check. Call once per loop; it
+// self-throttles and only probes when the radios are idle, so it never
+// disturbs active sniffing or transmitting. Posts a notice up top on a change
+// and keeps a persistent note while a module that booted connected is missing.
+void radioWatchTick();
+const char *radioFaultText(); // persistent status-bar note, or nullptr
+
 #include <stdint.h>
 namespace rx24 {
 constexpr int channels = 126;
 int start();
 void stop();
+bool busy(); // true while a receiver, sniffer, carrier or flood is active
 using HitHandler = void (*)(int channel, int radio, uint32_t now);
 void sample(uint16_t *hits, uint16_t *counts, HitHandler onHit = nullptr);
 

@@ -5,6 +5,7 @@
 #include <strings.h>
 #include "USB.h"
 #include "USBHIDKeyboard.h"
+#include "tusb.h"
 #include "ui.h"
 
 namespace usbDucky {
@@ -134,24 +135,55 @@ bool begin() {
 
 bool ready() { return started; }
 
+bool hostConnected() { return started && tud_mounted(); }
+
 void stop() { stopReq = true; }
 
-bool runFile(const char *path, void (*status)(const char *msg)) {
+bool runFile(const char *path, void (*status)(const char *msg, int pct)) {
   if (!path || !path[0]) return false;
   begin();
   stopReq = false;
+
+  // Wait for the target PC to enumerate us. Show it on screen and keep the
+  // radios idle until then, like Flipper's "waiting for USB" state.
+  if (!tud_mounted()) {
+    if (status) status("Plug USB into target", 0);
+    const uint32_t t0 = millis();
+    while (!tud_mounted() && !stopReq && millis() - t0 < 120000) {
+      delay(100);
+      if (uiBackTap()) stopReq = true;
+    }
+    if (stopReq) { if (status) status("Stopped", 0); return true; }
+  }
+
+  // Count lines first so progress can be shown as a percentage.
+  int total = 0;
+  {
+    File c = SD.open(path);
+    if (c) {
+      char tmp[220];
+      while (c.available()) {
+        size_t n = c.readBytesUntil('\n', tmp, sizeof tmp - 1);
+        if (n) ++total;
+      }
+      c.close();
+    }
+  }
+  if (total < 1) total = 1;
+
   File f = SD.open(path);
   if (!f) { Serial.printf("ducky: open %s failed\n", path); return false; }
 
   char line[220];
   char last[220] = {};
-  int lastRepeat = 0;
-  if (status) status("Running");
+  int lineNo = 0;
+  if (status) status("Typing", 0);
   while (f.available() && !stopReq) {
     size_t n = f.readBytesUntil('\n', line, sizeof line - 1);
     line[n] = 0;
     if (!n) continue;
-    if (status) status(line);
+    ++lineNo;
+    if (status) status(line, (lineNo * 100) / total);
     int repeat = 0;
     char work[220];
     strncpy(work, line, sizeof work - 1);
@@ -174,7 +206,7 @@ bool runFile(const char *path, void (*status)(const char *msg)) {
   }
   f.close();
   kbd.releaseAll();
-  if (status) status(stopReq ? "Stopped" : "Done");
+  if (status) status(stopReq ? "Stopped" : "Done", stopReq ? (lineNo * 100) / total : 100);
   return true;
 }
 

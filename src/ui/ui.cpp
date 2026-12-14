@@ -14,6 +14,7 @@
 #include "settings.h"
 #include "storage.h"
 #include "ui_kit.h"
+#include "radio_checks.h"
 
 namespace {
 using rd::hex;
@@ -281,21 +282,28 @@ void statusBar() {
   rd::mask(sdIcon, logoX + LOGO_SMALL.w + 11, cy - sdIcon.h / 2, sdCol);
   battery(W - 14, cy, p.text2, FONT_SMALL);
   const int remaining = sleepRemainingSeconds();
-  if (systemMsg[0] || (remaining > 0 && remaining <= 5)) {
+  const char *fault = radioFaultText();
+  const bool sleepSoon = remaining > 0 && remaining <= 5;
+  if (systemMsg[0] || sleepSoon || fault) {
     // Reserve space for 100%, the battery and the charging bolt.
     const int left = logoX + LOGO_SMALL.w + 11 + sdIcon.w + 8;
     const int right = W - 14 - 24 - 15 - 6 - rd::textWidth(FONT_SMALL, "100%") - 8;
     char buf[32];
     char countdown[24];
     snprintf(countdown, sizeof countdown, "Sleep in %ds", remaining);
+    // Priority: a transient system notice, then the sleep countdown, then the
+    // persistent radio-fault note.
+    const char *base = systemMsg[0] ? systemMsg : sleepSoon ? countdown : fault;
     const int room = 2 * min(W / 2 - left, right - W / 2);
-    const char *text = fit(FONT_SMALL, systemMsg[0] ? systemMsg : countdown, room - 16, buf, sizeof buf);
+    const char *text = fit(FONT_SMALL, base, room - 16, buf, sizeof buf);
     const int width = (rd::textWidth(FONT_SMALL, text) + 17) & ~1;
     const uint8_t alpha = systemMsg[0] ? noticeAlpha : 255;
     const uint16_t fill = rd::blend(p.surfSel, bar, alpha);
+    const bool warn = !systemMsg[0] && !sleepSoon && fault;
+    const uint16_t tcol = warn ? hex(0xFF657D) : p.text;
     rd::fillRoundRect((W - width) / 2, cy - 11, width, 22, 11, fill);
     rd::textCentered(FONT_SMALL, W / 2, cy - rd::lineHeight(FONT_SMALL) / 2,
-                     text, rd::blend(p.text, fill, alpha));
+                     text, rd::blend(tcol, fill, alpha));
   }
 }
 
