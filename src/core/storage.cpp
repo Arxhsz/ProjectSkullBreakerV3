@@ -289,6 +289,8 @@ const char *const STORAGE_FOLDERS[] = {
     "/nrf24",     "/nrf24/scans",     "/nrf24/captures",
     "/tools",     "/logs",
     "/system",    "/system/config",   "/system/themes",
+    "/usb",       "/usb/ducky",
+    "/usb/ducky/windows", "/usb/ducky/macos", "/usb/ducky/linux",
 };
 const int STORAGE_FOLDER_COUNT = sizeof(STORAGE_FOLDERS) / sizeof(STORAGE_FOLDERS[0]);
 
@@ -304,6 +306,33 @@ static const char README[] =
     "\r\n"
     "Created by Settings > Storage. Safe to recreate: existing files are kept.\r\n";
 
+// DuckyScript starter payloads (one per OS). Written only when missing, so a
+// user's own edits are never overwritten.
+static void writeTemplate(const char *path, const char *body) {
+  if (SD.exists(path)) return;
+  File f = SD.open(path, FILE_WRITE);
+  if (!f) return;
+  f.write((const uint8_t *)body, strlen(body));
+  f.close();
+}
+
+static void writeDuckyTemplates() {
+  writeTemplate("/usb/ducky/windows/hello.txt",
+                "DELAY 800\r\nSTRING Hello from Skull Breaker\r\nENTER\r\n");
+  writeTemplate("/usb/ducky/windows/notepad.txt",
+                "GUI r\r\nDELAY 600\r\nSTRING notepad\r\nENTER\r\nDELAY 800\r\n"
+                "STRING Ducky payload ran.\r\n");
+  writeTemplate("/usb/ducky/macos/hello.txt",
+                "DELAY 800\r\nSTRING Hello from Skull Breaker\r\nENTER\r\n");
+  writeTemplate("/usb/ducky/macos/spotlight.txt",
+                "GUI SPACE\r\nDELAY 600\r\nSTRING Notes\r\nENTER\r\nDELAY 900\r\n"
+                "STRING Ducky payload ran.\r\n");
+  writeTemplate("/usb/ducky/linux/hello.txt",
+                "DELAY 800\r\nSTRING Hello from Skull Breaker\r\nENTER\r\n");
+  writeTemplate("/usb/ducky/linux/terminal.txt",
+                "CTRL ALT t\r\nDELAY 900\r\nSTRING uname -a\r\nENTER\r\n");
+}
+
 int storageSetupFolders() {
   if (!info.mounted) return -1;
   int made = 0;
@@ -317,6 +346,7 @@ int storageSetupFolders() {
     f.write((const uint8_t *)README, sizeof README - 1);
     f.close();
   }
+  writeDuckyTemplates();
   info.used = SD.usedBytes();
   Serial.printf("SD: folders ready (%d created)\n", made);
   return made;

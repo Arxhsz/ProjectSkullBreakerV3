@@ -25,87 +25,118 @@
 #include "render.h"
 #include "ble_sniff.h"
 #include "storage.h"
+#include "usb_ducky.h"
 
 namespace {
 
 // ===================================================== USB Rubber Ducky (UI)
 namespace ducky {
 
-struct Payload {
-  const char *name;
-  const char *target;
-  const char *lines[6]; // DuckyScript preview, nullptr-terminated
-};
-
-const Payload PAYLOADS[] = {
-    {"Type a message", "Any OS",
-     {"DELAY 500", "STRING Hello from Skull Breaker", "ENTER", nullptr}},
-    {"Open Notepad", "Windows",
-     {"GUI r", "DELAY 300", "STRING notepad", "ENTER", nullptr}},
-    {"Open a URL", "Windows",
-     {"GUI r", "DELAY 300", "STRING https://example.com", "ENTER", nullptr}},
-    {"Lock the screen", "Windows",
-     {"GUI l", nullptr}},
-    {"Spotlight search", "macOS",
-     {"GUI SPACE", "DELAY 300", "STRING Notes", "ENTER", nullptr}},
-    {"Terminal", "macOS",
-     {"GUI SPACE", "DELAY 300", "STRING Terminal", "ENTER", "DELAY 500", nullptr}},
-};
-const int PCOUNT = (int)(sizeof(PAYLOADS) / sizeof(PAYLOADS[0]));
-
+// DuckyScript browser: every .txt under /usb/ducky (and its per-OS folders).
+// Select one to type it over native USB HID. BOOT stops a running script.
+struct Item { char name[36]; char path[80]; };
+constexpr int MAX_ITEMS = 32;
+Item items[MAX_ITEMS];
+int count = 0;
 int sel = 0, top = 0;
-bool preview = false;
+bool running = false;
+char statusLine[44] = {};
 
-void enter() { sel = 0; top = 0; preview = false; }
-void leave() {}
+void scan() {
+  count = 0;
+  static const char *DIRS[] = {"/usb/ducky", "/usb/ducky/windows",
+                               "/usb/ducky/macos", "/usb/ducky/linux"};
+  for (unsigned d = 0; d < sizeof(DIRS) / sizeof(DIRS[0]); ++d) {
+    File dir = SD.open(DIRS[d]);
+    if (!dir || !dir.isDirectory()) continue;
+    for (File f = dir.openNextFile(); f && count < MAX_ITEMS; f = dir.openNextFile()) {
+      if (!f.isDirectory()) {
+        const char *n = f.name();
+        const char *slash = strrchr(n, '/');
+        if (slash) n = slash + 1;
+        const int len = (int)strlen(n);
+        if (len > 4 && !strcasecmp(n + len - 4, ".txt") && strlen(n) < sizeof items[0].name) {
+          snprintf(items[count].name, sizeof items[0].name, "%s", n);
+          snprintf(items[count].path, sizeof items[0].path, "%s/%s", DIRS[d], n);
+          ++count;
+        }
+      }
+      f.close();
+    }
+    dir.close();
+  }
+  if (sel >= count) sel = count ? count - 1 : 0;
+  Serial.printf("ducky: %d scripts on SD\n", count);
+}
+
+void onStatus(const char *msg) {
+  snprintf(statusLine, sizeof statusLine, "%s", msg);
+  // Redraw + flush here: runFile blocks the UI loop.
+  const kit::Pal &p = kit::pal();
+  kit::header(items[sel].name, "Typing over USB HID");
+  char num[40];
+  snprintf(num, sizeof num, "%.36s", statusLine);
+  rd::text(kit::fBody(), 16, kit::contentTop() + 12, num, p.text);
+  rd::text(kit::fSmall(), 16, kit::contentBottom() - 18, "BOOT stops", p.text3);
+  kit::footer(nullptr, nullptr, true);
+  rd::flushAll();
+}
+
+void enter() {
+  sel = 0;
+  top = 0;
+  running = false;
+  statusLine[0] = 0;
+  scan();
+}
+void leave() { if (running) usbDucky::stop(); }
 
 void rowAt(int i, kit::Row &r) {
   r.icon = ICON_FILE;
-  r.label = PAYLOADS[i].name;
-  r.sub = PAYLOADS[i].target;
+  r.label = items[i].name;
+  const char *sub = strstr(items[i].path, "/windows/") ? "Windows"
+                  : strstr(items[i].path, "/macos/")   ? "macOS"
+                  : strstr(items[i].path, "/linux/")   ? "Linux" : "DuckyScript";
+  r.sub = sub;
   r.trail = kit::TR_CHEVRON;
 }
 
 void draw() {
-  if (!preview) {
-    kit::header("USB Rubber Ducky", "Interface only  /  nothing is typed");
-    kit::list(sel, top, PCOUNT, rowAt);
-    kit::footer("move", "preview", true);
+  const kit::Pal &p = kit::pal();
+  if (running) {
+    kit::header(items[sel].name, "Typing over USB HID");
+    rd::text(kit::fBody(), 16, kit::contentTop() + 12, statusLine, p.text);
+    rd::text(kit::fSmall(), 16, kit::contentBottom() - 18, "BOOT stops", p.text3);
+    kit::footer(nullptr, nullptr, true);
     return;
   }
-  const Payload &p = PAYLOADS[sel];
-  kit::header(p.name, "DuckyScript preview");
-  const kit::Pal &pl = kit::pal();
-
-  int y = kit::contentTop() + 6;
-  // Banner: this is a mockup, no HID output.
-  rd::fillRoundRect(12, y, rd::W - 24, 40, 8, pl.surf);
-  rd::text(kit::fSmall(), 22, y + 7, "Interface only", kit::ink());
-  rd::text(kit::fSmall(), 22, y + 7 + kit::fSmall().ascent + 4,
-           "Not wired to USB HID — no keystrokes sent.", pl.text2);
-  y += 52;
-
-  const int lh = kit::fBody().ascent + kit::fBody().descent + 6;
-  for (int i = 0; i < 6 && p.lines[i]; ++i) {
-    char num[6];
-    snprintf(num, sizeof num, "%d", i + 1);
-    rd::text(kit::fSmall(), 18, y + 2, num, pl.text3);
-    rd::text(kit::fBody(), 44, y, p.lines[i], pl.text);
-    y += lh;
-    if (y > kit::contentBottom() - lh) break;
+  if (!count) {
+    kit::message(ICON_FILE, "No payloads",
+                 "Put DuckyScript .txt files in /usb/ducky", kit::accent());
+    kit::footer(nullptr, nullptr, true);
+    return;
   }
-  kit::footer(nullptr, nullptr, true);
+  kit::header("USB Rubber Ducky", "DuckyScript .txt from SD");
+  kit::list(sel, top, count, rowAt);
+  kit::footer("move", "run", true);
 }
 
 void move(int steps) {
-  if (preview) return;
-  sel = constrain(sel + steps, 0, PCOUNT - 1);
+  if (running || !count) return;
+  sel = constrain(sel + steps, 0, count - 1);
 }
 void select() {
-  if (!preview) preview = true;
+  if (running || !count) return;
+  running = true;
+  statusLine[0] = 0;
+  uiAppRedraw();
+  usbDucky::begin();
+  usbDucky::runFile(items[sel].path, onStatus);
+  running = false;
+  uiAppRedraw();
 }
 bool back() {
-  if (preview) { preview = false; return true; }
+  if (running) { usbDucky::stop(); return true; }
   return false;
 }
 } // namespace ducky

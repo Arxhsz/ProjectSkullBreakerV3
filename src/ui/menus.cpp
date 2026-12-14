@@ -307,7 +307,7 @@ static const Menu RF_MENU = {"2.4 GHz", "NRF24  /  SPI3", RF_ITEMS, COUNT(RF_ITE
 
 // ================================================================== Tools
 static const MenuItem TOOLS_ITEMS[] = {
-    {"USB Rubber Ducky", "Payload UI (no HID yet)", ItemKind::App, &DUCKY_APP, ICON_FILE},
+    {"USB Rubber Ducky", "Run DuckyScript .txt from SD", ItemKind::App, &DUCKY_APP, ICON_FILE},
     {"Find My beacon", "Make this device trackable", ItemKind::App, &FINDMY_APP, ICON_BLUETOOTH},
 };
 static const Menu TOOLS_MENU = {"Tools", "Utilities", TOOLS_ITEMS, COUNT(TOOLS_ITEMS)};
