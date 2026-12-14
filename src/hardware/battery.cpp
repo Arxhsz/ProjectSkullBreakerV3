@@ -67,7 +67,7 @@ bool refresh() {
   const bool changed = next.state != reading.state || next.percent != reading.percent ||
       next.millivolts != reading.millivolts || next.rateTenths != reading.rateTenths;
   if (next.state != reading.state)
-    Serial.printf("fuel: %s\n", next.state == GaugeState::Ready ? "MAX17048 reading" :
+    Serial.printf("fuel: %s\r\n", next.state == GaugeState::Ready ? "MAX17048 reading" :
         next.state == GaugeState::NoReading ? "no valid cell reading" : "MAX17048 unavailable");
   if (next.state != GaugeState::Ready) {
     minMv = maxMv = 0;
@@ -105,7 +105,7 @@ bool chargerInputChanged() {
 }
 
 void fuelGaugeReport() {
-  Serial.printf("fuel: version=0x%04x state=%s mV=%u SOC=%u%% trend=%+.1f%%/h USB-sense=%s\n",
+  Serial.printf("fuel: version=0x%04x state=%s mV=%u SOC=%u%% trend=%+.1f%%/h USB-sense=%s\r\n",
       unsigned(lastVersion), reading.state == GaugeState::Ready ? "ready" :
       reading.state == GaugeState::NoReading ? "invalid" : "unavailable",
       unsigned(reading.millivolts), unsigned(reading.percent), reading.rateTenths / 10.0,

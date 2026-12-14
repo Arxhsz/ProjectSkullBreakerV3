@@ -68,7 +68,7 @@ bool storageMount() {
     info.probe = probeSdRaw();
     mountFailedWithCard = info.probe == 0x01;
     snprintf(info.desc, sizeof info.desc, info.probe == 0x01 ? "card not FAT32" : "no card / wiring");
-    Serial.printf("SD: mount failed, raw probe 0x%02X\n", info.probe);
+    Serial.printf("SD: mount failed, raw probe 0x%02X\r\n", info.probe);
     return false;
   }
   const char *type = "SD";
@@ -85,7 +85,7 @@ bool storageMount() {
   char size[16];
   formatBytes(SD.cardSize(), size, sizeof size);
   snprintf(info.desc, sizeof info.desc, "%s %s", type, size);
-  Serial.printf("SD: mounted, %s, used %llu of %llu (%lu ms)\n", info.desc, info.used,
+  Serial.printf("SD: mounted, %s, used %llu of %llu (%lu ms)\r\n", info.desc, info.used,
                 info.total, (unsigned long)(millis() - t0));
   return true;
 }
@@ -339,7 +339,7 @@ int storageSetupFolders() {
   for (int i = 0; i < STORAGE_FOLDER_COUNT; i++) {
     if (SD.exists(STORAGE_FOLDERS[i])) continue;
     if (SD.mkdir(STORAGE_FOLDERS[i])) made++;
-    else Serial.printf("SD: mkdir %s failed\n", STORAGE_FOLDERS[i]);
+    else Serial.printf("SD: mkdir %s failed\r\n", STORAGE_FOLDERS[i]);
   }
   File f = SD.open("/README.txt", FILE_WRITE); // FILE_WRITE truncates: always current
   if (f) {

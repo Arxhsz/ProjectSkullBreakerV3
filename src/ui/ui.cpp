@@ -982,7 +982,7 @@ void uiTick() {
   const uint32_t t0 = micros();
   render();
   --framesToTime;
-  Serial.printf("ui: render + flush %lu us\n", (unsigned long)(micros() - t0));
+  Serial.printf("ui: render + flush %lu us\r\n", (unsigned long)(micros() - t0));
 }
 
 void uiTimeFrames() { framesToTime = 20; }

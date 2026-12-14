@@ -286,7 +286,7 @@ void splashPlay() {
     if (t >= SPLASH_TOTAL_MS) break;
   }
   const uint32_t dt = millis() - t0;
-  Serial.printf("splash: %d frames in %lu ms (%.1f fps)\n", frames, (unsigned long)dt,
+  Serial.printf("splash: %d frames in %lu ms (%.1f fps)\r\n", frames, (unsigned long)dt,
                 frames * 1000.f / dt);
 }
 
@@ -308,7 +308,7 @@ void bootStep(const char *label, const char *working) {
   stepStart = millis();
   drawLog(stepStart);
   rd::flush();
-  Serial.printf("boot: %s ...\n", label);
+  Serial.printf("boot: %s ...\r\n", label);
 }
 
 void bootStepDone(BootState s, const char *value, uint32_t minMs) {
@@ -328,7 +328,7 @@ void bootStepDone(BootState s, const char *value, uint32_t minMs) {
   drawProgress();
   rd::flush();
   static const char *names[] = {"..", "OK", "FAIL", "NC"};
-  Serial.printf("boot: [%s] %s %s\n", names[(int)s], L.label, value);
+  Serial.printf("boot: [%s] %s %s\r\n", names[(int)s], L.label, value);
 }
 
 int bootFinish() {
@@ -340,7 +340,7 @@ int bootFinish() {
   drawLog(millis());
   drawProgress();
   rd::flush();
-  Serial.printf("boot: %s\n", summary);
+  Serial.printf("boot: %s\r\n", summary);
   return failures;
 }
 
