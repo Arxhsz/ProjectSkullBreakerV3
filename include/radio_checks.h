@@ -14,7 +14,7 @@ void sample(uint16_t *hits, uint16_t *counts, HitHandler onHit = nullptr);
 // Receive-only pseudo-promiscuous capture of real Enhanced ShockBurst
 // (nRF24 ESB) frames. Hardware CRC is disabled and every candidate is
 // validated in software against its own CRC-16, so only genuine over-the-air
-// packets are reported. No transmit path exists.
+// packets are reported. The attack carrier TX path is separate, below.
 struct Frame {
   uint8_t radio;        // receiver index 0-2 that heard it
   uint8_t channel;      // 0-125 (2400 + channel MHz)
@@ -26,6 +26,24 @@ struct Frame {
 };
 using FrameHandler = void (*)(const Frame &);
 int startSniffer();
+// Transmit-side (attacks). CW carrier follows the ESP32-BlueJammer sequence
+// recovered from its .bin: 1 Mbps, max PA, CONT_WAVE + PLL_LOCK, CE gated.
+// The bus stays SPI3; only CE/CSN differ per radio. No RX is active here.
+int startCarrierTx();
+void setCarrierChannel(int radio, uint8_t channel, bool chirp = true);
+// Widen the CW carrier to 2 Mbps GFSK (better match for BLE's 2 MHz channels).
+void setCarrierRate2M();
+// BlueJammer's exact CW value: CONT_WAVE|PLL_LOCK|1 Mbps|max PA (0x97).
+void setCarrierRate1M();
+int carrierRadio(int slot); // physical 0-2 for a live TX slot, or -1
+void stopCarrierTx();
+// Packet TX (packet flood / MouseJack inject). Both use the normal ESB
+// packet engine, not CONT_WAVE, and leave the radio in TX mode.
+int startPacketFlood(int radio, uint8_t channel, const uint8_t *payload, uint8_t len);
+void stopPacketFlood();
+bool sendEsb(int radio, uint8_t channel, const uint8_t addr[5],
+             const uint8_t *payload, uint8_t len);
+
 void pollSniffer(FrameHandler handler);
 
 // Exposed for host testing: reconstruct and CRC-validate one 32-byte capture.

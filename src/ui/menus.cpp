@@ -1,4 +1,4 @@
-// Project Skull Breaker v3 — MENU LAYOUT. Edit this file to change menus.
+﻿// Project Skull Breaker v3 â€” MENU LAYOUT. Edit this file to change menus.
 //
 // Each entry: { label, subtitle, kind, ref, icon }   (see include/ui.h)
 //   - Feature slot:  { "Name", "Short line", ItemKind::Placeholder, nullptr, ICON_xxx }
@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "storage.h"
 #include "apps.h"
+#include "attacks.h"
 #include "saver.h"
 #include "ui.h"
 
@@ -203,10 +204,10 @@ static const MenuItem SYSTEM_ITEMS[] = {
 static const Menu SYSTEM_MENU = {"System", "Device and firmware", SYSTEM_ITEMS, COUNT(SYSTEM_ITEMS)};
 
 // =================================================================== WiFi
-// Two clearly separate sections (like Marauder / SB v1-v2): SNIFFERS are
-// passive, listen-only tools; ATTACKS are UI mockups only — no transmit
-// code exists behind them (see AGENTS.md scope). ItemKind::AttackStub
-// draws the red "interface only, does not transmit" screen.
+// Two clearly separate sections: SNIFFERS are passive, listen-only tools;
+// ATTACKS drive real TX (raw 802.11, BLE advertising, or nRF24) and are
+// intended for authorized equipment/networks only.
+
 
 static const MenuItem WIFI_SNIFF_ITEMS[] = {
     {"Scan networks", "Nearby access points", ItemKind::App, &WIFI_SCAN_APP, ICON_WIFI},
@@ -226,23 +227,24 @@ static const MenuItem WIFI_SNIFF_ITEMS[] = {
 static const Menu WIFI_SNIFF_MENU = {"Sniffers", "Passive - listen only", WIFI_SNIFF_ITEMS,
                                      COUNT(WIFI_SNIFF_ITEMS), MenuLayout::NumberedList};
 
-// All AttackStub: menu + screen only, nothing transmits.
+// Full interface previews (src/apps/app_attacks.cpp): overview -> target picker ->
+// config -> armed readout. None transmit; there is no TX path behind them.
 static const MenuItem WIFI_ATTACK_ITEMS[] = {
-    {"Beacon spam", "Flood fake network names", ItemKind::AttackStub, nullptr, ICON_RADIO},
-    {"Rickroll beacon", "Joke SSID broadcast", ItemKind::AttackStub, nullptr, ICON_RADIO},
-    {"Deauth flood", "Disconnect frames", ItemKind::AttackStub, nullptr, ICON_ABOUT},
-    {"Probe flood", "Mass probe requests", ItemKind::AttackStub, nullptr, ICON_WIFI},
-    {"Evil twin", "Clone a nearby AP", ItemKind::AttackStub, nullptr, ICON_LAYOUT},
-    {"Evil portal", "Captive-portal page", ItemKind::AttackStub, nullptr, ICON_SYSTEM},
-    {"Karma", "Answer probe requests", ItemKind::AttackStub, nullptr, ICON_THEME},
-    {"Channel switch", "Channel-switch frames", ItemKind::AttackStub, nullptr, ICON_MODE},
+    {"Beacon spam", "Flood fake network names", ItemKind::App, &ATK_BEACON_SPAM, ICON_RADIO},
+    {"Rickroll beacon", "Joke SSID broadcast", ItemKind::App, &ATK_RICKROLL, ICON_RADIO},
+    {"Deauth flood", "Disconnect frames", ItemKind::App, &ATK_DEAUTH, ICON_ABOUT},
+    {"Probe flood", "Mass probe requests", ItemKind::App, &ATK_PROBE_FLOOD, ICON_WIFI},
+    {"Evil twin", "Clone a nearby AP", ItemKind::App, &ATK_EVIL_TWIN, ICON_LAYOUT},
+    {"Evil portal", "Captive-portal page", ItemKind::App, &ATK_EVIL_PORTAL, ICON_SYSTEM},
+    {"Karma", "Answer probe requests", ItemKind::App, &ATK_KARMA, ICON_THEME},
+    {"Channel switch", "Channel-switch frames", ItemKind::App, &ATK_CHAN_SWITCH, ICON_MODE},
 };
-static const Menu WIFI_ATTACK_MENU = {"Attacks", "Interface only - inert", WIFI_ATTACK_ITEMS,
+static const Menu WIFI_ATTACK_MENU = {"Attacks", "Transmit - authorized use", WIFI_ATTACK_ITEMS,
                                       COUNT(WIFI_ATTACK_ITEMS), MenuLayout::NumberedList};
 
 static const MenuItem WIFI_ITEMS[] = {
     {"Sniffers", "Listen-only tools", ItemKind::Submenu, &WIFI_SNIFF_MENU, ICON_RADIO},
-    {"Attacks", "Interface previews", ItemKind::Submenu, &WIFI_ATTACK_MENU, ICON_ATTACK},
+    {"Attacks", "Transmit - authorized", ItemKind::Submenu, &WIFI_ATTACK_MENU, ICON_ATTACK},
 };
 static const Menu WIFI_MENU = {"WiFi", "2.4 GHz networks", WIFI_ITEMS, COUNT(WIFI_ITEMS), MenuLayout::Cards};
 
@@ -259,19 +261,19 @@ static const MenuItem BLE_SNIFF_ITEMS[] = {
 static const Menu BLE_SNIFF_MENU = {"Sniffers", "Passive - listen only", BLE_SNIFF_ITEMS,
                                    COUNT(BLE_SNIFF_ITEMS), MenuLayout::NumberedList};
 static const MenuItem BLE_ATTACK_ITEMS[] = {
-    {"Sour Apple", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"Swift Pair spam", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"Swift Pair message", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"Android spam", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"BLE beacon spam", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"BT spam all", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"BLE spoofer", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"Sour Apple", "Apple pairing prompts", ItemKind::App, &ATK_SOUR_APPLE, ICON_ATTACK},
+    {"Swift Pair spam", "Windows pairing prompts", ItemKind::App, &ATK_SWIFT_SPAM, ICON_ATTACK},
+    {"Swift Pair message", "Custom device name", ItemKind::App, &ATK_SWIFT_MSG, ICON_ATTACK},
+    {"Android spam", "Fast Pair prompts", ItemKind::App, &ATK_ANDROID_SPAM, ICON_ATTACK},
+    {"BLE beacon spam", "Random advertisers", ItemKind::App, &ATK_BLE_BEACON, ICON_ATTACK},
+    {"BT spam all", "Cycle every profile", ItemKind::App, &ATK_BT_SPAM_ALL, ICON_ATTACK},
+    {"BLE spoofer", "Clone a nearby device", ItemKind::App, &ATK_BLE_SPOOF, ICON_ATTACK},
 };
-static const Menu BLE_ATTACK_MENU = {"Attacks", "Interface only - inert", BLE_ATTACK_ITEMS,
+static const Menu BLE_ATTACK_MENU = {"Attacks", "Transmit - authorized use", BLE_ATTACK_ITEMS,
                                      COUNT(BLE_ATTACK_ITEMS), MenuLayout::NumberedList};
 static const MenuItem BLE_ITEMS[] = {
     {"Sniffers", "Listen-only tools", ItemKind::Submenu, &BLE_SNIFF_MENU, ICON_BLUETOOTH},
-    {"Attacks", "Interface previews", ItemKind::Submenu, &BLE_ATTACK_MENU, ICON_ATTACK},
+    {"Attacks", "Transmit - authorized", ItemKind::Submenu, &BLE_ATTACK_MENU, ICON_ATTACK},
 };
 static const Menu BLE_MENU = {"Bluetooth", "Bluetooth Low Energy", BLE_ITEMS,
                               COUNT(BLE_ITEMS), MenuLayout::Cards};
@@ -287,17 +289,17 @@ static const MenuItem RF_RX_ITEMS[] = {
 static const Menu RF_RX_MENU = {"Receivers", "2.4 GHz  /  Listen only", RF_RX_ITEMS,
                                 COUNT(RF_RX_ITEMS), MenuLayout::NumberedList};
 static const MenuItem RF_PREVIEWS[] = {
-    {"Protokill", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"MouseJack scan", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"MouseJack inject", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"Packet flood", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
-    {"Jammer", "Interface preview", ItemKind::AttackStub, nullptr, ICON_ATTACK},
+    {"Protokill", "Jam a HID dongle link", ItemKind::App, &ATK_PROTOKILL, ICON_ATTACK},
+    {"MouseJack scan", "Find vulnerable dongles", ItemKind::App, &ATK_MOUSEJACK_SCAN, ICON_ATTACK},
+    {"MouseJack inject", "Inject HID keystrokes", ItemKind::App, &ATK_MOUSEJACK_INJECT, ICON_ATTACK},
+    {"Packet flood", "Saturate a channel", ItemKind::App, &ATK_PACKET_FLOOD, ICON_ATTACK},
+    {"Jammer", "Deny the 2.4 GHz band", ItemKind::App, &ATK_RF_JAMMER, ICON_ATTACK},
 };
-static const Menu RF_PREVIEW_MENU = {"Attacks", "Interface only - inert", RF_PREVIEWS,
+static const Menu RF_PREVIEW_MENU = {"Attacks", "Transmit - authorized use", RF_PREVIEWS,
                                      COUNT(RF_PREVIEWS), MenuLayout::NumberedList};
 static const MenuItem RF_ITEMS[] = {
     {"Receivers", "Live activity", ItemKind::Submenu, &RF_RX_MENU, ICON_RADIO},
-    {"Attacks", "Interface previews", ItemKind::Submenu, &RF_PREVIEW_MENU, ICON_ATTACK},
+    {"Attacks", "Transmit - authorized", ItemKind::Submenu, &RF_PREVIEW_MENU, ICON_ATTACK},
 };
 static const Menu RF_MENU = {"2.4 GHz", "NRF24  /  SPI3", RF_ITEMS, COUNT(RF_ITEMS), MenuLayout::Cards};
 

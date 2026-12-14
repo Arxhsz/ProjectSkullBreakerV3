@@ -1,6 +1,7 @@
 #include "ble_sniff.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <esp_bt.h>
 #include <atomic>
 #include <string.h>
 #include <freertos/FreeRTOS.h>
@@ -212,6 +213,93 @@ void recordSignalHistory(uint32_t now) {
 }
 }
 
+// ---- advertising TX ------------------------------------------------------
+// The ESP32-S3 radios default well below their ceiling.  Set the controller to
+// its highest level for advertising so a popup reaches as far as the chip can.
+static void bleSetMaxPower() {
+  esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_DEFAULT, ESP_PWR_LVL_P9);
+  esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_ADV, ESP_PWR_LVL_P9);
+}
+
+static int advEvent(ble_gap_event *event, void *) {
+  (void)event;
+  return 0;
+}
+
+bool bleHostStart() {
+  if (initialized) {
+    for (int i = 0; i < 300 && !hostReady.load(); ++i) delay(10);
+    return hostReady.load();
+  }
+  hostReady.store(false);
+  if (nimble_port_init() != ESP_OK) return false;
+  initialized = true;
+  ble_hs_cfg.sync_cb = [] { hostReady.store(true); bleSetMaxPower(); };
+  ble_hs_cfg.reset_cb = [](int) { hostReady.store(false); scanEnded.store(true); };
+  nimble_port_freertos_init(hostTask);
+  for (int i = 0; i < 300 && !hostReady.load(); ++i) delay(10);
+  if (hostReady.load()) bleSetMaxPower();
+  return hostReady.load();
+}
+
+bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
+                 bool connectable, uint16_t intervalMs) {
+  if (!bleHostStart()) return false;
+  if (ble_gap_disc_active()) ble_gap_disc_cancel();
+  if (ble_gap_adv_active()) ble_gap_adv_stop();
+  if (data && len) {
+    const int rc = ble_gap_adv_set_data(data, len);
+    if (rc != 0) {
+      Serial.printf("ble adv: set data rc=%d\n", rc);
+      return false;
+    }
+  }
+  // NimBLE takes the address little-endian (on-air order).  A static random
+  // address needs the top two bits of the *MSB* (rnd[5]) set to 0b11; the
+  // previous code set them on the LSB, so most starts were rejected and the
+  // stack fell back to the fixed public address (no device churn, no popups).
+  uint8_t rnd[6];
+  if (addr) {
+    for (int i = 0; i < 6; ++i) rnd[i] = addr[5 - i]; // display -> on-air
+  } else {
+    for (int i = 0; i < 6; ++i) rnd[i] = (uint8_t)esp_random();
+  }
+  rnd[0] &= 0xFE;                              // unicast
+  rnd[5] = (uint8_t)((rnd[5] & 0x3F) | 0xC0);  // static random
+  const int arc = ble_hs_id_set_rnd(rnd);
+  ble_gap_adv_params advp{};
+  advp.conn_mode = connectable ? BLE_GAP_CONN_MODE_UND : BLE_GAP_CONN_MODE_NON;
+  advp.disc_mode = BLE_GAP_DISC_MODE_GEN;
+  uint32_t units = (uint32_t)intervalMs * 8 / 5;
+  if (units < 32) units = 32;
+  if (units > 0x4000) units = 0x4000;
+  advp.itvl_min = advp.itvl_max = (uint16_t)units;
+  int rc = ble_gap_adv_start(BLE_OWN_ADDR_RANDOM, nullptr, BLE_HS_FOREVER,
+                              &advp, advEvent, nullptr);
+  if (rc != 0) {
+    Serial.printf("ble adv: random start rc=%d, retry public\n", rc);
+    rc = ble_gap_adv_start(BLE_OWN_ADDR_PUBLIC, nullptr, BLE_HS_FOREVER,
+                           &advp, advEvent, nullptr);
+  }
+  if (rc != 0) {
+    Serial.printf("ble adv: start rc=%d (rnd set %d)\n", rc, arc);
+    return false;
+  }
+  static uint32_t starts = 0;
+  if (starts < 3 || (starts % 10) == 0)
+    Serial.printf("ble adv: up %s addr %02X:%02X:%02X:%02X:%02X:%02X (%s)\n",
+                  connectable ? "conn" : "nonconn",
+                  rnd[5], rnd[4], rnd[3], rnd[2], rnd[1], rnd[0],
+                  addr ? "target" : "random");
+  ++starts;
+  return true;
+}
+
+void bleAdvStop() {
+  if (initialized && ble_gap_adv_active()) ble_gap_adv_stop();
+}
+
+bool bleAdvActive() { return initialized && ble_gap_adv_active() != 0; }
 void bleSurveyStart(bool showWaterfall) {
   if (showWaterfall && !waterfall.rows) waterfall.rows =
       static_cast<uint8_t (*)[WATERFALL_WIDTH]>(heap_caps_malloc(
