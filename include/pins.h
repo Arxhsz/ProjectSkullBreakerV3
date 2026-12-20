@@ -3,9 +3,10 @@
 // Board: ESP32-S3-N16R8 (16MB flash, 8MB octal PSRAM)
 // Hardware confirmed from the user's AliExpress order history:
 //   - ESP32-S3-N16R8 dev board (Innovation IC Module Store)
-//   - 3.5" SPI TFT, ST7789V/ST7796S driver family, 320x480 @ 3.5"
-//     (Great BOBOT Store listing: "2.4 2.8 3.2 3.5 Inch SPI TFT LCD
-//     Display ST7789V ST7796S ... with 3.3V/5V PCB Adapter")
+//   - 3.5" SPI TFT, 320x480. The listing claimed ST7789V/ST7796S, but the
+//     actual controller is ILI9488 (confirmed 2026-12-19 by bring-up: ST7796
+//     init gave a white screen, ILI9488 drew correctly). Driven via
+//     Arduino_ILI9488_18bit (ILI9488 SPI is 18-bit only). See src/main.cpp.
 //   - MAX17048 battery fuel-gauge module (I2C/STEMMA QT, same order
 //     as the TFT — this is NOT the rotary encoder)
 //   - 3x EByte E01-2G4M27D (NRF24L01+ PA/LNA, SPI)

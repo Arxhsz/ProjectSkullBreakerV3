@@ -655,7 +655,7 @@ void drawAbout() {
   snprintf(v[1], 28, "%s", __DATE__);
   snprintf(v[2], 28, "ESP32-S3 N16R8");
   snprintf(v[3], 28, "%u MB", (unsigned)(ESP.getPsramSize() >> 20));
-  snprintf(v[4], 28, "ST7796 320x480");
+  snprintf(v[4], 28, "ILI9488 320x480");
   snprintf(v[5], 28, "%s", storageInfo().desc);
   snprintf(v[6], 28, "%s", THEMES[settings.theme].name);
   kit::infoTable(36 + LOGO_MID.h + 10 + WORDMARK_V3.h + 16, k, v, 7, 0);

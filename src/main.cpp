@@ -48,7 +48,10 @@ Arduino_DataBus *bus = new Arduino_HWSPI(
     PIN_TFT_DC, PIN_TFT_CS,
     PIN_SPI_SCK, PIN_SPI_MOSI, PIN_SPI_MISO,
     &SPI, true /* is_shared_interface */);
-Arduino_GFX *gfx = new Arduino_ST7796(
+// Panel is ILI9488 (confirmed 2026-12-19), NOT the ST7796 the AliExpress
+// listing claimed. ILI9488 over SPI only supports 18-bit color, so it must use
+// the 18-bit variant (3 bytes/pixel on the wire).
+Arduino_GFX *gfx = new Arduino_ILI9488_18bit(
     // ips=false: with ips=true the user's panel showed inverted colors (2026-12-10).
     // Settings > Display > Invert colors / Rotate 180 adjust this at runtime.
     bus, PIN_TFT_RST, /*rotation*/ 0, /*ips*/ false, /*width*/ 320, /*height*/ 480);
@@ -182,8 +185,8 @@ void runBootChecks(bool firstBoot) {
   bool ok = psramTest(buf, sizeof buf);
   bootStepDone(ok ? BootState::Ok : BootState::Fail, buf);
 
-  bootStep("Display", "ST7796");
-  bootStepDone(BootState::Ok, "ST7796 320x480");
+  bootStep("Display", "ILI9488");
+  bootStepDone(BootState::Ok, "ILI9488 320x480");
 
   bootStep("Framebuffer", "allocating");
   bootStepDone(BootState::Ok, "2 x 300 KB PSRAM");
@@ -317,13 +320,19 @@ void setup() {
   onboardPixel.begin();
   ledRefresh();
 
-  // 60 MHz SPI (default is 40): ~1.5x faster full-screen flush for snappier
-  // scrolling and higher saver FPS. If the panel ever shows noise/tearing on
-  // this unit's wiring, drop this back toward 40000000.
-  if (!gfx->begin(60000000)) {
+  // 40 MHz SPI. Pins 10/11/12/13 ARE the S3's native FSPI IO-MUX pins, so the
+  // bus runs at full hardware speed (the earlier white screen was the wrong
+  // driver, never the clock). But on this unit's 30 AWG hand-wiring, 60/80 MHz
+  // produced occasional corrupted bytes -- and because render.cpp's diff marks a
+  // pushed region as "sent", any on-the-wire glitch is never redrawn and sticks
+  // as a permanent stray/white line. 40 MHz is clean here. Speed stays high
+  // because the real win was the bulk 18-bit writeBytes in render.cpp, not the
+  // clock. To go faster later, add ~33 ohm series resistors on SCK/MOSI.
+  if (!gfx->begin(40000000)) {
     Serial.println("Display init FAILED. Check SCL/SDA/CS/DC/RST wiring.");
     for (;;) delay(1000);
   }
+
   if (!psramFound() || !rd::begin(gfx)) fatal("PSRAM framebuffer alloc failed");
 
   rd::clear(rd::hex(0x0A0B0D));
@@ -495,4 +504,8 @@ void loop() {
   ledTick();
   if (saverActive()) saverTick();
   else uiTick();
+  // Background self-heal: repaints one rotating band so any SPI-wire glitch the
+  // diff froze on the panel (stray white speck/line) clears within ~1 s. Runs on
+  // every screen, same pixels, negligible cost. See rd::heal() in render.cpp.
+  rd::heal();
 }
