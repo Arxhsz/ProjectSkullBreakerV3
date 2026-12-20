@@ -14,10 +14,15 @@ constexpr int BAND = 8; // rows per push / per diff cell (8 x 16 px cells)
 Arduino_GFX *g = nullptr;
 uint16_t *back = nullptr;  // what we draw into
 uint16_t *front = nullptr; // what the panel shows
-uint16_t *tmp = nullptr;   // internal-RAM staging for one band
+uint8_t *tmp3 = nullptr;   // internal-RAM 18-bit (3 bytes/px) staging for one band
 
 // Touched area since the last flush: [tx0, tx1) x [ty0, ty1)
 int tx0 = W, ty0 = H, tx1 = 0, ty1 = 0;
+
+// Background self-heal: which band to re-push next, and when we last did.
+int healBand = 0;
+uint32_t lastHealMs = 0;
+constexpr uint32_t HEAL_INTERVAL_MS = 16; // ~1 full-screen heal pass per second
 
 inline bool clipRect(int &x, int &y, int &w, int &h) {
   if (x < 0) { w += x; x = 0; }
@@ -66,12 +71,26 @@ int glyphIndex(const AAFont &f, char ch) {
 }
 
 void pushRegion(int x, int y, int w, int h) {
+  // The ILI9488 only takes 18-bit colour over SPI. The library's
+  // draw16bitRGBBitmap converts on the fly with three single-byte bus writes
+  // PER PIXEL (~460k calls for a full frame) -- so slow the frame visibly
+  // scans down the panel. Instead pack this band into a contiguous 18-bit
+  // (RGB666, 3 bytes/px) buffer once and push it in a single bulk writeBytes
+  // via draw24bitRGBBitmap. Same byte layout the 16-bit path produced, so
+  // colours are identical. Also update the front buffer for the next diff.
+  uint8_t *p = tmp3;
   for (int j = 0; j < h; j++) {
     const uint16_t *src = back + (y + j) * W + x;
-    memcpy(tmp + j * w, src, w * 2);
-    memcpy(front + (y + j) * W + x, src, w * 2);
+    uint16_t *dstFront = front + (y + j) * W + x;
+    for (int i = 0; i < w; i++) {
+      uint16_t d = src[i];
+      dstFront[i] = d;
+      *p++ = (d & 0xF800) >> 8; // R
+      *p++ = (d & 0x07E0) >> 3; // G
+      *p++ = (d & 0x001F) << 3; // B
+    }
   }
-  g->draw16bitRGBBitmap(x, y, tmp, w, h);
+  g->draw24bitRGBBitmap(x, y, tmp3, w, h);
 }
 
 } // namespace
@@ -80,8 +99,8 @@ bool begin(Arduino_GFX *gfx) {
   g = gfx;
   back = (uint16_t *)heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
   front = (uint16_t *)heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
-  tmp = (uint16_t *)heap_caps_malloc(W * BAND * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  return back && front && tmp;
+  tmp3 = (uint8_t *)heap_caps_malloc(W * BAND * 3, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  return back && front && tmp3;
 }
 
 uint16_t *buffer() { return back; }
@@ -295,6 +314,23 @@ void flushAll() {
   if (!g) return;
   for (int y = 0; y < H; y += BAND) pushRegion(0, y, W, BAND);
   tx0 = W; ty0 = H; tx1 = 0; ty1 = 0;
+}
+
+// Background scrub for glitch self-heal. The diff in flush() marks a pushed
+// region as "sent" (front == back), so a pixel corrupted on the SPI wire is
+// never redrawn and stays frozen on the panel (a stray white speck or line).
+// heal() re-pushes one rotating band from the back buffer every ~16 ms, so any
+// such glitch is repainted within ~1 s. It writes the exact same pixels the
+// panel should already show, so there is no visible change; one 320x8 band is
+// ~1.5 ms at 40 MHz, so there is no meaningful speed cost. Call it every loop.
+void heal() {
+  if (!g) return;
+  const uint32_t now = millis();
+  if (now - lastHealMs < HEAL_INTERVAL_MS) return;
+  lastHealMs = now;
+  const int bands = H / BAND;
+  pushRegion(0, healBand * BAND, W, BAND);
+  healBand = (healBand + 1) % bands;
 }
 
 void dump(Stream &out, bool fromBack, int x, int y, int w, int h) {

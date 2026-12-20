@@ -57,6 +57,10 @@ inline int lineHeight(const AAFont &f) { return f.ascent + f.descent; }
 
 void flush();    // push changed pixels to the panel
 void flushAll(); // push everything (first frame)
+// Background glitch self-heal: re-pushes one rotating band per call (rate-limited
+// internally) so SPI-wire corruption the diff would otherwise freeze on the panel
+// is repainted within ~1 s. Same pixels, so no visible change. Call every loop.
+void heal();
 
 // Debug: dump a region as run-length RGB565 over a stream (see
 // tools/devscreen.py). fromBack=false dumps what is on the panel.
