@@ -320,7 +320,7 @@ void setup() {
   onboardPixel.begin();
   ledRefresh();
 
-  // ~27 MHz SPI (80/3). Pins 10/11/12/13 ARE the S3's native FSPI IO-MUX pins,
+  // 20 MHz SPI (80/4). Pins 10/11/12/13 ARE the S3's native FSPI IO-MUX pins,
   // so the bus runs at full hardware speed (the earlier white screen was the
   // wrong driver, never the clock). On this unit's 30 AWG hand-wiring, higher
   // clocks corrupt bytes on the wire: a framebuffer dump confirms the rendering
@@ -330,7 +330,7 @@ void setup() {
   // stays high because the real win was the bulk 18-bit writeBytes, not the
   // clock. The proper fix for full speed is ~33 ohm series resistors on
   // SCK/MOSI (and a few cm shorter grounds).
-  if (!gfx->begin(27000000)) {
+  if (!gfx->begin(20000000)) {
     Serial.println("Display init FAILED. Check SCL/SDA/CS/DC/RST wiring.");
     for (;;) delay(1000);
   }
