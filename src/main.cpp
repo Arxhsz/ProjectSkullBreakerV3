@@ -320,15 +320,17 @@ void setup() {
   onboardPixel.begin();
   ledRefresh();
 
-  // 40 MHz SPI. Pins 10/11/12/13 ARE the S3's native FSPI IO-MUX pins, so the
-  // bus runs at full hardware speed (the earlier white screen was the wrong
-  // driver, never the clock). But on this unit's 30 AWG hand-wiring, 60/80 MHz
-  // produced occasional corrupted bytes -- and because render.cpp's diff marks a
-  // pushed region as "sent", any on-the-wire glitch is never redrawn and sticks
-  // as a permanent stray/white line. 40 MHz is clean here. Speed stays high
-  // because the real win was the bulk 18-bit writeBytes in render.cpp, not the
-  // clock. To go faster later, add ~33 ohm series resistors on SCK/MOSI.
-  if (!gfx->begin(40000000)) {
+  // ~27 MHz SPI (80/3). Pins 10/11/12/13 ARE the S3's native FSPI IO-MUX pins,
+  // so the bus runs at full hardware speed (the earlier white screen was the
+  // wrong driver, never the clock). On this unit's 30 AWG hand-wiring, higher
+  // clocks corrupt bytes on the wire: a framebuffer dump confirms the rendering
+  // is clean, so stray white on the panel is SPI integrity, not code. The diff
+  // in render.cpp would freeze such a glitch, so rd::heal() repaints it out, but
+  // the surest code lever is a slower clock -- fewer corrupted edges. Speed
+  // stays high because the real win was the bulk 18-bit writeBytes, not the
+  // clock. The proper fix for full speed is ~33 ohm series resistors on
+  // SCK/MOSI (and a few cm shorter grounds).
+  if (!gfx->begin(27000000)) {
     Serial.println("Display init FAILED. Check SCL/SDA/CS/DC/RST wiring.");
     for (;;) delay(1000);
   }
