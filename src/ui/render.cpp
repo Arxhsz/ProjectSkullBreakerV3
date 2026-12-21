@@ -329,8 +329,12 @@ void heal() {
   if (now - lastHealMs < HEAL_INTERVAL_MS) return;
   lastHealMs = now;
   const int bands = H / BAND;
-  pushRegion(0, healBand * BAND, W, BAND);
-  healBand = (healBand + 1) % bands;
+  // Repaint two bands per pass so a full-screen heal completes in ~0.5 s;
+  // still only ~3 ms of SPI at 40 MHz, so no visible cost.
+  for (int k = 0; k < 2; k++) {
+    pushRegion(0, healBand * BAND, W, BAND);
+    healBand = (healBand + 1) % bands;
+  }
 }
 
 void dump(Stream &out, bool fromBack, int x, int y, int w, int h) {

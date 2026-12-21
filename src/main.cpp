@@ -66,7 +66,7 @@ void displayApply() {
 ESP32Encoder encoder;
 int64_t lastEncoderCount = 0;
 constexpr int ENC_COUNTS_PER_STEP = 2; // half-quad = 2 counts per detent
-constexpr int ENC_DIRECTION = 1;       // set to -1 if turning right moves UP
+constexpr int ENC_DIRECTION = -1;      // set to -1 if turning right moves UP (flipped)
 constexpr uint32_t BTN_DEBOUNCE_MS = 30;
 
 // ---- Backlight + onboard NeoPixel ----
