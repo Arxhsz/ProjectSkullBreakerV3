@@ -453,7 +453,13 @@ void loop() {
   if (steps) {
     lastEncoderCount += (int64_t)steps * ENC_COUNTS_PER_STEP;
     Serial.printf("knob: count %lld -> %d step(s)\n", count, steps);
-    if (!inputWake()) uiMove(steps * ENC_DIRECTION);
+    // A turn while the screen saver is up (display still on) should move the
+    // selection, not merely dismiss the saver -- otherwise the first click
+    // after the saver kicks in appears to do nothing. Only a turn that wakes
+    // the display from OFF is swallowed (you can't see the screen to aim it).
+    const bool wasAsleep = screenAsleep;
+    inputWake();
+    if (!wasAsleep) uiMove(steps * ENC_DIRECTION);
   }
   switch (selectBtn.poll()) {
     case 1: if (!inputWake()) uiSelect(); break;
