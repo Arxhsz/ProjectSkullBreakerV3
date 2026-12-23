@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluetooth LE // Skull Breaker V3</title>
+<meta name="description" content="Skull Breaker V3 Bluetooth LE module: advertisement survey, radar, capture, Find My tracking and authorized transmit tools.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="bluetooth.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / MODULE / BLUETOOTH LE</div>
+    <h1>Bluetooth LE</h1>
+    <p>Built on the NimBLE stack on the ESP32-S3 radio. Sniffers are receive-only
+      passive scans; Attacks advertise and are for authorized use.</p>
+  </header>
+
+  <section class="section">
+    <h2>Sniffers &mdash; receive only</h2>
+    <p class="lead">Passive scanning: the device listens to advertisements and transmits nothing.</p>
+    <div class="applist">
+      <div class="app"><div class="n">01</div><div><h4>BLE analyzer</h4><p>Advertisement summary with a signal waterfall.</p></div></div>
+      <div class="app"><div class="n">02</div><div><h4>BLE radar</h4><p>Nearby devices with estimated range (signal-based, no bearing).</p></div></div>
+      <div class="app"><div class="n">03</div><div><h4>Nearby advertisers</h4><p>Names, vendors and live signal per device.</p></div></div>
+      <div class="app"><div class="n">04</div><div><h4>Advertisement monitor</h4><p>Live traffic rate and report history.</p></div></div>
+      <div class="app"><div class="n">05</div><div><h4>Advertised services</h4><p>Service UUIDs being broadcast.</p></div></div>
+      <div class="app"><div class="n">06</div><div><h4>Company ID filter</h4><p>Search and save manufacturer company IDs.</p></div></div>
+      <div class="app"><div class="n">07</div><div><h4>Vendor summary</h4><p>Groups addresses by vendor.</p></div></div>
+      <div class="app"><div class="n">08</div><div><h4>Packet capture</h4><p>Saves advertising as PCAP for Wireshark.</p></div></div>
+      <div class="app"><div class="n">09</div><div><h4>Find My tracker</h4><p>Range and direction to a Find&nbsp;My tag.</p></div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Attacks &mdash; transmit, authorized only</h2>
+    <div class="warn">
+      <strong>Authorized use only</strong>
+      <p>These advertise BLE packets that trigger pairing prompts on nearby
+        devices. Use only against your own devices in a controlled setting.</p>
+    </div>
+    <div class="applist">
+      <div class="app tx"><div class="n">01</div><div><h4>Sour Apple</h4><p>Apple pairing prompts.</p></div></div>
+      <div class="app tx"><div class="n">02</div><div><h4>Swift Pair spam</h4><p>Windows pairing prompts.</p></div></div>
+      <div class="app tx"><div class="n">03</div><div><h4>Swift Pair message</h4><p>Custom device name in the prompt.</p></div></div>
+      <div class="app tx"><div class="n">04</div><div><h4>Android spam</h4><p>Fast Pair prompts.</p></div></div>
+      <div class="app tx"><div class="n">05</div><div><h4>BLE beacon spam</h4><p>Random advertisers.</p></div></div>
+      <div class="app tx"><div class="n">06</div><div><h4>BT spam all</h4><p>Cycles every profile.</p></div></div>
+      <div class="app tx"><div class="n">07</div><div><h4>BLE spoofer</h4><p>Clones a nearby device&rsquo;s advertisement.</p></div></div>
+    </div>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="wifi.html">&larr; Wi-Fi</a>
+    <a class="button" href="ghz24.html">2.4 GHz &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

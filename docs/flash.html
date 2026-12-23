@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build &amp; flash // Skull Breaker V3</title>
+<meta name="description" content="Build Skull Breaker V3 firmware with PlatformIO and flash it over USB, or update on-device from the SD card.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="flash.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / SYSTEM / INSTALL</div>
+    <h1>Build &amp; flash</h1>
+    <p>Build from source with PlatformIO, or update an already-flashed device from the SD card.</p>
+  </header>
+
+  <section class="section">
+    <h2>Prerequisites</h2>
+    <ul>
+      <li><a href="https://platformio.org/">PlatformIO</a> (VS Code extension or the <code>pio</code> CLI).</li>
+      <li>Python 3 with <a href="https://pillow.readthedocs.io/">Pillow</a> — the UI assets are generated at build time.</li>
+      <li>A USB-C cable to the board&rsquo;s UART bridge (CH343).</li>
+      <li>A FAT32 microSD card (optional, for captures and SD updates).</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Build &amp; flash over USB</h2>
+    <ol class="steps">
+      <li><h4>Clone</h4><pre>git clone https://github.com/Arxhsz/ProjectSkullBreakerV3.git
+cd ProjectSkullBreakerV3</pre></li>
+      <li><h4>Build</h4><pre>pio run</pre><p>First build pulls the ESP32-S3 toolchain and generates the UI assets.</p></li>
+      <li><h4>Flash</h4><pre>pio run --target upload</pre><p>If the port isn&rsquo;t found, pass it explicitly:
+        <code>pio run -t upload --upload-port COM&lt;n&gt;</code> (Windows) or
+        <code>/dev/ttyACM0</code> (Linux). Uploads run at 115200 for reliability.</p></li>
+      <li><h4>Watch the console</h4><pre>pio device monitor -b 115200</pre><p>Boot prints one line per subsystem check.</p></li>
+    </ol>
+    <div class="note">
+      <strong>Board settings</strong>
+      <p>Everything (board, 16&nbsp;MB flash layout, PSRAM, partitions) is set in
+        <code>platformio.ini</code>. Wiring is in <code>include/pins.h</code>.
+        No manual board config needed.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Update on-device from SD</h2>
+    <ol class="steps">
+      <li><h4>Copy the firmware</h4><p>Put <code>firmware.bin</code> in the card&rsquo;s <code>/system</code> folder.</p></li>
+      <li><h4>Apply</h4><p>On the device: Settings &rarr; System &rarr; <strong>Update from SD</strong>
+        flashes <code>/system/firmware.bin</code> and restarts.</p></li>
+    </ol>
+  </section>
+
+  <div class="warn">
+    <strong>First power-up</strong>
+    <p>Read <code>docs/power-setup.md</code> before powering or flashing — it
+      covers the battery/USB power path so you don&rsquo;t back-feed VBUS.</p>
+  </div>
+
+  <nav class="pager">
+    <a class="button" href="diagnostics.html">&larr; Diagnostics</a>
+    <a class="button" href="releases.html">Releases &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

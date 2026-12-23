@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi-Fi // Skull Breaker V3</title>
+<meta name="description" content="Skull Breaker V3 Wi-Fi module: passive sniffers and authorized transmit tools.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="wifi.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / MODULE / WI-FI</div>
+    <h1>Wi-Fi</h1>
+    <p>Runs on the ESP32-S3&rsquo;s own 2.4&nbsp;GHz radio. Two clearly separate
+      sections: passive <strong>Sniffers</strong>, and <strong>Attacks</strong>
+      that transmit and are for authorized use only.</p>
+  </header>
+
+  <section class="section">
+    <h2>Sniffers &mdash; listen only</h2>
+    <p class="lead">None of these transmit. They put the radio in monitor mode and read frames.</p>
+    <div class="applist">
+      <div class="app"><div class="n">01</div><div><h4>Scan networks</h4><p>Nearby access points with signal, channel and security.</p></div></div>
+      <div class="app"><div class="n">02</div><div><h4>Channels</h4><p>Channel-occupancy graph and a live waterfall.</p></div></div>
+      <div class="app"><div class="n">03</div><div><h4>Probe requests</h4><p>Devices actively searching for networks.</p></div></div>
+      <div class="app"><div class="n">04</div><div><h4>Beacons</h4><p>Access-point beacon frames in real time.</p></div></div>
+      <div class="app"><div class="n">05</div><div><h4>Stations</h4><p>Client devices seen associated with networks.</p></div></div>
+      <div class="app"><div class="n">06</div><div><h4>Deauth detector</h4><p>Flags deauthentication attacks happening nearby.</p></div></div>
+      <div class="app"><div class="n">07</div><div><h4>Packet monitor</h4><p>Live traffic counts across channels.</p></div></div>
+      <div class="app"><div class="n">08</div><div><h4>Packet capture</h4><p>Saves frames as PCAP to the SD card for Wireshark.</p></div></div>
+      <div class="app"><div class="n">09</div><div><h4>EAPOL / PMKID</h4><p>Observes handshake frames present nearby.</p></div></div>
+      <div class="app"><div class="n">10</div><div><h4>Pwnagotchi detect</h4><p>Spots Pwnagotchis broadcasting nearby.</p></div></div>
+      <div class="app"><div class="n">11</div><div><h4>Hidden SSIDs</h4><p>Recovers hidden network names from probes.</p></div></div>
+      <div class="app"><div class="n">12</div><div><h4>Security overview</h4><p>Summarizes encryption types in range.</p></div></div>
+      <div class="app"><div class="n">13</div><div><h4>Vendor summary</h4><p>Groups devices by hardware maker (OUI).</p></div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Attacks &mdash; transmit, authorized only</h2>
+    <div class="warn">
+      <strong>Authorized use only</strong>
+      <p>These features transmit real 802.11 frames. Use them solely on networks
+        and equipment you own or are explicitly permitted to test. Many
+        jurisdictions prohibit interfering with networks you don&rsquo;t control.</p>
+    </div>
+    <div class="applist">
+      <div class="app tx"><div class="n">01</div><div><h4>Beacon spam</h4><p>Floods fabricated network names.</p></div></div>
+      <div class="app tx"><div class="n">02</div><div><h4>Rickroll beacon</h4><p>Joke SSID broadcast.</p></div></div>
+      <div class="app tx"><div class="n">03</div><div><h4>Deauth flood</h4><p>Disconnect frames against a chosen target.</p></div></div>
+      <div class="app tx"><div class="n">04</div><div><h4>Probe flood</h4><p>Mass probe requests.</p></div></div>
+      <div class="app tx"><div class="n">05</div><div><h4>Evil twin</h4><p>Clones a nearby AP for a controlled test.</p></div></div>
+      <div class="app tx"><div class="n">06</div><div><h4>Evil portal</h4><p>Captive-portal page served to connecting clients.</p></div></div>
+      <div class="app tx"><div class="n">07</div><div><h4>Karma</h4><p>Answers probe requests to draw clients.</p></div></div>
+      <div class="app tx"><div class="n">08</div><div><h4>Channel switch</h4><p>Channel-switch announcement frames.</p></div></div>
+    </div>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="hardware.html">&larr; Hardware</a>
+    <a class="button" href="bluetooth.html">Bluetooth LE &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

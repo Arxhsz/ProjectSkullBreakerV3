@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files &amp; storage // Skull Breaker V3</title>
+<meta name="description" content="Skull Breaker V3 microSD storage: the file browser, capture folders, PCAP output and display/LED settings.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="files.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / SYSTEM / STORAGE</div>
+    <h1>Files &amp; storage</h1>
+    <p>A FAT32 microSD card holds captures, scripts and firmware updates.</p>
+  </header>
+
+  <section class="section">
+    <h2>The file browser</h2>
+    <p>Main menu &rarr; <strong>Files</strong> opens a browser for the card: turn
+      to move, press to open a folder or file, BOOT to go up. Captures you save
+      from the radio modules land here.</p>
+  </section>
+
+  <section class="section">
+    <h2>Folder layout</h2>
+    <p>Settings &rarr; Storage &rarr; <strong>Set up folders</strong> creates the
+      standard tree (and Ducky templates):</p>
+    <table>
+      <thead><tr><th>Folder</th><th>Holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>/wifi</code></td><td>Wi-Fi captures (PCAP), handshakes</td></tr>
+        <tr><td><code>/bluetooth/captures</code></td><td>BLE advertising PCAP + CSV</td></tr>
+        <tr><td><code>/nrf24</code></td><td>2.4 GHz capture output</td></tr>
+        <tr><td><code>/usb/ducky</code></td><td>DuckyScript <code>.txt</code> files + templates</td></tr>
+        <tr><td><code>/system</code></td><td><code>firmware.bin</code> for SD updates</td></tr>
+        <tr><td><code>/logs</code></td><td>Device logs and snapshots</td></tr>
+      </tbody>
+    </table>
+    <p>Storage tools also cover card info, remount (after a swap) and a full
+      format (erase + FAT32 + folders).</p>
+  </section>
+
+  <section class="section">
+    <h2>Captures for Wireshark</h2>
+    <p>The Wi-Fi and BLE <em>Packet capture</em> apps write standard
+      <code>.pcap</code> files you can open directly in Wireshark. BLE capture
+      also writes a matching <code>.csv</code>. Files are numbered
+      (<code>capture_0001.pcap</code> &hellip;) so nothing is overwritten.</p>
+  </section>
+
+  <section class="section">
+    <h2>Display &amp; LED settings</h2>
+    <p>Settings &rarr; <strong>Display</strong> covers brightness, light/dark
+      theme, 180&deg; rotation, color inversion, the screensaver style and the
+      sleep/saver timeouts. Settings &rarr; <strong>LED</strong> controls the
+      onboard NeoPixel status light.</p>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="tools.html">&larr; Tools</a>
+    <a class="button" href="diagnostics.html">Diagnostics &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>
