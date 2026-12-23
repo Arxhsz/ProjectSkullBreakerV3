@@ -5,7 +5,7 @@ Use only with equipment and networks you own or have permission to test.
 
 ## Handoff
 
-Latest update (2026-12-23) - Evil Portal SD HTML picker + templates/guide on SD; Google 2-step sign-in (email on password page) + Starbucks; v1 WiFi beacon spam port; BLE beacon spam iOS scan-rsp/iBeacon; Sour Apple long-range; spoofer xN green counter, Apple TV list, Flock + police spoofs.
+Latest update (2026-12-23) - Google portal pages rebuilt to match accounts.google.com: G logo, floating Email-or-phone field, Guest mode row, footer; password page Welcome + account chip with the entered email.
 
 Open hardware checks include the encoder model, one row per detent, direction and BOOT as Back. Check local edits with `git status -sb` before working.
 
