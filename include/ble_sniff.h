@@ -70,6 +70,11 @@ struct BleCapFrame {
 bool bleHostStart();
 bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
                  bool connectable, uint16_t intervalMs);
+// Like bleAdvStart but also sets the scan-response payload. iOS only lists a
+// device under Settings > Bluetooth when the name / service UUIDs come back in
+// the scan response, so the BLE beacon spam uses this for its iOS-visible modes.
+bool bleAdvStartScan(const uint8_t *adv, uint8_t advLen, const uint8_t *scan, uint8_t scanLen,
+                     const uint8_t addr[6], bool connectable, uint16_t intervalMs);
 // Like bleAdvStart but uses the address bytes exactly as given (only forcing
 // the static-random top bits of the MSB, which the controller requires). Use
 // when the address carries data, e.g. an OpenHaystack / Find My key, where

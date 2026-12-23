@@ -242,8 +242,10 @@ bool bleHostStart() {
   return hostReady.load();
 }
 
-static bool bleAdvStartImpl(const uint8_t *data, uint8_t len, const uint8_t addr[6],
-                            bool connectable, uint16_t intervalMs, bool exactAddr) {
+static bool bleAdvStartImpl(const uint8_t *data, uint8_t len,
+                            const uint8_t *scan, uint8_t scanLen,
+                            const uint8_t addr[6], bool connectable, uint16_t intervalMs,
+                            bool exactAddr) {
   if (!bleHostStart()) return false;
   if (ble_gap_disc_active()) ble_gap_disc_cancel();
   if (ble_gap_adv_active()) ble_gap_adv_stop();
@@ -254,6 +256,11 @@ static bool bleAdvStartImpl(const uint8_t *data, uint8_t len, const uint8_t addr
       return false;
     }
   }
+  // Scan response: cleared when none is given, so stale data from a previous
+  // burst can never be attached to this advertisement.
+  const int src = (scan && scanLen) ? ble_gap_adv_rsp_set_data(scan, scanLen)
+                                    : ble_gap_adv_rsp_set_data(nullptr, 0);
+  if (scan && scanLen && src != 0) Serial.printf("ble adv: set scan rsp rc=%d\n", src);
   // NimBLE takes the address little-endian (on-air order).  A static random
   // address needs the top two bits of the *MSB* (rnd[5]) set to 0b11; the
   // previous code set them on the LSB, so most starts were rejected and the
@@ -297,12 +304,17 @@ static bool bleAdvStartImpl(const uint8_t *data, uint8_t len, const uint8_t addr
 
 bool bleAdvStart(const uint8_t *data, uint8_t len, const uint8_t addr[6],
                  bool connectable, uint16_t intervalMs) {
-  return bleAdvStartImpl(data, len, addr, connectable, intervalMs, false);
+  return bleAdvStartImpl(data, len, nullptr, 0, addr, connectable, intervalMs, false);
+}
+
+bool bleAdvStartScan(const uint8_t *adv, uint8_t advLen, const uint8_t *scan, uint8_t scanLen,
+                     const uint8_t addr[6], bool connectable, uint16_t intervalMs) {
+  return bleAdvStartImpl(adv, advLen, scan, scanLen, addr, connectable, intervalMs, false);
 }
 
 bool bleAdvStartExact(const uint8_t *data, uint8_t len, const uint8_t addr[6],
                       bool connectable, uint16_t intervalMs) {
-  return bleAdvStartImpl(data, len, addr, connectable, intervalMs, true);
+  return bleAdvStartImpl(data, len, nullptr, 0, addr, connectable, intervalMs, true);
 }
 
 void bleAdvStop() {

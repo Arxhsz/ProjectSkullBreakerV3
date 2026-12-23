@@ -285,6 +285,7 @@ bool storageDelete(const char *folder, const char *name) {
 // One top folder per radio / feature area; results go in its subfolders.
 const char *const STORAGE_FOLDERS[] = {
     "/wifi",      "/wifi/scans",      "/wifi/captures", "/wifi/lists",
+    "/wifi/html",
     "/bluetooth", "/bluetooth/scans", "/bluetooth/captures",
     "/nrf24",     "/nrf24/scans",     "/nrf24/captures",
     "/tools",     "/logs",
@@ -298,6 +299,7 @@ static const char README[] =
     "Project Skull Breaker v3 - SD card layout\r\n"
     "\r\n"
     "wifi/       WiFi scans, captures and lists (SSIDs etc.)\r\n"
+    "wifi/html/  Evil Portal pages (see README.txt there for the custom HTML guide)\r\n"
     "bluetooth/  BLE scans and captures\r\n"
     "nrf24/      2.4 GHz (NRF24) scans and captures\r\n"
     "tools/      Tool data\r\n"
@@ -333,6 +335,145 @@ static void writeDuckyTemplates() {
                 "CTRL ALT t\r\nDELAY 900\r\nSTRING uname -a\r\nENTER\r\n");
 }
 
+// Evil Portal sample pages and the custom-HTML guide. Written only when
+// missing, so a user's own edits are never overwritten.
+static const char PORTAL_GUIDE[] =
+    "Project Skull Breaker v3 - Evil Portal custom HTML guide\r\n"
+    "=========================================================\r\n"
+    "\r\n"
+    "Put your own .html pages in this folder: /wifi/html\r\n"
+    "Then open WiFi > Attacks > Evil Portal, set Page to \"Custom SD\" and pick\r\n"
+    "a file on the \"HTML file\" row.\r\n"
+    "\r\n"
+    "What gets captured\r\n"
+    "------------------\r\n"
+    "Form fields named email, username or user become the captured \"user\".\r\n"
+    "Fields named password or pass become the captured \"password\".\r\n"
+    "Captures show on the run screen and are appended to /wifi/portal/creds.csv\r\n"
+    "\r\n"
+    "Pages\r\n"
+    "-----\r\n"
+    "* Any file in this folder is served by name:\r\n"
+    "    GET  /myfile.html   ->  /wifi/html/myfile.html\r\n"
+    "    POST /myfile.html   ->  same file (after its fields are captured)\r\n"
+    "  A request for \"/\" (or a captive-portal probe) serves the file you picked.\r\n"
+    "* Single page (example-single.html): the form posts to action=\"/\" and the\r\n"
+    "  portal answers with a \"You're connected\" page after capturing it.\r\n"
+    "* Two page (example-2page-1.html + example-2page-2.html):\r\n"
+    "    page 1 posts name=\"email\" to action=\"/example-2page-2.html\"\r\n"
+    "    page 2 is served next and shows the email that was typed wherever\r\n"
+    "    {{email}} appears in the HTML. Its form posts name=\"password\" to \"/\".\r\n"
+    "  {{email}} is replaced in every custom page, single or two page.\r\n"
+    "\r\n"
+    "Tips\r\n"
+    "----\r\n"
+    "* Keep each file under about 4000 characters.\r\n"
+    "* There is no internet behind the portal: use inline CSS, inline SVG or\r\n"
+    "  data: URIs for images; external fonts/scripts will not load.\r\n"
+    "* Pages are read when they are requested, but the attack reads the picked\r\n"
+    "  file when it starts - re-open the attack after editing a page.\r\n"
+    "* Every .html file in this folder appears in the HTML file picker.\r\n";
+
+static const char PORTAL_EXAMPLE_SINGLE[] = R"HTML(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<style>
+  body { margin: 0; font-family: -apple-system, Arial, sans-serif; background: #f2f4f7; color: #222; }
+  .card { max-width: 380px; margin: 12vh auto; background: #fff; padding: 28px; border-radius: 12px;
+          box-shadow: 0 4px 18px rgba(0,0,0,.12); }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  p  { margin: 0 0 20px; font-size: 14px; color: #666; }
+  input { width: 100%; box-sizing: border-box; padding: 12px; margin: 0 0 12px; font-size: 16px;
+          border: 1px solid #c8cdd3; border-radius: 6px; }
+  button { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 6px;
+           background: #2f6fed; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Welcome</h1>
+    <p>Sign in to continue.</p>
+    <form method="post" action="/">
+      <input name="email" type="email" placeholder="Email" autocomplete="username" required>
+      <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button type="submit">Connect</button>
+    </form>
+  </div>
+</body>
+</html>
+)HTML";
+
+static const char PORTAL_EXAMPLE_TWO_A[] = R"HTML(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<style>
+  body { margin: 0; font-family: -apple-system, Arial, sans-serif; background: #fff; color: #222; }
+  .card { max-width: 380px; margin: 16vh auto; padding: 0 24px; }
+  h1 { margin: 0 0 8px; font-size: 24px; font-weight: 500; }
+  p { margin: 0 0 24px; color: #555; font-size: 14px; }
+  input { width: 100%; box-sizing: border-box; padding: 13px; font-size: 16px;
+          border: 1px solid #c8cdd3; border-radius: 6px; }
+  button { width: 100%; margin-top: 18px; padding: 12px; font-size: 16px; border: 0;
+           border-radius: 6px; background: #2f6fed; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Sign in</h1>
+    <p>Enter your account email to continue.</p>
+    <form method="post" action="/example-2page-2.html">
+      <input name="email" type="email" placeholder="Email" autocomplete="username" autofocus required>
+      <button type="submit">Next</button>
+    </form>
+  </div>
+</body>
+</html>
+)HTML";
+
+static const char PORTAL_EXAMPLE_TWO_B[] = R"HTML(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enter your password</title>
+<style>
+  body { margin: 0; font-family: -apple-system, Arial, sans-serif; background: #fff; color: #222; }
+  .card { max-width: 380px; margin: 16vh auto; padding: 0 24px; }
+  h1 { margin: 0 0 8px; font-size: 24px; font-weight: 500; }
+  .who { display: inline-block; margin: 0 0 22px; padding: 5px 14px; border: 1px solid #c8cdd3;
+         border-radius: 20px; font-size: 14px; color: #444; }
+  input[type=password] { width: 100%; box-sizing: border-box; padding: 13px; font-size: 16px;
+          border: 1px solid #c8cdd3; border-radius: 6px; }
+  button { width: 100%; margin-top: 18px; padding: 12px; font-size: 16px; border: 0;
+           border-radius: 6px; background: #2f6fed; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Enter your password</h1>
+    <div class="who">{{email}}</div>
+    <form method="post" action="/">
+      <input name="password" type="password" placeholder="Password" autocomplete="current-password" autofocus required>
+      <button type="submit">Sign in</button>
+    </form>
+  </div>
+</body>
+</html>
+)HTML";
+
+static void writePortalTemplates() {
+  writeTemplate("/wifi/html/README.txt", PORTAL_GUIDE);
+  writeTemplate("/wifi/html/example-single.html", PORTAL_EXAMPLE_SINGLE);
+  writeTemplate("/wifi/html/example-2page-1.html", PORTAL_EXAMPLE_TWO_A);
+  writeTemplate("/wifi/html/example-2page-2.html", PORTAL_EXAMPLE_TWO_B);
+}
+
 int storageSetupFolders() {
   if (!info.mounted) return -1;
   int made = 0;
@@ -347,6 +488,7 @@ int storageSetupFolders() {
     f.close();
   }
   writeDuckyTemplates();
+  writePortalTemplates();
   info.used = SD.usedBytes();
   Serial.printf("SD: folders ready (%d created)\n", made);
   return made;
