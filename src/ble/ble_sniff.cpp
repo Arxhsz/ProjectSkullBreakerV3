@@ -32,6 +32,12 @@ StaticQueue_t queueControl;
 alignas(Report) uint8_t queueStorage[QUEUE_SIZE * sizeof(Report)];
 std::atomic<bool> hostReady{false};
 std::atomic<bool> scanEnded{false};
+// Set by hostTask the moment nimble_port_run() returns. bleSurveyStop() waits
+// on it before nimble_port_deinit(): nimble_port_stop() unblocks us while the
+// host task is still inside run() (it releases the stop-sem just before the
+// loop breaks), so deinitializing immediately would free the stack out from
+// under the still-running host task and panic the whole device.
+std::atomic<bool> hostRunExited{false};
 std::atomic<uint32_t> dropped{0};
 bool initialized = false;
 BleSurveyStatus status = BleSurveyStatus::Starting;
@@ -141,8 +147,9 @@ int gapEvent(ble_gap_event *event, void *) {
 }
 
 void hostTask(void *) {
-  nimble_port_run();
-  nimble_port_freertos_deinit();
+  nimble_port_run();            // returns once bleSurveyStop() posts the stop event
+  hostRunExited.store(true);    // stack is no longer in use; safe to deinit it now
+  nimble_port_freertos_deinit();  // deletes this task (does not touch NimBLE state)
 }
 
 int advertiserIndex(const uint8_t address[6], uint8_t type) {
@@ -234,6 +241,7 @@ bool bleHostStart() {
   hostReady.store(false);
   if (nimble_port_init() != ESP_OK) return false;
   initialized = true;
+  hostRunExited.store(false);
   ble_hs_cfg.sync_cb = [] { hostReady.store(true); bleSetMaxPower(); };
   ble_hs_cfg.reset_cb = [](int) { hostReady.store(false); scanEnded.store(true); };
   nimble_port_freertos_init(hostTask);
@@ -339,6 +347,7 @@ void bleSurveyStart(bool showWaterfall) {
     return;
   }
   initialized = true;
+  hostRunExited.store(false);
   ble_hs_cfg.sync_cb = [] { hostReady.store(true); };
   ble_hs_cfg.reset_cb = [](int) { hostReady.store(false); scanEnded.store(true); };
   nimble_port_freertos_init(hostTask);
@@ -348,6 +357,10 @@ void bleSurveyStop() {
   if (!initialized) return;
   if (ble_gap_disc_active()) ble_gap_disc_cancel();
   if (nimble_port_stop() == 0) {
+    // nimble_port_stop() returns while hostTask is still inside nimble_port_run().
+    // Wait for the host task to actually leave run() before tearing down the
+    // stack, or nimble_port_deinit() frees it mid-flight and the device panics.
+    for (int i = 0; i < 400 && !hostRunExited.load(); ++i) delay(1);
     nimble_port_deinit();
     initialized = false;
   }
