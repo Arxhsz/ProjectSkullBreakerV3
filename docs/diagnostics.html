@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostics &amp; battery // Skull Breaker V3</title>
+<meta name="description" content="Skull Breaker V3 built-in hardware self-test, radio status and battery fuel gauge.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="diagnostics.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / SYSTEM / DIAGNOSTICS</div>
+    <h1>Diagnostics &amp; battery</h1>
+    <p>Confirm every subsystem is alive before you rely on it in the field.</p>
+  </header>
+
+  <section class="section">
+    <h2>Self-test</h2>
+    <p>Settings &rarr; <strong>Diagnostics</strong> runs a full hardware
+      self-test, one step at a time, with a pass / check / fail dot per step:</p>
+    <div class="applist">
+      <div class="app"><div class="n">1</div><div><h4>Screen</h4><p>Full-screen color cycle (red, green, blue, white, black) to spot dead or stuck pixels.</p></div></div>
+      <div class="app"><div class="n">2</div><div><h4>NRF24 radios</h4><p>Each radio transmits a test burst while the others listen; a pass means every present radio heard the others.</p></div></div>
+      <div class="app"><div class="n">3</div><div><h4>Wi-Fi</h4><p>Brings up the Wi-Fi radio, reads its MAC and runs a quick scan to confirm the antenna.</p></div></div>
+      <div class="app"><div class="n">4</div><div><h4>Bluetooth</h4><p>Starts and stops the BLE controller to confirm it initializes.</p></div></div>
+      <div class="app"><div class="n">5</div><div><h4>Battery gauge</h4><p>Reads the MAX17048 over I&sup2;C for voltage and charge.</p></div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Radios screen</h2>
+    <p>Settings &rarr; <strong>Radios</strong> shows a live status for Wi-Fi, BLE
+      and all three NRF24 modules — online/offline, active/idle, and the CE/CSN
+      pins per radio. The device also re-checks the NRF24 modules on a slow
+      cadence while idle, so a disconnected or reconnected radio is reported
+      without a reboot.</p>
+  </section>
+
+  <section class="section">
+    <h2>Battery</h2>
+    <p>Settings &rarr; <strong>Battery</strong> reads the MAX17048 fuel gauge:
+      cell voltage, charge percentage and trend. USB-present is sensed on GPIO39,
+      so the status bar shows when the device is on USB power versus the cell.</p>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="files.html">&larr; Files</a>
+    <a class="button" href="flash.html">Build &amp; flash &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field manual // Skull Breaker V3</title>
+<meta name="description" content="One handheld, three radio systems. The field manual and build guide for Skull Breaker V3 — an ESP32-S3 multi-radio research device.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="index.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <section class="hero">
+    <div class="tag">SYSTEM / V3 // FIELD REFERENCE</div>
+    <h2>SKULL<br>BREAKER<span class="v"> V3</span></h2>
+    <div class="sub">MULTI-RADIO / HANDHELD / RESEARCH</div>
+    <p class="desc">A handheld ESP32-S3 platform for Wi-Fi, Bluetooth LE and 2.4&nbsp;GHz
+      radio research. Three external NRF24 radios, a 3.5&quot; display, a rotary
+      encoder and a microSD slot — one device for diagnostics, capture and
+      authorized testing.</p>
+    <div class="actions">
+      <a class="button primary" href="flash.html">Build &amp; flash &#8599;</a>
+      <a class="button" href="hardware.html">Hardware</a>
+      <a class="button" href="https://github.com/Arxhsz/ProjectSkullBreakerV3">Source &#8599;</a>
+    </div>
+    <div class="meta">
+      <span>ESP32-S3-N16R8</span>
+      <span>16&nbsp;MB / 8&nbsp;MB</span>
+      <span>3&times; NRF24L01+</span>
+      <span>320&times;480 ILI9488</span>
+      <span>FW v3.0.0</span>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>What it is</h2>
+    <p class="lead">A single reference for the device, its interface and its diagnostic modules.</p>
+    <p>Skull Breaker V3 is the breakout release of the project — the main, stable
+      line. Earlier hardware (v1, v2) were beta steps toward it. V3 adds a larger
+      3.5&quot; display, three dedicated NRF24 radios on their own SPI bus, a
+      MAX17048 battery fuel gauge and a built-in hardware self-test.</p>
+    <div class="stats">
+      <div><strong>16 MB</strong><span>Flash</span></div>
+      <div><strong>8 MB</strong><span>PSRAM</span></div>
+      <div><strong>3</strong><span>NRF24 radios</span></div>
+      <div><strong>3.5&quot;</strong><span>Display</span></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Explore the modules</h2>
+    <div class="cards">
+      <a class="card" href="wifi.html"><div class="ic">&#128246;</div><h3>Wi-Fi</h3><p>Scanners, sniffers, PCAP capture and authorized transmit tools.</p><span class="go">Open reference &rarr;</span></a>
+      <a class="card" href="bluetooth.html"><div class="ic">&#128279;</div><h3>Bluetooth LE</h3><p>Advertisement survey, radar, capture and Find&nbsp;My tracking.</p><span class="go">Open reference &rarr;</span></a>
+      <a class="card" href="ghz24.html"><div class="ic">&#128225;</div><h3>2.4 GHz</h3><p>NRF24 spectrum, noise and packet tools across three radios.</p><span class="go">Open reference &rarr;</span></a>
+      <a class="card" href="tools.html"><div class="ic">&#129520;</div><h3>Tools</h3><p>USB Rubber Ducky and a Find&nbsp;My beacon.</p><span class="go">Open reference &rarr;</span></a>
+      <a class="card" href="files.html"><div class="ic">&#128193;</div><h3>Files</h3><p>microSD browser, capture folders and PCAP output.</p><span class="go">Open reference &rarr;</span></a>
+      <a class="card" href="diagnostics.html"><div class="ic">&#128267;</div><h3>Diagnostics</h3><p>Self-test every radio, the screen and the battery gauge.</p><span class="go">Open reference &rarr;</span></a>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Start here</h2>
+    <div class="cards">
+      <a class="card" href="interface.html"><div class="ic">&#127918;</div><h3>Interface &amp; controls</h3><p>The encoder, the BOOT button and the status bar.</p><span class="go">Open &rarr;</span></a>
+      <a class="card" href="hardware.html"><div class="ic">&#128295;</div><h3>Hardware &amp; wiring</h3><p>Pinout, radios, display and power.</p><span class="go">Open &rarr;</span></a>
+      <a class="card" href="flash.html"><div class="ic">&#9889;</div><h3>Build &amp; flash</h3><p>PlatformIO build and on-device SD updates.</p><span class="go">Open &rarr;</span></a>
+    </div>
+  </section>
+
+  <div class="warn">
+    <strong>Responsible operation</strong>
+    <p>Use this device only on equipment and networks you own or have explicit
+      permission to test. Transmit features exist for authorized research and
+      lab use. Respect privacy and your local radio regulations.</p>
+  </div>
+
+  <nav class="pager">
+    <span></span>
+    <a class="button" href="interface.html">Interface &amp; controls &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

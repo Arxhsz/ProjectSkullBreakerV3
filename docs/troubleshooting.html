@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting // Skull Breaker V3</title>
+<meta name="description" content="Fixes for common Skull Breaker V3 issues: white pixels, radios not detected, encoder behavior, SD and flashing.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="troubleshooting.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / SYSTEM / SUPPORT</div>
+    <h1>Troubleshooting</h1>
+    <p>The usual suspects and how to clear them.</p>
+  </header>
+
+  <section class="section">
+    <h2>Display: stray white pixels or lines</h2>
+    <p>Almost always SPI signal integrity. Add short source-termination resistors
+      (~22&ndash;47&nbsp;&Omega;) in line on SCK (GPIO12) and MOSI (GPIO11) at the
+      ESP32 end, and keep a short ground return alongside the display wires. If
+      pixels still appear, lower the display SPI clock (the default is 40&nbsp;MHz;
+      20&nbsp;MHz is known clean). The firmware also self-heals: it repaints a
+      rotating band each second so a one-off glitch clears within ~1&nbsp;s.</p>
+  </section>
+
+  <section class="section">
+    <h2>Display stays white at boot</h2>
+    <p>This panel is an <strong>ILI9488</strong>, not the ST7796 some listings
+      claim. A white screen usually means the wrong driver — V3 uses the 18-bit
+      ILI9488 driver. Check TFT CS/DC/RST wiring (GPIO 10/14/21) and that the
+      backlight pin (47) is driven or tied to 3.3&nbsp;V.</p>
+  </section>
+
+  <section class="section">
+    <h2>A radio isn&rsquo;t detected</h2>
+    <ul>
+      <li>Run Settings &rarr; <strong>Diagnostics</strong> and Settings &rarr;
+        <strong>Radios</strong> to see which module is offline.</li>
+      <li>NRF24 PA/LNA modules are power-hungry — add a 10&ndash;100&nbsp;&micro;F
+        cap across VCC/GND at each module. Brown-outs on TX look like a dropped radio.</li>
+      <li>Check CSN has a pull-up to 3.3&nbsp;V and the CE/CSN pins match
+        <a href="hardware.html">the pinout</a> (4/5, 6/7, 15/16).</li>
+      <li>The idle re-check reports reconnects without a reboot — reseat and wait a few seconds.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>Encoder feels like it skips</h2>
+    <p>Each detent is two counts and should move one step. A turn while the
+      screensaver is up now moves the selection <em>and</em> dismisses the saver;
+      only a turn that wakes the display from fully off is absorbed as a wake.
+      If movement is erratic, check the A/B wiring (GPIO 1/2) and that the
+      encoder common is grounded.</p>
+  </section>
+
+  <section class="section">
+    <h2>BLE felt unstable / crashed on exit</h2>
+    <p>Fixed in v3.0.0: leaving a BLE sniffer tore down the NimBLE stack while the
+      host task was still running. If you&rsquo;re on older firmware, update
+      (<a href="flash.html">Build &amp; flash</a>).</p>
+  </section>
+
+  <section class="section">
+    <h2>Flashing fails or times out</h2>
+    <ul>
+      <li>Uploads run at 115200 on purpose — this cable link drops packets faster.</li>
+      <li>Pass the port explicitly: <code>pio run -t upload --upload-port COM&lt;n&gt;</code>.</li>
+      <li>If it won&rsquo;t connect, hold BOOT while plugging in to force download mode, then upload.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>SD card not mounting</h2>
+    <ul>
+      <li>Use FAT32. Re-seat and try Settings &rarr; Storage &rarr; <strong>Remount card</strong>.</li>
+      <li>SD CS is GPIO9 on V3. Settings &rarr; Storage &rarr; Set up folders rebuilds the tree.</li>
+    </ul>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="releases.html">&larr; Releases</a>
+    <a class="button" href="index.html">Back to overview &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

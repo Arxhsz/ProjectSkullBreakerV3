@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interface &amp; controls // Skull Breaker V3</title>
+<meta name="description" content="How to drive Skull Breaker V3: the rotary encoder, the BOOT button, the status bar and the screensaver.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="interface.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / INTERFACE / 01</div>
+    <h1>Interface &amp; controls</h1>
+    <p>Two controls run the whole device: a rotary encoder and the BOOT button.</p>
+  </header>
+
+  <section class="section">
+    <h2>Controls</h2>
+    <table>
+      <thead><tr><th>Action</th><th>Does</th></tr></thead>
+      <tbody>
+        <tr><td>Turn the knob</td><td>Move the selection (one step per detent)</td></tr>
+        <tr><td>Press the knob</td><td>Select / open the highlighted item</td></tr>
+        <tr><td>Hold the knob</td><td>Context action (e.g. rescan, save capture)</td></tr>
+        <tr><td>Tap BOOT</td><td>Back — leave the current screen</td></tr>
+        <tr><td>Hold BOOT</td><td>Jump straight home, closing any open app</td></tr>
+      </tbody>
+    </table>
+    <div class="note">
+      <strong>Turning wakes and moves</strong>
+      <p>If the screensaver is up, a turn dismisses it <em>and</em> moves the
+        selection in one motion. Only a turn that wakes the display from fully
+        off is absorbed as a wake (you can&rsquo;t see the screen to aim yet).</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>On screen</h2>
+    <p>Every screen shares a layout: a <strong>status bar</strong> on top (battery,
+      USB/charge state, active radios and any fault notices), a content area in
+      the middle, and a <strong>footer</strong> that names what the knob-turn,
+      knob-press and BOOT do on this screen.</p>
+    <p>Menus come as cards (top-level modules) or numbered lists (tool lists).
+      A chevron on a row means it opens something; a value on the right means it
+      is a setting you can change in place.</p>
+  </section>
+
+  <section class="section">
+    <h2>Power, sleep &amp; screensaver</h2>
+    <ul>
+      <li>After a short idle the <strong>screensaver</strong> runs (the display
+        stays on). Any input dismisses it.</li>
+      <li>After a longer idle the display turns <strong>off</strong> and the
+        device light-sleeps to save battery. A turn or press wakes it.</li>
+      <li>Timeouts and the screensaver style are set in
+        <a href="files.html">Settings &rarr; Display</a>.</li>
+      <li>Apps that show live data (signal monitors, radar) keep the screen awake
+        while they are open.</li>
+    </ul>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="index.html">&larr; Overview</a>
+    <a class="button" href="hardware.html">Hardware &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

@@ -651,7 +651,7 @@ void drawAbout() {
   static const char *const k[7] = {"Firmware", "Built", "Board", "PSRAM",
                                    "Display", "SD card", "Theme"};
   char v[7][28];
-  snprintf(v[0], 28, "v3.0-dev");
+  snprintf(v[0], 28, "v3.0.0");
   snprintf(v[1], 28, "%s", __DATE__);
   snprintf(v[2], 28, "ESP32-S3 N16R8");
   snprintf(v[3], 28, "%u MB", (unsigned)(ESP.getPsramSize() >> 20));

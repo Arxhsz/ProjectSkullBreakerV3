@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware &amp; wiring // Skull Breaker V3</title>
+<meta name="description" content="Skull Breaker V3 hardware: ESP32-S3-N16R8, ILI9488 display, three NRF24 radios, MAX17048 fuel gauge, and the full GPIO pinout.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="hardware.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / HARDWARE / 02</div>
+    <h1>Hardware &amp; wiring</h1>
+    <p>What the device is built from, how the buses are split, and the full pin map.</p>
+  </header>
+
+  <section class="section">
+    <h2>Bill of materials</h2>
+    <table>
+      <thead><tr><th>Part</th><th>Role</th><th>Bus</th></tr></thead>
+      <tbody>
+        <tr><td>ESP32-S3-N16R8 dev board</td><td>MCU — 16 MB flash, 8 MB octal PSRAM</td><td>—</td></tr>
+        <tr><td>3.5&quot; ILI9488 SPI TFT, 320&times;480</td><td>Display (18-bit SPI, write-only)</td><td>SPI2</td></tr>
+        <tr><td>Adafruit 4682 microSD breakout</td><td>Storage / captures</td><td>SPI2</td></tr>
+        <tr><td>3&times; EByte E01-2G4M27D (NRF24L01+ PA/LNA)</td><td>2.4 GHz radios</td><td>SPI3</td></tr>
+        <tr><td>MAX17048 fuel gauge (STEMMA QT)</td><td>Battery voltage / charge</td><td>I&sup2;C</td></tr>
+        <tr><td>EC11-style rotary encoder + push</td><td>Primary control</td><td>GPIO</td></tr>
+        <tr><td>2&times; TPS63802 buck-boost</td><td>Power rails (no GPIO)</td><td>—</td></tr>
+        <tr><td>Onboard NeoPixel</td><td>Status LED</td><td>GPIO48</td></tr>
+      </tbody>
+    </table>
+    <div class="note">
+      <strong>Two SPI buses on purpose</strong>
+      <p>SPI2 drives the display and the SD card; SPI3 is dedicated to the three
+        radios so radio traffic never contends with screen draws. Each device
+        has its own chip select, and each radio its own CE line.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Pinout (ESP32-S3-N16R8)</h2>
+    <table>
+      <thead><tr><th>Function</th><th>GPIO</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>SPI2 SCK / MOSI / MISO</td><td>12 / 11 / 13</td><td>Shared: TFT + SD</td></tr>
+        <tr><td>TFT CS / DC / RST / BL</td><td>10 / 14 / 21 / 47</td><td>BL is PWM backlight</td></tr>
+        <tr><td>microSD CS</td><td>9</td><td>Moved off GPIO48 (NeoPixel)</td></tr>
+        <tr><td>Encoder A / B</td><td>1 / 2</td><td>One step per detent</td></tr>
+        <tr><td>Encoder switch</td><td>17</td><td>INPUT_PULLUP, active low — Select</td></tr>
+        <tr><td>BOOT button</td><td>0</td><td>Strapping pin; UI Back</td></tr>
+        <tr><td>SPI3 SCK / MOSI / MISO</td><td>40 / 41 / 42</td><td>Radios only</td></tr>
+        <tr><td>NRF24 #1 CE / CSN</td><td>4 / 5</td><td></td></tr>
+        <tr><td>NRF24 #2 CE / CSN</td><td>6 / 7</td><td></td></tr>
+        <tr><td>NRF24 #3 CE / CSN</td><td>15 / 16</td><td></td></tr>
+        <tr><td>I&sup2;C SDA / SCL</td><td>8 / 18</td><td>MAX17048</td></tr>
+        <tr><td>USB-present sense</td><td>39</td><td>Via 20k/20k divider &rarr; ~2.5 V</td></tr>
+        <tr><td>NeoPixel</td><td>48</td><td>Onboard status LED</td></tr>
+      </tbody>
+    </table>
+    <div class="warn">
+      <strong>Never feed 5 V into GPIO39</strong>
+      <p>USB-present sensing taps VBUS through a 20k/20k divider (~2.5 V at the
+        pin). The firmware only reads the logic level, but applying raw VBUS
+        would destroy the GPIO. Pins to avoid entirely: 0/3 (strapping),
+        19/20 (native USB), 26&ndash;37 (PSRAM/flash), 43/44 (UART0), 45/46.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Radios &amp; signal integrity</h2>
+    <p>The three NRF24L01+ PA/LNA modules draw sharp current spikes when they
+      transmit. Give each a local decoupling capacitor (10&ndash;100&nbsp;&micro;F)
+      across its VCC/GND at the module, and keep CSN with a pull-up to 3.3&nbsp;V.
+      CE may use an optional pull-down.</p>
+    <p>On the display SPI, long or noisy SCK/MOSI runs can show stray white
+      pixels. Short source-termination resistors (~22&ndash;47&nbsp;&Omega;) in
+      line on SCK (GPIO12) and MOSI (GPIO11) at the ESP32 end, with a short
+      ground return alongside, clean this up. If pixels persist, lower the SPI
+      clock (see <a href="troubleshooting.html">Troubleshooting</a>).</p>
+    <p>Full wiring notes live in the repo: <code>docs/nrf24-wiring.md</code> and
+      <code>docs/power-setup.md</code>.</p>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="interface.html">&larr; Interface</a>
+    <a class="button" href="wifi.html">Wi-Fi &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>

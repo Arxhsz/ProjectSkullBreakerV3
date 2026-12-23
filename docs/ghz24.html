@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2.4 GHz / NRF24 // Skull Breaker V3</title>
+<meta name="description" content="Skull Breaker V3 2.4 GHz module on three NRF24L01+ radios: spectrum, noise, packet tools and authorized transmit previews.">
+<link rel="stylesheet" href="assets/manual.css">
+</head>
+<body data-page="ghz24.html">
+<a class="skip" href="#main">Skip to content</a>
+<main id="main">
+  <header class="pagehead">
+    <div class="eyebrow">V3 / MODULE / 2.4 GHZ</div>
+    <h1>2.4 GHz / NRF24</h1>
+    <p>Three NRF24L01+ PA/LNA radios on a dedicated SPI3 bus. Receivers survey the
+      band; Attacks transmit and are for authorized research only.</p>
+  </header>
+
+  <section class="section">
+    <h2>Receivers &mdash; listen only</h2>
+    <p class="lead">The radios sweep and sample the 2.4 GHz band. Nothing is transmitted.</p>
+    <div class="applist">
+      <div class="app"><div class="n">01</div><div><h4>Spectrum scanner</h4><p>Live bars and a waterfall across the band.</p></div></div>
+      <div class="app"><div class="n">02</div><div><h4>Noise analyzer</h4><p>Band activity plotted over time.</p></div></div>
+      <div class="app"><div class="n">03</div><div><h4>Channel activity</h4><p>Overlays the Wi-Fi, BLE and Zigbee bands.</p></div></div>
+      <div class="app"><div class="n">04</div><div><h4>Packet feed</h4><p>Captured Enhanced ShockBurst (ESB) packets.</p></div></div>
+      <div class="app"><div class="n">05</div><div><h4>Activity analyzer</h4><p>Live frequencies and burst detection.</p></div></div>
+      <div class="app"><div class="n">06</div><div><h4>Jammer detector</h4><p>Spots broadband or carrier jamming.</p></div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Attacks &mdash; transmit, authorized only</h2>
+    <div class="warn">
+      <strong>Authorized use only</strong>
+      <p>These drive the radios to transmit on 2.4 GHz. Use only on equipment you
+        own or are explicitly permitted to test, in a controlled environment.</p>
+    </div>
+    <div class="applist">
+      <div class="app tx"><div class="n">01</div><div><h4>Protokill</h4><p>Jam a specific HID dongle link.</p></div></div>
+      <div class="app tx"><div class="n">02</div><div><h4>MouseJack scan</h4><p>Find vulnerable wireless HID dongles.</p></div></div>
+      <div class="app tx"><div class="n">03</div><div><h4>MouseJack inject</h4><p>Inject HID keystrokes into a vulnerable dongle.</p></div></div>
+      <div class="app tx"><div class="n">04</div><div><h4>Packet flood</h4><p>Saturate a chosen channel.</p></div></div>
+      <div class="app tx"><div class="n">05</div><div><h4>Jammer</h4><p>Deny the 2.4 GHz band.</p></div></div>
+    </div>
+  </section>
+
+  <nav class="pager">
+    <a class="button" href="bluetooth.html">&larr; Bluetooth LE</a>
+    <a class="button" href="tools.html">Tools &rarr;</a>
+  </nav>
+</main>
+<script src="assets/manual.js"></script>
+</body>
+</html>
