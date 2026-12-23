@@ -41,7 +41,9 @@ void header(uint8_t *out, uint8_t fc0, uint8_t fc1, const uint8_t da[6],
   memcpy(out + 4, da, 6);
   memcpy(out + 10, sa, 6);
   memcpy(out + 16, bssid, 6);
-  out[22] = (uint8_t)s; out[23] = (uint8_t)(s >> 8);
+  // Sequence Control: fragment number (bits 0-3) + sequence number (4-15).
+  out[22] = (uint8_t)((s & 0x0F) << 4);
+  out[23] = (uint8_t)(s >> 4);
 }
 const uint8_t RATES[] = {0x82, 0x84, 0x8b, 0x96, 0x24, 0x30, 0x48, 0x6c};
 const uint8_t RSN[] = {
@@ -214,6 +216,7 @@ uint16_t buildDeauth(uint8_t *out, uint16_t cap, const uint8_t bssid[6],
   if (!out || cap < 26 || !bssid) return 0;
   static const uint8_t bc[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
   header(out, 0xC0, 0x00, da ? da : bc, bssid, bssid, nextSeq());
+  out[2] = 0x3A; out[3] = 0x01;   // duration, same as Skull Breaker v2
   out[24] = reason; out[25] = 0;
   return 26;
 }
