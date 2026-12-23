@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <string.h>
 #include <SPI.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -374,6 +375,85 @@ bool sendEsb(int radio, uint8_t channel, const uint8_t addr[5],
   finishCommand(radio);
   return true;
 }
+
+// Diagnostics loopback. One radio transmits a fixed 4-byte packet while the
+// other detected radios listen on the same address/channel; auto-ack is off so
+// every listener hears the same broadcast. We fire several bursts into each
+// receiver's FIFO, then read it back and compare. 2-byte CRC and 1 Mbps on both
+// sides match the normal packet path, so a healthy module always passes.
+int selfTest(bool present[3], bool heard[3][3]) {
+  stop();
+  checkExternal(false); // refresh detected[] before probing links
+  int found = 0;
+  for (int i = 0; i < 3; ++i) {
+    present[i] = detected[i];
+    if (detected[i]) ++found;
+    for (int j = 0; j < 3; ++j) heard[i][j] = false;
+  }
+  if (found < 2) { stop(); return found; } // need a sender and a listener
+
+  const uint8_t ADDR[5] = {0xC2, 0xC2, 0xC2, 0xC2, 0xC2};
+  const uint8_t CHAN = 76;                 // a quiet default test channel
+  const uint8_t PAY[4] = {'S', 'K', 'B', '!'};
+
+  for (int t = 0; t < 3; ++t) {
+    if (!detected[t]) continue;
+    // Arm every other detected radio as a receiver on the shared pipe.
+    for (int r = 0; r < 3; ++r) {
+      if (r == t || !detected[r]) continue;
+      powerDown(r);
+      setReg(r, EN_AA, 0);
+      setReg(r, EN_RXADDR, 1);           // pipe 0 only
+      setReg(r, AW, 3);                  // 5-byte address
+      setReg(r, RF_SETUP, 0x06);         // 1 Mbps, max PA
+      setReg(r, CH, CHAN);
+      writeBuf(r, RX_ADDR_P0, ADDR, 5);
+      setReg(r, RX_PW_P0, sizeof PAY);
+      beginCommand(r, 0xE2);             // FLUSH_RX
+      finishCommand(r);
+      setReg(r, STATUS, 0x70);
+      setReg(r, CONFIG, RX_ON);          // PWR_UP | PRIM_RX | 2-byte CRC
+      digitalWrite(radios[r].ce, HIGH);
+    }
+    delay(5); // Tstby2a + RX settle
+
+    // Transmit a handful of identical bursts from radio t.
+    txConfig(t, CHAN);
+    writeBuf(t, 0x10, ADDR, 5);          // TX_ADDR
+    for (int rep = 0; rep < 8; ++rep) {
+      beginCommand(t, 0xE1);             // FLUSH_TX
+      finishCommand(t);
+      setReg(t, STATUS, 0x70);
+      beginCommand(t, 0xA0);             // W_TX_PAYLOAD
+      for (uint8_t b = 0; b < sizeof PAY; ++b) radioSPI.transfer(PAY[b]);
+      finishCommand(t);
+      digitalWrite(radios[t].ce, HIGH);
+      delayMicroseconds(15);
+      digitalWrite(radios[t].ce, LOW);
+      delayMicroseconds(400);            // on-air time + receiver capture
+    }
+
+    // Drain each receiver's FIFO and look for our payload.
+    for (int r = 0; r < 3; ++r) {
+      if (r == t || !detected[r]) continue;
+      digitalWrite(radios[r].ce, LOW);
+      for (int n = 0; n < 3 && !(reg(r, FIFO_STATUS) & 1); ++n) {
+        uint8_t buf[sizeof PAY];
+        beginCommand(r, 0x61);           // R_RX_PAYLOAD
+        for (auto &b : buf) b = radioSPI.transfer(0xFF);
+        finishCommand(r);
+        setReg(r, STATUS, 0x40);
+        if (memcmp(buf, PAY, sizeof PAY) == 0) heard[t][r] = true;
+      }
+      powerDown(r);
+    }
+    powerDown(t);
+  }
+  stop();
+  Serial.printf("rx24 selfTest: %d present\n", found);
+  return found;
+}
+
 int start() {
   stop();
   checkExternal(false);

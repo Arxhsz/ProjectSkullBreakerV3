@@ -35,6 +35,8 @@ extern const AppSpec BATTERY_APP;
 
 extern const AppSpec RADIOS_APP;
 
+extern const AppSpec DIAGNOSTICS_APP; // hardware self-test (src/hardware/diagnostics.cpp)
+
 extern const AppSpec SETUP_WIZARD_APP; // first-boot setup wizard (src/ui/setup_wizard.cpp)
 extern const AppSpec OTA_UPDATE_APP;   // SD-card firmware updater (src/ui/app_update.cpp)
 

@@ -321,6 +321,7 @@ static const MenuItem SETTINGS_ITEMS[] = {
     {"Storage", "microSD card", ItemKind::Submenu, &STORAGE_MENU, ICON_SD},
     {"Battery", "Cell charge and voltage", ItemKind::App, &BATTERY_APP, ICON_BATTERY},
     {"Radios", "WiFi, BLE and NRF24", ItemKind::App, &RADIOS_APP, ICON_RADIO},
+    {"Diagnostics", "Self-test all hardware", ItemKind::App, &DIAGNOSTICS_APP, ICON_PULSE},
     {"System", "About, restart, reset", ItemKind::Submenu, &SYSTEM_MENU, ICON_SYSTEM},
 };
 static const Menu SETTINGS_MENU = {"Settings", "Configure the device", SETTINGS_ITEMS,

@@ -86,7 +86,8 @@ bool refresh() {
 }
 }
 
-// The divider drives GPIO39 high on USB power and low when unplugged.
+// A 20k/20k divider off VBUS (~2.5V) drives GPIO39 high on USB power and low
+// when unplugged. Only the logic level matters here, not the exact ratio.
 static bool readChargerInput() { return digitalRead(PIN_USB_SENSE) == HIGH; }
 
 uint16_t fuelMinMv() { return minMv; }

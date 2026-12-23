@@ -80,7 +80,9 @@
 // ---- MAX17048 battery fuel gauge (I2C, STEMMA QT) ----
 #define PIN_I2C_SDA        8
 #define PIN_I2C_SCL       18
-#define PIN_USB_SENSE     39 // USB divider, active high. Never apply VBUS directly.
+#define PIN_USB_SENSE     39 // USB-present sense, active high. VBUS through a
+                             // 20k/20k divider -> ~2.5V at the pin. Never apply
+                             // VBUS (5V) directly: it would destroy the GPIO.
 
 // ---- Onboard NeoPixel (addressable RGB LED, confirmed present on this board) ----
 #define PIN_NEOPIXEL      48
