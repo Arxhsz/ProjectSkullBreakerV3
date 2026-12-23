@@ -41,6 +41,12 @@
 // releases it at startup and btStart() can never succeed.
 bool btInUse() { return true; }
 
+// The core creates loopTask with 8 KB of stack by default. The Evil Portal
+// request handler calls into SD/FATFS (credential capture writes
+// /wifi/portal/creds.csv) deep enough to trip the stack canary at 8 KB, so
+// override the core's weak getter with 16 KB.
+size_t getArduinoLoopTaskStackSize(void) { return 16384; }
+
 // ---- Display (ST7796, 320x480), shared SPI bus ----
 // Arduino_HWSPI::begin() calls SPI.begin(sck, miso, mosi) on the shared SPI
 // object, so pass the bus's real MISO even though the panel has none.

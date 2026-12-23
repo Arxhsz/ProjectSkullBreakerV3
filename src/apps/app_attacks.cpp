@@ -317,6 +317,8 @@ uint32_t portalCapturedAt = 0;
 int portalCaptureCount = 0;
 char portalCustomHtml[4096] = {};
 char portalEmail[40] = {};      // email typed on the Google step-1 screen
+char portalReq[1024];           // HTTP request buffer (loop task only, not stack)
+char portalHtmlBuf[4096];       // custom SD page buffer (loop task only, not stack)
 int portalStep = 0;             // Google flow: 0 = email page, 1 = password page
 constexpr int PORTAL_HTML_MAX = 24;
 char portalHtmlFiles[PORTAL_HTML_MAX][48];  // *.html files found in /wifi/html
@@ -1733,8 +1735,8 @@ bool formField(const char *buf, const char *key, char *out, int n) {
 
 void savePortalCred(const char *user, const char *pass) {
   if (!storageInfo().mounted) return;
-  if (!SD.exists("/wifi")) SD.mkdir("/wifi");
-  if (!SD.exists("/wifi/portal")) SD.mkdir("/wifi/portal");
+  SD.mkdir("/wifi");          // false when the folder already exists: harmless
+  SD.mkdir("/wifi/portal");
   File f = SD.open("/wifi/portal/creds.csv", FILE_APPEND);
   if (!f) return;
   if (f.size() == 0) f.print("ms,ssid,user,pass\n");
@@ -1803,11 +1805,11 @@ void portalTick() {
   if (!portalOn) return;
   WiFiClient c = portalHttp.accept();
   if (c) {
-    char req[1024];
+    char *const req = portalReq;
     int n = 0;
     const uint32_t start = millis();
-    while (n < (int)sizeof req - 1 && millis() - start < 1200) {
-      while (c.available() && n < (int)sizeof req - 1) req[n++] = (char)c.read();
+    while (n < (int)sizeof portalReq - 1 && millis() - start < 1200) {
+      while (c.available() && n < (int)sizeof portalReq - 1) req[n++] = (char)c.read();
       if (n && strstr(req, "\r\n\r\n")) break;
       if (uiBackTap()) { c.stop(); return; }
       delay(1);
@@ -1818,7 +1820,7 @@ void portalTick() {
     char *body = strstr(req, "\r\n\r\n");
     body = body ? body + 4 : req;
     const int headerBytes = (int)(body - req);
-    while (contentLength > n - headerBytes && n < (int)sizeof req - 1) {
+    while (contentLength > n - headerBytes && n < (int)sizeof portalReq - 1) {
       if (!c.available()) { delay(1); continue; }
       req[n++] = (char)c.read();
       req[n] = 0;
@@ -1851,12 +1853,12 @@ void portalTick() {
       // (this is how a two-page template links its second page). An email-only
       // POST is remembered so the next page can show it via {{email}}; a POST
       // carrying the password records the capture and shows the done page.
-      char html[4096];
+      char *const html = portalHtmlBuf;
       bool have = false;
       if (!probe && path[0] && strcmp(path, portalHtmlChosen) != 0)
-        have = portalLoadHtmlFile(path, html, sizeof html);
-      if (!have) have = portalLoadHtmlFile(portalHtmlChosen, html, sizeof html);
-      if (!have) snprintf(html, sizeof html, "%s", PORTAL_FREE);
+        have = portalLoadHtmlFile(path, html, sizeof portalHtmlBuf);
+      if (!have) have = portalLoadHtmlFile(portalHtmlChosen, html, sizeof portalHtmlBuf);
+      if (!have) snprintf(html, sizeof portalHtmlBuf, "%s", PORTAL_FREE);
       bool captured = false;
       if (isPost) {
         if (user[0]) snprintf(portalEmail, sizeof portalEmail, "%s", user);
