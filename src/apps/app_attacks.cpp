@@ -1466,75 +1466,109 @@ void tickKarma() {
 // page that shows the email that was entered. {{email}} in any page (built-in
 // or custom SD file) is replaced with the last email captured.
 const char PORTAL_GOOGLE_EMAIL[] = R"HTML(<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in - Google Accounts</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:#202124;font-family:Arial,Helvetica,sans-serif}
-.wrap{max-width:400px;margin:0 auto;padding:40px 24px}
-.logo{font-size:26px;font-weight:700;letter-spacing:-1px;margin:0 0 18px}
-.logo i{font-style:normal}
-.logo span:nth-child(1),.logo span:nth-child(4){color:#4285F4}
-.logo span:nth-child(2),.logo span:nth-child(6){color:#EA4335}
-.logo span:nth-child(3){color:#FBBC05}.logo span:nth-child(5){color:#34A853}
+html,body{margin:0;padding:0;background:#fff;color:#202124}
+body{font-family:Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+.page{min-height:100vh;display:flex;flex-direction:column}
+.wrap{flex:1;padding:16px 0 0}
+.card{width:100%;max-width:448px;margin:0 auto;padding:40px 40px 36px;border:1px solid #dadce0;border-radius:8px}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+.brand svg{width:36px;height:36px;flex:none}
 h1{font-size:24px;font-weight:400;margin:0 0 8px}
-.sub{margin:0 0 26px;font-size:15px}
-input{width:100%;font-size:16px;padding:13px 14px;border:1px solid #dadce0;border-radius:4px;outline:none}
-input:focus{border:2px solid #1a73e8;padding:12px 13px}
-.link{color:#1a73e8;font-size:14px;text-decoration:none;display:inline-block;margin:14px 0 0}
-.note{font-size:13px;color:#5f6368;line-height:1.5;margin:24px 0 22px}
-.ilink{color:#1a73e8;text-decoration:none}
-.row{display:flex;justify-content:space-between;align-items:center}
-.text{background:none;border:0;color:#1a73e8;font-size:14px;font-weight:600;padding:8px 4px}
-.primary{background:#1a73e8;color:#fff;border:0;border-radius:4px;font-size:15px;font-weight:600;padding:11px 26px}
-</style></head><body><div class="wrap">
-<div class="logo"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></div>
-<h1>Sign in</h1><p class="sub">Use your Google Account</p>
+.sub{font-size:16px;margin:0 0 26px}
+.field{position:relative}
+.field input{width:100%;height:54px;padding:18px 14px 4px;font:inherit;font-size:16px;color:#202124;
+border:1px solid #dadce0;border-radius:4px;background:transparent;outline:none}
+.field input:focus{border:2px solid #1a73e8;padding:17px 13px 3px}
+.field label{position:absolute;left:14px;top:16px;font-size:16px;color:#5f6368;pointer-events:none;transition:.15s}
+.field input:focus+label,.field input:not(:placeholder-shown)+label{top:6px;font-size:12px}
+.link{display:inline-block;margin:14px 0 0;color:#1a73e8;font-size:14px;font-weight:500;text-decoration:none}
+.guest{margin:26px 0 0;font-size:14px;line-height:1.45;color:#5f6368}
+.guest a{color:#1a73e8;font-weight:500;text-decoration:none}
+.row{display:flex;justify-content:space-between;align-items:center;margin:34px 0 0}
+.textbtn{background:none;border:0;color:#1a73e8;font:inherit;font-size:14px;font-weight:500;padding:8px 8px;margin-left:-8px}
+.primary{background:#1a73e8;color:#fff;border:0;border-radius:4px;font:inherit;font-size:14px;font-weight:500;
+padding:0 24px;height:36px;min-width:76px}
+.foot{display:flex;justify-content:space-between;align-items:center;max-width:448px;width:100%;margin:0 auto;
+padding:18px 40px 24px;font-size:12px;color:#5f6368}
+.foot a{color:#5f6368;text-decoration:none;margin-left:24px}
+</style></head>
+<body><div class="page"><div class="wrap"><div class="card">
+<div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></div>
+<h1>Sign in</h1>
+<div class="sub">Use your Google Account</div>
 <form method="post" action="/">
-<input name="email" type="email" placeholder="Email or phone" autocomplete="username" autocapitalize="none" required autofocus>
+<div class="field">
+<input id="identifierId" name="email" type="email" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+<label for="identifierId">Email or phone</label>
+</div>
 <a class="link" href="#">Forgot email?</a>
-<p class="note">Not your computer? Use Guest mode to sign in privately. <a class="ilink" href="#">Learn more</a></p>
-<div class="row"><button class="text" type="button">Create account</button><button class="primary" type="submit">Next</button></div>
-</form></div></body></html>
+<p class="guest">Not your computer? Use Guest mode to sign in privately. <a href="#">Learn more about using Guest mode</a></p>
+<div class="row"><button class="textbtn" type="button">Create account</button><button class="primary" type="submit">Next</button></div>
+</form>
+</div></div>
+<div class="foot"><span>English (United States)</span><span><a href="#">Help</a><a href="#">Privacy</a><a href="#">Terms</a></span></div>
+</div></body></html>
 )HTML";
 
 const char PORTAL_GOOGLE_PASS[] = R"HTML(<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in - Google Accounts</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:#202124;font-family:Arial,Helvetica,sans-serif}
-.wrap{max-width:400px;margin:0 auto;padding:40px 24px}
-.logo{font-size:26px;font-weight:700;letter-spacing:-1px;margin:0 0 18px}
-.logo span:nth-child(1),.logo span:nth-child(4){color:#4285F4}
-.logo span:nth-child(2),.logo span:nth-child(6){color:#EA4335}
-.logo span:nth-child(3){color:#FBBC05}.logo span:nth-child(5){color:#34A853}
-h1{font-size:24px;font-weight:400;margin:0 0 16px}
-.chip{display:inline-flex;align-items:center;gap:9px;border:1px solid #dadce0;border-radius:24px;
-padding:6px 16px 6px 6px;font-size:14px;color:#3c4043;margin:0 0 24px}
-.av{width:26px;height:26px;border-radius:50%;background:#1a73e8;color:#fff;text-align:center;
-line-height:26px;font-size:13px;font-weight:700}
-input[type=password],input[type=text]{width:100%;font-size:16px;padding:13px 14px;border:1px solid #dadce0;
-border-radius:4px;outline:none}
-input:focus{border:2px solid #1a73e8;padding:12px 13px}
-.show{display:flex;align-items:center;gap:8px;font-size:14px;color:#202124;margin:14px 0 20px}
-.show input{width:16px;height:16px;padding:0;margin:0}
-.link{color:#1a73e8;font-size:14px;font-weight:600;text-decoration:none}
-.row{display:flex;justify-content:space-between;align-items:center}
-.text{background:none;border:0;color:#1a73e8;font-size:14px;font-weight:600;padding:8px 4px}
-.primary{background:#1a73e8;color:#fff;border:0;border-radius:4px;font-size:15px;font-weight:600;padding:11px 26px}
-</style></head><body><div class="wrap">
-<div class="logo"><span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span></div>
-<h1>Sign in</h1>
-<div class="chip"><span class="av">?</span><span>{{email}}</span></div>
+html,body{margin:0;padding:0;background:#fff;color:#202124}
+body{font-family:Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+.page{min-height:100vh;display:flex;flex-direction:column}
+.wrap{flex:1;padding:16px 0 0}
+.card{width:100%;max-width:448px;margin:0 auto;padding:40px 40px 36px;border:1px solid #dadce0;border-radius:8px}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 18px}
+.brand svg{width:36px;height:36px;flex:none}
+h1{font-size:24px;font-weight:400;margin:0 0 8px}
+.sub{font-size:16px;margin:0 0 26px}
+.field{position:relative}
+.field input{width:100%;height:54px;padding:18px 14px 4px;font:inherit;font-size:16px;color:#202124;
+border:1px solid #dadce0;border-radius:4px;background:transparent;outline:none}
+.field input:focus{border:2px solid #1a73e8;padding:17px 13px 3px}
+.field label{position:absolute;left:14px;top:16px;font-size:16px;color:#5f6368;pointer-events:none;transition:.15s}
+.field input:focus+label,.field input:not(:placeholder-shown)+label{top:6px;font-size:12px}
+.link{display:inline-block;margin:14px 0 0;color:#1a73e8;font-size:14px;font-weight:500;text-decoration:none}
+.guest{margin:26px 0 0;font-size:14px;line-height:1.45;color:#5f6368}
+.guest a{color:#1a73e8;font-weight:500;text-decoration:none}
+.row{display:flex;justify-content:space-between;align-items:center;margin:34px 0 0}
+.textbtn{background:none;border:0;color:#1a73e8;font:inherit;font-size:14px;font-weight:500;padding:8px 8px;margin-left:-8px}
+.primary{background:#1a73e8;color:#fff;border:0;border-radius:4px;font:inherit;font-size:14px;font-weight:500;
+padding:0 24px;height:36px;min-width:76px}
+.foot{display:flex;justify-content:space-between;align-items:center;max-width:448px;width:100%;margin:0 auto;
+padding:18px 40px 24px;font-size:12px;color:#5f6368}
+.foot a{color:#5f6368;text-decoration:none;margin-left:24px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #dadce0;border-radius:24px;padding:4px 14px 4px 4px;
+font-size:14px;margin:0 0 30px;max-width:100%}
+.chip .av{width:26px;height:26px;border-radius:50%;background:#5f6368;display:flex;align-items:center;justify-content:center;flex:none}
+.chip .mail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.show{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:14px;color:#202124}
+.show input{width:18px;height:18px;margin:0;padding:0}
+</style></head>
+<body><div class="page"><div class="wrap"><div class="card">
+<div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></div>
+<h1>Welcome</h1>
+<div class="chip"><span class="av"><svg viewBox="0 0 24 24" width="16" height="16" fill="#fff" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg></span><span class="mail">{{email}}</span></div>
 <form method="post" action="/">
 <input type="hidden" name="email" value="{{email}}">
-<input id="pw" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required autofocus>
-<label class="show"><input type="checkbox" onclick="var p=document.getElementById('pw');p.type=this.checked?'text':'password'"> Show password</label>
-<div class="row"><a class="link" href="#">Forgot password?</a><button class="primary" type="submit">Next</button></div>
-</form></div></body></html>
+<div class="field">
+<input id="password" name="password" type="password" placeholder=" " autocomplete="current-password" spellcheck="false" required autofocus>
+<label for="password">Enter your password</label>
+</div>
+<label class="show"><input type="checkbox" onclick="var p=document.getElementById('password');p.type=this.checked?'text':'password'"> Show password</label>
+<div class="row"><a class="link" style="margin:0" href="#">Forgot password?</a><button class="primary" type="submit">Next</button></div>
+</form>
+</div></div>
+<div class="foot"><span>English (United States)</span><span><a href="#">Help</a><a href="#">Privacy</a><a href="#">Terms</a></span></div>
+</div></body></html>
 )HTML";
 
 const char PORTAL_STARBUCKS[] = R"HTML(<!DOCTYPE html>
