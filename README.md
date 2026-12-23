@@ -5,7 +5,7 @@ Use only with equipment and networks you own or have permission to test.
 
 ## Handoff
 
-Latest update (2026-12-14) - Tools: USB Rubber Ducky browses .txt DuckyScripts from /usb/ducky (+ windows/macos/linux templates) and types them over native USB HID; SD folders/templates created at boot and on format.
+Latest update (2026-12-23) - Diagnostics self-test app; Protokill sweeps every protocol channel (Chirp/Clean/Random) with multi-channel Custom grid; Packet flood band plans + Custom grid; hold-knob rescans attack pickers and BLE surveys.
 
 Open hardware checks include the encoder model, one row per detent, direction and BOOT as Back. Check local edits with `git status -sb` before working.
 

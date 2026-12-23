@@ -148,7 +148,7 @@ void drawDevice() {
 void drawDevices() {
   if (details) { drawDevice(); return; }
   char sub[48];
-  snprintf(sub, sizeof sub, "%d seen  |  hold knob to clear", bleAdvertiserCount());
+  snprintf(sub, sizeof sub, "%d seen  |  hold knob to rescan", bleAdvertiserCount());
   kit::header("Nearby advertisers", sub);
   sel = constrain(sel, 0, max(0, bleAdvertiserCount() - 1));
   kit::list(sel, top, bleAdvertiserCount(), deviceRow);
@@ -158,7 +158,7 @@ void drawDevices() {
 void drawActivity() {
   const auto &t = bleSurveyTotals();
   const kit::Pal &p = kit::pal();
-  kit::header("Advertisement monitor", "Receive-only  |  hold knob to clear");
+  kit::header("Advertisement monitor", "Receive-only  |  hold knob to rescan");
   const int y = kit::contentTop();
   const unsigned long stats[] = {t.reports, (unsigned long)bleAdvertiserCount(), t.dropped};
   const char *const labels[] = {"Reports", "Addresses", "Queue drops"};
@@ -690,12 +690,12 @@ void hold(int which) {
       toggleFavorite(shownCompany(sel));
     return;
   }
-  bleSurveyReset();
+  bleSurveyStart(view == View::Analyzer);   // rescan: clears and relistens
   radarCount = 0;
   radarFocused = false;
   sel = top = companyCount = listCount = 0;
   activeCompany = BLE_NO_COMPANY;
-  uiToast("BLE observations cleared");
+  uiToast("Rescanning BLE");
 }
 }
 

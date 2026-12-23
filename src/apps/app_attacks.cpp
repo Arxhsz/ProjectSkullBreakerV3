@@ -143,16 +143,29 @@ static const uint8_t PROTO_AIRTAG[] = {2, 26, 80};  // 2402 / 2426 / 2480 MHz (B
 static uint8_t PROTO_WIFI_ALL[85];  // 2400..2484 MHz, every WiFi 1-14 channel
 static uint8_t PROTO_BT5[62];     // 2402..2524 in 2 MHz steps (BT5 long range)
 static uint8_t PROTO_FULL[126];   // whole nRF24 range
-static uint8_t PROTO_CUSTOM[1] = {2};
+static uint8_t PROTO_BLE40[40];   // 2402..2480 in 2 MHz steps (all 40 BLE channels)
+static uint8_t PROTO_BT79[79];    // 2402..2480 in 1 MHz steps (BT classic band)
+static uint8_t PROTO_CUSTOM[126];  // Protokill Custom: channels picked on the grid
+static uint8_t FLOOD_CUSTOM[126];  // Packet flood Custom: channels picked on the grid
 const char *PROTO_NAME[] = {"BLE adv", "BLE data", "BT classic", "WiFi 2.4G",
                             "BT 5", "Zigbee", "Full band", "Custom",
                             "WiFi all", "AirTag"};
-const Param P_PROTO[]    = {{"Protocol", 0, 9, 1, 0, "", CH(PROTO_NAME)},
-                             {"Channel", 0, 125, 1, 2, "", nullptr, 0}};
-const Param P_MJINJ[]    = {{"Payload", 0, 2, 1, 0, "", CH(INJECT_KIND)}};
-const Param P_PFLOOD[]   = {{"Channel", 0, 125, 1, 2, "", nullptr, 0},
-                            {"Rate", 1, 100, 5, 50, "k/s", nullptr, 0}};
+constexpr int PROTO_CUSTOM_IDX = 7;
 const char *JAM_SWEEP[]   = {"Chirp", "Clean", "Random"};
+// Packet flood channel plans: a band covers every channel in its plan; Custom
+// uses the channels picked on the Channels screen.
+const char *PF_BAND[]     = {"Full band", "BLE adv", "BLE 40 (all)", "BLE data 37",
+                             "BT 79 (classic)", "WiFi ch 1", "WiFi ch 6", "WiFi ch 11",
+                             "WiFi all 1-14", "Custom"};
+constexpr int FLOOD_CUSTOM_IDX = 9;
+static const uint8_t PF_WIFI1[] = {12};   // 2412 MHz
+static const uint8_t PF_WIFI6[] = {37};   // 2437 MHz
+static const uint8_t PF_WIFI11[] = {62};  // 2462 MHz
+const Param P_PROTO[]    = {{"Protocol", 0, 9, 1, 0, "", CH(PROTO_NAME)},
+                             {"Sweep", 0, 2, 1, 0, "", CH(JAM_SWEEP)}};
+const Param P_MJINJ[]    = {{"Payload", 0, 2, 1, 0, "", CH(INJECT_KIND)}};
+const Param P_PFLOOD[]   = {{"Band", 0, 9, 1, 0, "", CH(PF_BAND)},
+                            {"Rate", 1, 100, 5, 50, "k/s", nullptr, 0}};
 const Param P_JAM[]      = {{"Band", 0, 15, 1, 0, "", CH(RF_BAND)},
                             {"Dwell", 1, 50, 1, 5, "ms", nullptr, 0},
                             {"Sweep", 0, 2, 1, 0, "", CH(JAM_SWEEP)}};
@@ -194,13 +207,13 @@ const Spec SPECS[] = {
   {"BLE spoofer", "Pick a device from the list and send its", "advertisement (one shot, v2 list).",
    Tgt::None, 0},
   // 2.4 GHz / nRF24
-  {"Protokill", "Hop a narrow set of nRF24 channels to jam a", "wireless HID dongle's link.",
+  {"Protokill", "Sweep every nRF24 channel a protocol uses to", "jam a wireless HID dongle's link.",
    Tgt::None, NP(P_PROTO)},
   {"MouseJack scan", "Sweep for vulnerable wireless mouse and", "keyboard dongles nearby.",
    Tgt::None, NP(P_MJINJ)},
   {"MouseJack inject", "Inject keystrokes into a vulnerable wireless", "HID dongle.",
    Tgt::NrfAddr, NP(P_MJINJ)},
-  {"Packet flood", "Blast ESB packets on an nRF24 channel to", "saturate the air.",
+  {"Packet flood", "Blast ESB packets across a band or picked", "nRF24 channels to saturate the air.",
    Tgt::None, NP(P_PFLOOD)},
   {"Jammer", "Emit continuously across a band to deny the", "2.4 GHz spectrum.",
    Tgt::None, NP(P_JAM)},
@@ -209,7 +222,7 @@ const Spec SPECS[] = {
 // ------------------------------------------------------------------ state
 // Flow (modelled on Marauder / ESP32-DIV: scan -> tag targets -> run log):
 //   Overview -> Select targets (multi-tag) -> Configure -> Run (live log)
-enum class Stage : uint8_t { Overview, Pick, Config, Text, Run };
+enum class Stage : uint8_t { Overview, Pick, Config, Text, Channels, Run };
 
 int activeIdx = -1;
 const Spec *spec = nullptr;
@@ -223,6 +236,14 @@ bool pickFromConfig = false;
 int jamSlots = 0;         // radios that answered startCarrierTx()
 uint32_t jamAt = 0, jamLogAt = 0;
 uint32_t jamHops = 0;
+
+// Channel picker (Protokill Custom / Packet flood Custom): one 9 x 14 grid
+// holds all 126 nRF24 channels. Knob turn moves the cursor, press toggles.
+bool protoCh[rx24::channels];  // Protokill custom channel selection
+bool floodCh[rx24::channels];  // Packet flood custom channel selection
+bool chanDefaults = false;     // default selection (channel 2) applied once
+bool *chanSel = nullptr;       // bool[126] currently being edited
+int chanCursor = 0;
 
 
 // Target / TX state for the real attacks.
@@ -274,7 +295,11 @@ uint32_t runAt = 0, lastEvt = 0, pulseAt = 0, animAt = 0;
 int dots = 0;
 
 int tgtRows() { return spec->target != Tgt::None ? 1 : 0; }
-int configRows() { return tgtRows() + spec->nparams + (activeIdx == 5 ? 1 : 0) + 1; }
+int chanRowIndex(); // channel-picker row, defined after paramFind (needs vals)
+int configRows() {
+  return tgtRows() + spec->nparams + (activeIdx == 5 ? 1 : 0) +
+         (chanRowIndex() >= 0 ? 1 : 0) + 1;
+}
 
 const char *ssidOr(const WifiAp &a) { return a.ssid[0] ? a.ssid : "Hidden network"; }
 
@@ -294,6 +319,54 @@ int paramFind(const char *sub, int deflt) {
   for (int k = 0; k < spec->nparams; ++k)
     if (strstr(spec->params[k].name, sub)) return vals[k];
   return deflt;
+}
+
+// ---- channel picker helpers ----------------------------------------------
+int chanCount(const bool *sel) {
+  int n = 0;
+  for (int i = 0; i < rx24::channels; ++i) n += sel[i] ? 1 : 0;
+  return n;
+}
+
+// Selected channels in ascending order; returns how many were written.
+int chanList(const bool *sel, uint8_t *out) {
+  int n = 0;
+  for (int i = 0; i < rx24::channels; ++i)
+    if (sel[i]) out[n++] = (uint8_t)i;
+  return n;
+}
+
+const char *chanSummary(const bool *sel, char *out, int n) {
+  const int cnt = chanCount(sel);
+  if (!cnt) { snprintf(out, n, "None selected"); return out; }
+  if (cnt <= 3) {
+    int pos = 0;
+    for (int i = 0; i < rx24::channels && pos < n; ++i) {
+      if (!sel[i]) continue;
+      pos += snprintf(out + pos, n - pos, "%s%d", pos ? ", " : "", i);
+    }
+    return out;
+  }
+  snprintf(out, n, "%d channels", cnt);
+  return out;
+}
+
+// Config row that opens the channel picker, or -1 when the current mode has no
+// custom list (Protokill Protocol == Custom, Packet flood Band == Custom).
+int chanRowIndex() {
+  if (activeIdx == 15 && paramFind("Protocol", 0) == PROTO_CUSTOM_IDX)
+    return tgtRows() + spec->nparams;
+  if (activeIdx == 18 && paramFind("Band", 0) == FLOOD_CUSTOM_IDX)
+    return tgtRows() + spec->nparams;
+  return -1;
+}
+
+void chanBegin() {
+  chanSel = activeIdx == 18 ? floodCh : protoCh;
+  chanCursor = 0;
+  for (int i = 0; i < rx24::channels; ++i)
+    if (chanSel[i]) { chanCursor = i; break; }
+  stage = Stage::Channels;
 }
 
 int selIndexOf(const uint8_t bssid[6]) {
@@ -450,13 +523,13 @@ void drawPick() {
     kit::footer("move", "send", true);
     return;
   }
-  kit::header(spec->name, "Select targets");
+  kit::header(spec->name, "Select targets  /  hold knob to rescan");
   if (spec->target == Tgt::WifiAp) {
     int n = wifiApCount();
     if (n == 0) {
       bool scanning = wifiScanning();
       kit::message(ICON_WIFI, scanning ? "Scanning..." : "No networks",
-                   scanning ? "Listening for access points" : "None heard nearby",
+                   scanning ? "Listening for access points" : "Hold knob to rescan",
                    kit::accent());
       kit::footer(nullptr, nullptr, true);
       return;
@@ -522,6 +595,12 @@ void configRow(int i, kit::Row &r) {
     }
     return;
   }
+  if (i == chanRowIndex()) {
+    r.label = "Channels";
+    r.value = chanSummary(activeIdx == 18 ? floodCh : protoCh, val, sizeof val);
+    r.trail = kit::TR_CHEVRON;
+    return;
+  }
   if (activeIdx == 5 && k == spec->nparams) {
     r.label = "Portal SSID";
     r.value = portalSsid;
@@ -539,6 +618,36 @@ void drawConfig() {
   kit::list(sel, top, rc, configRow);
   if (editing) kit::footer("adjust", "set", true);
   else kit::footer("move", "select", true);
+}
+
+// Channel grid: 9 x 14 cells = the 126 nRF24 channels (2400 + n MHz).
+constexpr int CH_COLS = 9, CH_ROWS = 14;
+constexpr int CH_CW = 32, CH_CH = 20, CH_GAP = 3;
+
+void drawChannels() {
+  const auto &p = kit::pal();
+  char sub[40];
+  snprintf(sub, sizeof sub, "%s  /  %d selected",
+           activeIdx == 18 ? "Packet flood" : "Protokill", chanCount(chanSel));
+  kit::header("Channels", sub);
+  const int x0 = (rd::W - (CH_COLS * CH_CW + (CH_COLS - 1) * CH_GAP)) / 2;
+  const int gridH = CH_ROWS * (CH_CH + CH_GAP) - CH_GAP;
+  const int y0 = kit::contentTop() + (kit::contentBottom() - kit::contentTop() - gridH) / 2;
+  const int lineH = rd::lineHeight(kit::fSmall());
+  for (int i = 0; i < rx24::channels; ++i) {
+    const int x = x0 + (i % CH_COLS) * (CH_CW + CH_GAP);
+    const int y = y0 + (i / CH_COLS) * (CH_CH + CH_GAP);
+    const bool on = chanSel[i];
+    const bool cur = i == chanCursor;
+    if (on) rd::fillRoundRect(x, y, CH_CW, CH_CH, 5, kit::ink());
+    else rd::fillRoundRect(x, y, CH_CW, CH_CH, 5, p.surf);
+    if (cur) rd::strokeRoundRect(x, y, CH_CW, CH_CH, 5, 2, kit::accent());
+    char num[4];
+    snprintf(num, sizeof num, "%d", i);
+    rd::textCentered(kit::fSmall(), x + CH_CW / 2, y + (CH_CH - lineH) / 2, num,
+                     on ? p.bg : (cur ? p.text : p.text2));
+  }
+  kit::footer("move", "toggle", true);
 }
 
 // --------------------------------------------------------------- live jammer
@@ -585,13 +694,42 @@ void jamTask(void *) {
   while (jamTaskOn) {
     const int band = jamBand;
     if (band == 100 && jamListCh && jamListN > 0) {
-      // Protokill: each radio hops a random channel from the chosen protocol.
+      // Protokill: cover every channel in the protocol plan. Radios are
+      // staggered over the list; Chirp steps fast (~50 us, shorter than the
+      // PLL settle), Clean lets the PLL lock on each channel (200 us), and
+      // Random picks a channel from the list at random every step.
+      const int n = jamListN;
+      const int stepUs = jamSweep == 1 ? 200 : 50;
+      const int bursts = jamSweep == 1 ? 3 : 6;
+      for (int burst = 0; burst < bursts; ++burst) {
+        for (int s = 0; s < jamSlots; ++s) {
+          const int r = rx24::carrierRadio(s);
+          if (r < 0) continue;
+          const int ci = jamSweep == 2
+              ? (int)(esp_random() % (uint32_t)n)
+              : (int)((idx + (uint32_t)s * (uint32_t)n /
+                       (uint32_t)(jamSlots ? jamSlots : 1)) % (uint32_t)n);
+          rx24::setCarrierChannel(r, jamListCh[ci], true);
+        }
+        ++idx;
+        delayMicroseconds(stepUs);
+      }
+      jamTaskHops = ++hops;
+      vTaskDelay(1);
+    } else if (band == 101 && jamListCh && jamListN > 0) {
+      // Packet flood over a channel plan: each radio steps through its share
+      // of the list and dwells briefly on every channel so the repeated
+      // packet goes out there before retuning.
       for (int s = 0; s < jamSlots; ++s) {
         const int r = rx24::carrierRadio(s);
         if (r < 0) continue;
-        const int ch = jamListCh[esp_random() % (uint32_t)jamListN];
-        rx24::setCarrierChannel(r, (uint8_t)ch, true);
+        const int ci = (int)((idx + (uint32_t)s * (uint32_t)jamListN /
+                              (uint32_t)(jamSlots ? jamSlots : 1)) % (uint32_t)jamListN);
+        rx24::setCarrierChannel(r, jamListCh[ci], false);
       }
+      ++idx;
+      jamTaskHops = ++hops;
+      vTaskDelay(pdMS_TO_TICKS(4));
     } else if (band == 4) {
       // DIV: all radios co-channel on one advertising channel.
       static const uint8_t ADV[3] = {2, 26, 80};
@@ -660,12 +798,30 @@ void protoFill() {
   for (int i = 0; i < 62; ++i) PROTO_BT5[i] = (uint8_t)(2 + i * 2);
   for (int i = 0; i < 126; ++i) PROTO_FULL[i] = (uint8_t)i;
   for (int i = 0; i < 85; ++i) PROTO_WIFI_ALL[i] = (uint8_t)i;
+  for (int i = 0; i < 40; ++i) PROTO_BLE40[i] = (uint8_t)(2 + i * 2);
+  for (int i = 0; i < 79; ++i) PROTO_BT79[i] = (uint8_t)(2 + i);
   done = true;
+}
+
+// Packet flood band -> channel list. Returns the number of channels in *out.
+int floodPlan(int band, const uint8_t **out) {
+  switch (band) {
+    case 0: *out = PROTO_FULL; return (int)sizeof PROTO_FULL;
+    case 1: *out = PROTO_BLE_ADV; return (int)sizeof PROTO_BLE_ADV;
+    case 2: *out = PROTO_BLE40; return (int)sizeof PROTO_BLE40;
+    case 3: *out = PROTO_BLE_DATA; return (int)sizeof PROTO_BLE_DATA;
+    case 4: *out = PROTO_BT79; return (int)sizeof PROTO_BT79;
+    case 5: *out = PF_WIFI1; return (int)sizeof PF_WIFI1;
+    case 6: *out = PF_WIFI6; return (int)sizeof PF_WIFI6;
+    case 7: *out = PF_WIFI11; return (int)sizeof PF_WIFI11;
+    case 8: *out = PROTO_WIFI_ALL; return (int)sizeof PROTO_WIFI_ALL;
+    default: *out = FLOOD_CUSTOM; return chanList(floodCh, FLOOD_CUSTOM);
+  }
 }
 
 void jamTaskStart(int band) {
   if (jamTaskOn) return;
-  if (band != 100) { jamListCh = nullptr; jamListN = 0; }
+  if (band != 100 && band != 101) { jamListCh = nullptr; jamListN = 0; }
   jamBand = band;
   jamSweep = paramFind("Sweep", 0);
   jamTaskHops = 0;
@@ -1357,9 +1513,9 @@ void attackStart() {
         case 8: ch = PROTO_WIFI_ALL; n = (int)sizeof PROTO_WIFI_ALL; break;
         case 9: ch = PROTO_AIRTAG; n = (int)sizeof PROTO_AIRTAG; break;
         default:
-          PROTO_CUSTOM[0] = (uint8_t)paramFind("hannel", 2);
-          ch = PROTO_CUSTOM; n = 1; break;
+          ch = PROTO_CUSTOM; n = chanList(protoCh, PROTO_CUSTOM); break;
       }
+      if (n <= 0) { pushLog("(pick channels)"); break; }
       jamSlots = rx24::startCarrierTx();
       rx24::setCarrierRate1M();
       jamHops = 0;
@@ -1367,8 +1523,9 @@ void attackStart() {
       jamListN = n;
       jamTaskStart(100);
       jamLive = jamSlots > 0;
-      char line[44];
-      snprintf(line, sizeof line, "proto %s  %d ch x%d", PROTO_NAME[proto], n, jamSlots);
+      char line[48];
+      snprintf(line, sizeof line, "proto %s %s  %d ch x%d", PROTO_NAME[proto],
+               JAM_SWEEP[paramFind("Sweep", 0)], n, jamSlots);
       pushLog(line);
       break;
     }
@@ -1382,16 +1539,29 @@ void attackStart() {
       pushLog(hasNrf ? "HID inject ready" : "(pick a dongle)");
       break;
     case 18: {
+      protoFill();
+      const int band = paramFind("Band", 0);
+      const uint8_t *plan = nullptr;
+      const int n = floodPlan(band, &plan);
+      if (n <= 0) { pushLog("(pick channels)"); break; }
       jamSlots = rx24::startCarrierTx();
       static uint8_t FLOOD[32];
       memset(FLOOD, 0xFF, sizeof FLOOD);
-      const uint8_t ch = (uint8_t)paramFind("hannel", 2);
       int started = 0;
       for (int s = 0; s < jamSlots; ++s) {
         const int r = rx24::carrierRadio(s);
-        if (r >= 0) started += rx24::startPacketFlood(r, (uint8_t)constrain(ch + s - 1, 0, 125), FLOOD, 32);
+        if (r < 0) continue;
+        const int ci = (int)((uint32_t)s * (uint32_t)n / (uint32_t)(jamSlots ? jamSlots : 1));
+        started += rx24::startPacketFlood(r, plan[ci], FLOOD, 32);
       }
-      pushLog(started ? "packet flood" : "(no nRF24 radios)");
+      if (!started) { pushLog("(no nRF24 radios)"); break; }
+      jamHops = 0;
+      jamListCh = plan;
+      jamListN = n;
+      if (n > 1) jamTaskStart(101);     // hop across the plan
+      char line[48];
+      snprintf(line, sizeof line, "flood %s  %d ch x%d", PF_BAND[band], n, started);
+      pushLog(line);
       break;
     }
     case 19:
@@ -1575,7 +1745,12 @@ bool attackTick() {
       return true;
     }
     case 18:
-      if (now - atkAt >= 500) { atkAt = now; pushLog("flood active"); return true; }
+      if (now - atkAt >= 500) {
+        atkAt = now;
+        if (jamTaskOn) jamHops = jamTaskHops;
+        pushLog("flood active");
+        return true;
+      }
       return false;
     case 19: {
       const int band = paramFind("Band", 0);
@@ -1673,8 +1848,12 @@ void drawRun() {
   rd::fillRoundRect(16, y, 12, 12, 6, on ? hex(RED) : p.border);
   char st[40];
   if (activeIdx == 15) {
+    snprintf(st, sizeof st, "%s %s  %lu hops",
+             PROTO_NAME[paramFind("Protocol", 0)],
+             JAM_SWEEP[paramFind("Sweep", 0)], (unsigned long)jamHops);
+  } else if (activeIdx == 18) {
     snprintf(st, sizeof st, "%s  %lu hops",
-             PROTO_NAME[paramFind("Protocol", 0)], (unsigned long)jamHops);
+             PF_BAND[paramFind("Band", 0)], (unsigned long)jamHops);
   } else if (activeIdx == 19) {
     const int band = paramFind("Band", 0);
     if (band >= 6 && band <= 9) snprintf(st, sizeof st, "WiFi flood  %lu", (unsigned long)jamHops);
@@ -1728,6 +1907,7 @@ void atkDraw() {
     case Stage::Pick:     drawPick(); break;
     case Stage::Config:   drawConfig(); break;
     case Stage::Text:     portalText.draw("Portal SSID"); break;
+    case Stage::Channels: drawChannels(); break;
     case Stage::Run:      drawRun(); break;
   }
 }
@@ -1755,6 +1935,9 @@ void atkMove(int steps) {
       sel = clampi(sel + steps, 0, rc - 1);
       kit::keepVisible(sel, top, rc);
     }
+  } else if (stage == Stage::Channels) {
+    const int N = rx24::channels;
+    chanCursor = ((chanCursor + steps) % N + N) % N;
   }
   uiAppRedraw();
 }
@@ -1823,6 +2006,7 @@ void atkSelect() {
         stage = Stage::Text;
         break;
       }
+      if (sel == chanRowIndex()) { editing = false; chanBegin(); break; }
       if (tgtRows() && sel == 0) { pickFromConfig = true; enterPick(); break; }
       int k = sel - tgtRows();
       if (k < spec->nparams) editing = !editing;
@@ -1830,6 +2014,9 @@ void atkSelect() {
       break;
     }
     case Stage::Text: if (portalText.press()) stage = Stage::Config; break;
+    case Stage::Channels:
+      if (chanSel) chanSel[chanCursor] = !chanSel[chanCursor];
+      break;
     case Stage::Run: break;
   }
   uiAppRedraw();
@@ -1850,6 +2037,7 @@ bool atkBack() {
       if (editing) { editing = false; uiAppRedraw(); return true; }
       return false;
     case Stage::Text:      stage = Stage::Config; uiAppRedraw(); return true;
+    case Stage::Channels:  chanSel = nullptr; stage = Stage::Config; uiAppRedraw(); return true;
     case Stage::Run:      attackStop(); stage = Stage::Config; uiAppRedraw(); return true;
   }
   return false;
@@ -1883,11 +2071,38 @@ bool atkTick() {
   return redraw;
 }
 
-bool atkKeepAwake() { return stage == Stage::Pick || stage == Stage::Config || stage == Stage::Run; }
+bool atkKeepAwake() {
+  return stage == Stage::Pick || stage == Stage::Config ||
+         stage == Stage::Channels || stage == Stage::Run;
+}
+
+// Knob held on a target picker: rescan networks / advertisers / ESB dongles.
+void rescanTargets() {
+  if (spoofPick) return;
+  if (spec->target == Tgt::WifiAp) {
+    wifiScanStart();                 // no-op if a scan is already running
+    uiToast("Rescanning WiFi");
+  } else if (spec->target == Tgt::BleDevice) {
+    bleSurveyStart(false);           // resets the list and relistens
+    uiToast("Rescanning BLE");
+  } else if (spec->target == Tgt::NrfAddr) {
+    nrfAddrCount = 0;
+    rx24::startSniffer();
+    uiToast("Rescanning nRF24");
+  }
+  sel = 0;
+  top = 0;
+}
+
+void atkHold(int which) {
+  if (!spec || which != 0) return;
+  if (stage == Stage::Pick) rescanTargets();
+}
 
 void atkExit() {
   attackStop();
   if (radioUp) { wifiRadioOff(); radioUp = false; }
+  chanSel = nullptr;
   spec = nullptr;
   activeIdx = -1;
 }
@@ -1913,6 +2128,12 @@ void atkEnter(int idx) {
   portalCaptureCount = 0;
   spoofPick = (idx == 14);
   lastSpoofName[0] = 0;
+  chanSel = nullptr;
+  if (!chanDefaults) {           // start Custom with nRF24 channel 2 (2402 MHz)
+    chanDefaults = true;
+    protoCh[2] = true;
+    floodCh[2] = true;
+  }
   if (spoofPick) { stage = Stage::Pick; sel = top = 0; return; }
   if (spec->target != Tgt::None) enterPick();
   else { stage = Stage::Config; sel = 0; top = 0; }
@@ -1925,7 +2146,7 @@ void atkEnter(int idx) {
 #define ATK(IDX, VAR)                                       \
   static void VAR##_enter() { atkEnter(IDX); }              \
   const AppSpec VAR = {VAR##_enter, atkExit, atkDraw, atkTick, \
-                       atkMove, atkSelect, atkBack, atkKeepAwake, nullptr}
+                       atkMove, atkSelect, atkBack, atkKeepAwake, atkHold}
 
 ATK(0, ATK_BEACON_SPAM);
 ATK(1, ATK_RICKROLL);

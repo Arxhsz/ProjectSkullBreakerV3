@@ -52,6 +52,14 @@ void stopPacketFlood();
 bool sendEsb(int radio, uint8_t channel, const uint8_t addr[5],
              const uint8_t *payload, uint8_t len);
 
+// Diagnostics self-test. Each detected radio transmits a known packet in turn
+// while the others listen on the same address and channel. present[i] reports
+// which of the three modules were detected; heard[t][r] is set when radio r
+// received radio t's test packet (r != t). Returns the number detected. Blocks
+// for a few tens of ms and leaves every radio powered down, so only call it
+// when the bus is idle (never mid-sniff or mid-TX).
+int selfTest(bool present[3], bool heard[3][3]);
+
 void pollSniffer(FrameHandler handler);
 
 // Exposed for host testing: reconstruct and CRC-validate one 32-byte capture.
