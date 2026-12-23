@@ -5,7 +5,7 @@ Use only with equipment and networks you own or have permission to test.
 
 ## Handoff
 
-Latest update (2026-12-23) - Google portal pages rebuilt to match accounts.google.com: G logo, floating Email-or-phone field, Guest mode row, footer; password page Welcome + account chip with the entered email.
+Latest update (2026-12-23) - Fix deauth flood: sends on WIFI_IF_STA like v2 (sniffStart's WiFi.mode(WIFI_STA) was killing the AP interface), proper 802.11 seq control + duration, v2 burst pacing (10 pkt / 20 ms).
 
 Open hardware checks include the encoder model, one row per detent, direction and BOOT as Back. Check local edits with `git status -sb` before working.
 
