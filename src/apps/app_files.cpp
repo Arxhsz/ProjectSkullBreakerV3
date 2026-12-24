@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <SD.h>
 #include <esp_heap_caps.h>
 #include "apps.h"
 #include "knob_text.h"
@@ -9,7 +10,7 @@
 namespace {
 constexpr int MAX_ENTRIES = 96;
 constexpr uint32_t DOUBLE_PRESS_MS = 320;
-enum class Screen { Browse, Batch, BatchActions, Edit, Conflict, Confirm, Snapshot };
+enum class Screen { Browse, Batch, BatchActions, Edit, Conflict, Confirm, Snapshot, View };
 Screen current;
 bool more, marked[MAX_ENTRIES], tapPending;
 uint32_t lastTap;
@@ -215,8 +216,126 @@ void openSnapshots(int single = -1) {
   current = Screen::Snapshot;
 }
 
+// ---- Text file viewer (txt, csv, json, logs, code, ...) ------------------
+// Reads up to VIEW_MAX_BYTES of a file into PSRAM and shows it as wrapped,
+// scrollable monospace lines. Binary files are detected and declined so the
+// caller can fall back to the rename/delete actions instead.
+constexpr int VIEW_MAX_BYTES = 64 * 1024;
+constexpr int VIEW_MAX_LINES = 6000;
+char *viewBuf;
+int32_t *viewOff;
+int16_t *viewSpan;
+int viewLen, viewLineCount, viewScroll, viewRows, viewCols;
+char viewName[STORAGE_NAME_BYTES];
+uint32_t viewSize;
+bool viewTruncated;
+
+void viewPath(char *out, int n, const char *name) {
+  if (folder == "/") snprintf(out, n, "/%s", name);
+  else snprintf(out, n, "%s/%s", folder.c_str(), name);
+}
+
+bool looksBinary(const uint8_t *d, int n) {
+  const int lim = n < 512 ? n : 512;
+  int bad = 0;
+  for (int i = 0; i < lim; ++i) {
+    const uint8_t c = d[i];
+    if (c == 0) return true;                 // NUL byte => binary
+    if (c < 9 || (c > 13 && c < 32)) ++bad;  // control chars (not tab/CR/LF/VT/FF)
+  }
+  return lim && bad * 100 / lim > 10;        // >10% control bytes => binary
+}
+
+void buildViewLines() {
+  viewLineCount = 0;
+  int i = 0;
+  while (i < viewLen && viewLineCount < VIEW_MAX_LINES) {
+    const int start = i;
+    int cols = 0;
+    while (i < viewLen && viewBuf[i] != '\n' && cols < viewCols) { ++i; ++cols; }
+    viewOff[viewLineCount] = start;
+    viewSpan[viewLineCount] = (int16_t)(i - start);
+    ++viewLineCount;
+    if (i < viewLen && viewBuf[i] == '\n') ++i; // consume the newline
+  }
+}
+
+void closeViewer() {
+  if (viewBuf) { heap_caps_free(viewBuf); viewBuf = nullptr; }
+  if (viewOff) { heap_caps_free(viewOff); viewOff = nullptr; }
+  if (viewSpan) { heap_caps_free(viewSpan); viewSpan = nullptr; }
+}
+
+bool openViewer(int index) {
+  const auto &entry = entries[index];
+  char path[STORAGE_NAME_BYTES + 16];
+  viewPath(path, sizeof path, entry.name);
+  File f = SD.open(path, FILE_READ);
+  if (!f) { uiToast("!Can't open file", ICON_SD); return false; }
+  if (f.isDirectory()) { f.close(); return false; }
+
+  if (!viewBuf) viewBuf = static_cast<char *>(
+      heap_caps_malloc(VIEW_MAX_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!viewOff) viewOff = static_cast<int32_t *>(
+      heap_caps_malloc(VIEW_MAX_LINES * sizeof(int32_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!viewSpan) viewSpan = static_cast<int16_t *>(
+      heap_caps_malloc(VIEW_MAX_LINES * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!viewBuf || !viewOff || !viewSpan) {
+    f.close(); closeViewer(); uiToast("!Memory unavailable", ICON_SD); return false;
+  }
+
+  const int read = f.read((uint8_t *)viewBuf, VIEW_MAX_BYTES);
+  f.close();
+  viewLen = read > 0 ? read : 0;
+  viewSize = entry.size;
+  viewTruncated = (uint32_t)viewLen < entry.size;
+
+  if (looksBinary((const uint8_t *)viewBuf, viewLen)) { closeViewer(); return false; }
+
+  const int cw = max(1, rd::textWidth(FONT_MONO, "0"));
+  viewCols = max(8, (rd::W - 24) / cw);
+  buildViewLines();
+  viewScroll = 0;
+  const int lh = rd::lineHeight(FONT_MONO) + 3;
+  viewRows = max(1, (kit::contentBottom() - kit::contentTop()) / lh);
+  snprintf(viewName, sizeof viewName, "%s", entry.name);
+  current = Screen::View;
+  return true;
+}
+
+void drawView() {
+  const auto &p = kit::pal();
+  char sub[56], sz[20];
+  formatBytes(viewSize, sz, sizeof sz);
+  snprintf(sub, sizeof sub, "%s%s  |  turn to scroll", sz, viewTruncated ? "  (preview)" : "");
+  kit::header(viewName, sub);
+  if (viewLineCount == 0) {
+    kit::message(ICON_FILE, "Empty file", nullptr, kit::ink());
+    kit::footer(nullptr, nullptr, true);
+    return;
+  }
+  const int top = kit::contentTop();
+  const int lh = rd::lineHeight(FONT_MONO) + 3;
+  for (int r = 0; r < viewRows && viewScroll + r < viewLineCount; ++r) {
+    const int idx = viewScroll + r;
+    const int o = viewOff[idx], span = viewSpan[idx];
+    char tmp[192];
+    int k = 0;
+    for (int j = 0; j < span && k < (int)sizeof tmp - 1; ++j) {
+      char c = viewBuf[o + j];
+      if (c == '\r') continue;
+      if (c == '\t') c = ' ';
+      tmp[k++] = (c >= 32 && c < 127) ? c : '.';
+    }
+    tmp[k] = 0;
+    rd::text(FONT_MONO, 12, top + r * lh, tmp, p.text);
+  }
+  kit::footer("scroll", nullptr, true);
+}
+
 void draw() {
   switch (current) {
+    case Screen::View: drawView(); return;
     case Screen::Snapshot: drawSnapshot(); return;
     case Screen::Edit: keyboard.draw("Rename"); return;
     case Screen::Confirm: {
@@ -256,7 +375,7 @@ void draw() {
   kit::list(selected, top, visibleCount(), row);
   const int index = entryIndex();
   kit::footer(actions ? (batchOptionCount(total) > 1 ? "action" : nullptr) : "move", actions ? "select" : batch ? "check" : index < 0 || index >= count || entries[index].dir ?
-      "open" : isRadioSnapshot(entries[index].name) ? "view" : "actions", true);
+      "open" : isRadioSnapshot(entries[index].name) ? "view" : "open", true);
 }
 
 void startBatch() {
@@ -330,8 +449,8 @@ void press() {
       } else if (!entries[index].dir && isRadioSnapshot(entries[index].name)) {
         openSnapshots(index);
       } else if (!entries[index].dir) {
-        startBatch();
-        showBatchActions(true);
+        // Text files open in the viewer; binary files fall back to actions.
+        if (!openViewer(index)) { startBatch(); showBatchActions(true); }
       } else {
         if (!folder.endsWith("/")) folder += '/';
         folder += entries[index].name;
@@ -375,6 +494,7 @@ void press() {
     case Screen::Conflict: renameItem(option == 0 ? RenameMode::KeepBoth : RenameMode::ReplaceFile); return;
     case Screen::Confirm: erase(); return;
     case Screen::Snapshot: return;
+    case Screen::View: return;
   }
 }
 
@@ -393,6 +513,9 @@ void move(int steps) {
     case Screen::Conflict: option = constrain(option + steps, 0, 1); return;
     case Screen::Edit: keyboard.move(steps); return;
     case Screen::Confirm: return;
+    case Screen::View:
+      viewScroll = constrain(viewScroll + steps * 3, 0, max(0, viewLineCount - viewRows));
+      return;
     case Screen::Snapshot:
       if (snapshots[0].kind == RadioKind::Wifi)
         snapshotChannel = constrain(snapshotChannel + steps, 1, WIFI_MAX_CHANNEL);
@@ -402,6 +525,7 @@ void move(int steps) {
 
 bool back() {
   switch (current) {
+    case Screen::View: closeViewer(); current = Screen::Browse; return true;
     case Screen::Snapshot: current = snapshotReturn; return true;
     case Screen::Edit: showBatchActions(true); return true;
     case Screen::Conflict: current = Screen::Edit; return true;
