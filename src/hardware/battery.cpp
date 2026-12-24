@@ -114,7 +114,13 @@ void fuelGaugeReport() {
 }
 
 void fuelGaugeBegin() {
-  pinMode(PIN_USB_SENSE, INPUT_PULLDOWN);
+  // Plain INPUT, not INPUT_PULLDOWN: the external 20k/20k divider already holds
+  // the pin at GND when USB is unplugged (VBUS = 0). An internal pulldown (~45k)
+  // parallels the divider's bottom 20k and drags the "USB present" level from
+  // ~2.5V down to ~2.0V -- below the S3's ~2.48V logic-high threshold. With a
+  // battery connected the charger sags VBUS further, so USB went undetected
+  // until the battery was removed. Dropping the pulldown restores the margin.
+  pinMode(PIN_USB_SENSE, INPUT);
   usbPresent = usbCandidate = readChargerInput();
   if (!busReady) {
     busReady = Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 100000);
