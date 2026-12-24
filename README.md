@@ -1,6 +1,8 @@
 <div align="center">
 
-# ☠ Skull Breaker V3
+<img src="assets/logo_waves.png" alt="Skull Breaker V3 logo" width="180">
+
+# Skull Breaker V3
 
 **A handheld ESP32-S3 multi-radio research device — Wi-Fi, Bluetooth LE and 2.4 GHz.**
 
