@@ -58,9 +58,10 @@
 
   <section class="section">
     <h2>BLE felt unstable / crashed on exit</h2>
-    <p>Fixed in v3.0.0: leaving a BLE sniffer tore down the NimBLE stack while the
-      host task was still running. If you&rsquo;re on older firmware, update
-      (<a href="flash.html">Build &amp; flash</a>).</p>
+    <p>Fixed in v3.0.2: exiting a BLE sniffer after a long session re-initialised
+      the NimBLE stack on every exit and tripped a teardown assert in the radio
+      library. The host now stays resident and only the scan is stopped. If
+      you&rsquo;re on older firmware, update (<a href="flash.html">Build &amp; flash</a>).</p>
   </section>
 
   <section class="section">

@@ -1,6 +1,6 @@
 {
   "name": "Skull Breaker V3",
-  "version": "3.0.0",
+  "version": "3.0.2",
   "new_install_prompt_erase": true,
   "builds": [
     {
@@ -10,7 +10,7 @@
         { "path": "bootloader.bin", "offset": 0 },
         { "path": "partitions.bin", "offset": 32768 },
         { "path": "boot_app0.bin", "offset": 57344 },
-        { "path": "skullbreaker-v3.0.0.bin", "offset": 65536 }
+        { "path": "skullbreaker-v3.0.2.bin", "offset": 65536 }
       ]
     }
   ]

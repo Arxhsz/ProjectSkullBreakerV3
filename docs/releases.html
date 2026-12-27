@@ -17,8 +17,28 @@
   </header>
 
   <section class="section">
+    <h2>v3.0.2 &mdash; current</h2>
+    <p class="lead">Stability fixes on top of v3.0.1.</p>
+    <ul>
+      <li>BLE scanners no longer crash the device when you exit after a long
+        session — the NimBLE host now stays resident instead of being torn down
+        and re-initialised each time.</li>
+      <li>Attack settings (the per-attack options you set before starting) now
+        persist while the device stays powered, so leaving and re-opening an
+        attack keeps your last values.</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>v3.0.1 &mdash; Evil Portal fix</h2>
+    <ul>
+      <li>Fixed the Evil Portal captive-portal popup so it triggers reliably.</li>
+    </ul>
+  </section>
+
+  <section class="section">
     <h2>v3.0.0 &mdash; main release</h2>
-    <p class="lead">The current, stable platform.</p>
+    <p class="lead">The breakout, stable platform.</p>
     <ul>
       <li>Larger 3.5&quot; 320&times;480 ILI9488 display.</li>
       <li>Three dedicated NRF24L01+ PA/LNA radios on their own SPI bus.</li>
