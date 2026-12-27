@@ -355,24 +355,19 @@ void bleSurveyStart(bool showWaterfall) {
 
 void bleSurveyStop() {
   if (!initialized) return;
+  // Stop radio activity but keep the NimBLE host resident. Cycling
+  // nimble_port_init()/nimble_port_deinit() on every BLE app exit tripped a
+  // teardown assert inside esp-nimble (npl_freertos_eventq_remove drains the
+  // event queue under a per-call *local* mutex, so it has no real lock against
+  // the controller and the drain/re-queue races it). A long, busy scan filled
+  // that queue and made the crash reliable:
+  //   assert failed: npl_freertos_eventq_remove npl_os_freertos.c:460
+  // The host is cheap to leave running, and both the scanner (bleSurveyStart)
+  // and the advertiser (bleHostStart) already reuse an initialised host — so we
+  // bring it up once and, on leaving a BLE screen, only cancel the scan/adv.
   if (ble_gap_disc_active()) ble_gap_disc_cancel();
-  if (nimble_port_stop() == 0) {
-    // nimble_port_stop() returns while hostTask is still inside nimble_port_run().
-    // Two separate races have to be closed before nimble_port_deinit(), or it
-    // frees the stack mid-flight and the whole device panics (seen when exiting
-    // the BLE scanner after a long, busy run):
-    //   1. Wait until hostTask has actually left nimble_port_run() and set
-    //      hostRunExited. A busy controller can take longer to drain, so give it
-    //      a generous ceiling rather than the old 400 ms.
-    for (int i = 0; i < 3000 && !hostRunExited.load(); ++i) delay(1);
-    //   2. Even after that, hostTask still has to run nimble_port_freertos_deinit()
-    //      to delete itself. Let it finish so that self-delete and our port
-    //      deinit below don't tear down the same state concurrently.
-    delay(40);
-    nimble_port_deinit();
-    initialized = false;
-  }
-  Serial.println("ble: stopped");
+  if (ble_gap_adv_active()) ble_gap_adv_stop();
+  Serial.println("ble: radio idle (host kept resident)");
 }
 
 bool bleCaptureBegin() {
