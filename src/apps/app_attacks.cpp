@@ -266,6 +266,14 @@ int activeIdx = -1;
 const Spec *spec = nullptr;
 Stage stage = Stage::Overview;
 int vals[4];              // current value per parameter
+
+// Per-attack saved parameter values, kept in RAM so an attack's configured
+// settings survive leaving its screen and coming back within a session. This
+// only changes which values the Config screen starts from — it does not touch
+// any transmit behaviour.
+const int SPEC_COUNT = (int)(sizeof(SPECS) / sizeof(SPECS[0]));
+int savedVals[SPEC_COUNT][4] = {};
+bool savedInit[SPEC_COUNT] = {};
 int sel = 0, top = 0;     // list cursor (Pick + Config)
 bool editing = false;     // adjusting the selected parameter
 bool radioUp = false;     // WiFi scan running for the picker
@@ -440,6 +448,14 @@ void applyApDefaults() {
   for (int k = 0; k < spec->nparams; ++k)
     if (strstr(spec->params[k].name, "hannel"))
       vals[k] = clampi(selAps[0].channel, spec->params[k].lo, spec->params[k].hi);
+}
+
+// Remember the current attack's parameter values so they are restored next time
+// its screen is opened (RAM only; no effect on transmit behaviour).
+void saveParams() {
+  if (!spec || activeIdx < 0 || activeIdx >= SPEC_COUNT) return;
+  for (int k = 0; k < spec->nparams && k < 4; ++k) savedVals[activeIdx][k] = vals[k];
+  savedInit[activeIdx] = true;
 }
 
 void enterPick() {
@@ -2682,6 +2698,7 @@ void atkMove(int steps) {
       if (k >= 0 && k < spec->nparams) {
         const Param &pm = spec->params[k];
         vals[k] = clampi(vals[k] + steps * pm.step, pm.lo, pm.hi);
+        saveParams();
       }
     } else {
       sel = clampi(sel + steps, 0, rc - 1);
@@ -2873,6 +2890,7 @@ void atkHold(int which) {
 }
 
 void atkExit() {
+  saveParams();   // keep this attack's settings for next time (RAM only)
   attackStop();
   if (radioUp) { wifiRadioOff(); radioUp = false; }
   chanSel = nullptr;
@@ -2883,7 +2901,12 @@ void atkExit() {
 void atkEnter(int idx) {
   activeIdx = idx;
   spec = &SPECS[idx];
-  for (int k = 0; k < spec->nparams && k < 4; ++k) vals[k] = spec->params[k].def;
+  // Restore this attack's saved settings if it has been configured before this
+  // session; otherwise start from the defaults. (RAM only — no transmit change.)
+  bool restore = idx >= 0 && idx < SPEC_COUNT && savedInit[idx];
+  for (int k = 0; k < spec->nparams && k < 4; ++k)
+    vals[k] = restore ? clampi(savedVals[idx][k], spec->params[k].lo, spec->params[k].hi)
+                      : spec->params[k].def;
   selCount = 0;
   editing = false;
   sel = top = 0;
