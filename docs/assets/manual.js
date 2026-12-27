@@ -38,6 +38,13 @@
   icon.href = "favicon-v3.png";
   document.head.appendChild(icon);
 
+  // ---- Search index (loaded once, used by the sidebar search box) ----
+  if (!window.SB_SEARCH) {
+    var sd = document.createElement("script");
+    sd.src = "assets/search-data.js";
+    document.head.appendChild(sd);
+  }
+
   // ---- Top bar ----
   var topbar = document.createElement("header");
   topbar.className = "topbar";
@@ -56,7 +63,12 @@
   sidebar.id = "sidebar";
   sidebar.className = "sidebar";
   sidebar.setAttribute("aria-label", "Field manual");
-  var html = "";
+  var html =
+    '<div class="search-box">' +
+    '<label class="eyebrow" for="msearch">Search</label>' +
+    '<input id="msearch" type="search" placeholder="Find an app or topic" autocomplete="off" spellcheck="false">' +
+    '<div class="search-results" hidden></div>' +
+    '</div>';
   NAV.forEach(function (group) {
     html += '<div class="group"><h2>' + group.title + "</h2>";
     group.links.forEach(function (l) {
@@ -133,6 +145,83 @@
   sidebar.addEventListener("click", function (e) {
     if (e.target.tagName === "A") sidebar.classList.remove("open");
   });
+
+  // ---- Sidebar search ----
+  var si = sidebar.querySelector("#msearch");
+  var sr = sidebar.querySelector(".search-results");
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function runSearch() {
+    var q = si.value.trim().toLowerCase();
+    if (!q || !window.SB_SEARCH) { sr.hidden = true; sr.innerHTML = ""; return; }
+    var hits = [];
+    window.SB_SEARCH.forEach(function (e) {
+      var t = e.t.toLowerCase(), d = (e.d || "").toLowerCase(), score = 0;
+      if (t === q) score = 100; else if (t.indexOf(q) === 0) score = 80;
+      else if (t.indexOf(q) > -1) score = 60; else if (d.indexOf(q) > -1) score = 30;
+      else if (e.p.toLowerCase().indexOf(q) > -1) score = 20;
+      if (score) hits.push([score, e]);
+    });
+    hits.sort(function (a, b) { return b[0] - a[0]; });
+    if (!hits.length) { sr.hidden = false; sr.innerHTML = '<p class="search-empty">No matches.</p>'; return; }
+    sr.hidden = false;
+    sr.innerHTML = hits.slice(0, 12).map(function (h) {
+      var e = h[1];
+      return '<a class="search-hit" href="' + e.u + '"><strong>' + esc(e.t) + "</strong><small>" +
+        esc(e.p) + (e.k === "app" ? " \u00b7 app" : "") + "</small></a>";
+    }).join("");
+  }
+  if (si) {
+    si.addEventListener("input", runSearch);
+    si.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { si.value = ""; runSearch(); si.blur(); }
+      if (e.key === "Enter") { var f = sr.querySelector("a"); if (f) f.click(); }
+    });
+  }
+
+  // ---- Interactive hero gallery (index only) ----
+  var stage = document.getElementById("hero-stage");
+  if (stage) {
+    var FRAMES = [
+      ["ui/modern_home.png", "HOME", "Home / module select", "interface.html"],
+      ["ui/classic_wifi_scan.png", "WI-FI", "Wi-Fi network scan", "wifi.html"],
+      ["ui/wifi_detail.png", "DETAIL", "Access-point detail", "wifi.html"],
+      ["ui/modern_settings.png", "SETTINGS", "Settings", "interface.html"],
+      ["ui/modern_storage.png", "STORAGE", "Storage / SD browser", "files.html"],
+      ["ui/modern_card_info.png", "CARD", "microSD card info", "files.html"],
+      ["ui/modern_display.png", "DISPLAY", "Display & theme", "interface.html"],
+      ["ui/boot_screen.png", "BOOT", "Boot self-test", "diagnostics.html"]
+    ];
+    var shot = document.getElementById("hero-shot");
+    var cap = document.getElementById("hero-cap");
+    var open = document.getElementById("hero-open");
+    var tabsEl = document.getElementById("hero-tabs");
+    var pauseBtn = stage.querySelector("[data-hero-pause]");
+    var idx = 0, timer = null;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // preload
+    FRAMES.forEach(function (f) { var i = new Image(); i.src = f[0]; });
+    tabsEl.innerHTML = FRAMES.map(function (f, i) {
+      return '<button type="button" role="tab" data-i="' + i + '" aria-selected="' + (i === 0) + '">' + f[1] + "</button>";
+    }).join("");
+    var tabBtns = tabsEl.querySelectorAll("button");
+
+    function show(i) {
+      idx = (i + FRAMES.length) % FRAMES.length;
+      var f = FRAMES[idx];
+      shot.src = f[0]; shot.alt = "Skull Breaker V3 — " + f[2];
+      cap.textContent = f[2]; open.setAttribute("href", f[3]);
+      tabBtns.forEach(function (b, bi) { b.setAttribute("aria-selected", bi === idx); });
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } pauseBtn.setAttribute("aria-pressed", "true"); pauseBtn.textContent = "Play"; }
+    function start() { if (reduce) return; stop(); timer = setInterval(function () { show(idx + 1); }, 3600); pauseBtn.setAttribute("aria-pressed", "false"); pauseBtn.textContent = "Pause"; }
+
+    tabBtns.forEach(function (b) { b.addEventListener("click", function () { show(+b.getAttribute("data-i")); stop(); }); });
+    stage.querySelector("[data-hero-prev]").addEventListener("click", function () { show(idx - 1); stop(); });
+    stage.querySelector("[data-hero-next]").addEventListener("click", function () { show(idx + 1); stop(); });
+    pauseBtn.addEventListener("click", function () { if (timer) stop(); else start(); });
+    if (!reduce) start();
+  }
 
   // ---- Footer (appended to main if the page didn't supply one) ----
   if (!main.querySelector(".footer")) {

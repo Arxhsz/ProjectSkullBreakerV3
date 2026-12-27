@@ -2,6 +2,9 @@
 .vscode/
 *.bin
 *.elf
+
+# Web-flasher firmware images are served from GitHub Pages, so they are tracked.
+!docs/firmware/*.bin
 build/
 .DS_Store
 Thumbs.db

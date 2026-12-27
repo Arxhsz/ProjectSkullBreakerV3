@@ -1,17 +1,30 @@
-<div align="center">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/skull-white.png">
+    <img src="docs/skull-dark.png" width="150" alt="Skull Breaker V3">
+  </picture>
+</p>
 
-<img src="assets/logo_waves.png" alt="Skull Breaker V3 logo" width="180">
+<h1 align="center">SKULL BREAKER V3</h1>
 
-# Skull Breaker V3
+<p align="center"><strong>Handheld ESP32-S3 multi-radio research &amp; diagnostics platform.</strong></p>
+<p align="center">ESP32-S3 · Wi-Fi · Bluetooth LE · 2.4 GHz · 3× NRF24L01+</p>
 
-**A handheld ESP32-S3 multi-radio research device — Wi-Fi, Bluetooth LE and 2.4 GHz.**
+<p align="center">
+  <a href="https://github.com/Arxhsz/ProjectSkullBreakerV3/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Arxhsz/ProjectSkullBreakerV3?style=for-the-badge&label=firmware&color=111111"></a>
+  <img alt="ESP32-S3" src="https://img.shields.io/badge/MCU-ESP32--S3-333333?style=for-the-badge">
+  <a href="https://platformio.org/"><img alt="PlatformIO" src="https://img.shields.io/badge/Build-PlatformIO-222222?style=for-the-badge"></a>
+</p>
 
-[Field manual](https://arxhsz.github.io/ProjectSkullBreakerV3/) ·
-[Build & flash](https://arxhsz.github.io/ProjectSkullBreakerV3/flash.html) ·
-[Hardware](https://arxhsz.github.io/ProjectSkullBreakerV3/hardware.html) ·
-[Releases](https://github.com/Arxhsz/ProjectSkullBreakerV3/releases)
-
-</div>
+<p align="center">
+  <a href="https://arxhsz.github.io/ProjectSkullBreakerV3/"><strong>FIELD MANUAL</strong></a>
+  &nbsp;/&nbsp;
+  <a href="https://arxhsz.github.io/ProjectSkullBreakerV3/flash.html"><strong>WEB FLASHER</strong></a>
+  &nbsp;/&nbsp;
+  <a href="https://arxhsz.github.io/ProjectSkullBreakerV3/hardware.html"><strong>HARDWARE</strong></a>
+  &nbsp;/&nbsp;
+  <a href="https://github.com/Arxhsz/ProjectSkullBreakerV3/releases"><strong>RELEASES</strong></a>
+</p>
 
 ---
 
@@ -62,6 +75,11 @@ plus `docs/nrf24-wiring.md` and `docs/power-setup.md`.
 Each app is documented in the [field manual](https://arxhsz.github.io/ProjectSkullBreakerV3/).
 
 ## Build & flash
+
+**No toolchain?** Use the [web flasher](https://arxhsz.github.io/ProjectSkullBreakerV3/flash.html)
+to install the bundled firmware over USB straight from Chrome or Edge.
+
+To build from source:
 
 ```sh
 git clone https://github.com/Arxhsz/ProjectSkullBreakerV3.git

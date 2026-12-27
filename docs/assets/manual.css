@@ -42,8 +42,9 @@ button, input { font: inherit; }
   display: inline-flex; align-items: center; gap: 8px;
   background: #191919; color: var(--ink);
   border: 1px solid var(--line2); border-radius: 2px;
-  padding: .6rem .95rem; cursor: pointer; text-decoration: none;
+  padding: .62rem .9rem; cursor: pointer; text-decoration: none;
   font: 12px var(--mono); letter-spacing: .04em; text-transform: uppercase;
+  white-space: nowrap;
   transition: background .18s, border-color .18s, transform .18s;
 }
 .button:hover { background: #2a2a2a; border-color: #eee; text-decoration: none; }
@@ -178,6 +179,37 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 34px 0; }
 .device-bezel img { display: block; width: 100%; height: auto; aspect-ratio: 320 / 480; object-fit: cover; image-rendering: auto; }
 .device-mark { text-align: center; font: 9px var(--mono); letter-spacing: .14em; color: #bbb; margin: 9px 0 3px; }
 .device-grille { height: 7px; margin: 7px auto 2px; width: 44%; background: repeating-linear-gradient(90deg, #000 0 2px, #777 3px 4px, #111 5px 7px); }
+.hero-caption { display: flex; gap: 10px; align-items: baseline; justify-content: center; flex-wrap: wrap; font: 11px var(--mono); color: #ccc; margin-top: 2px; }
+.hero-caption a { color: #fff; text-decoration: none; }
+.hero-caption a:hover { text-decoration: underline; }
+.stage-switch { display: flex; gap: 6px; }
+.stage-switch button { font: 11px var(--mono); padding: .35rem .8rem; min-width: 40px; }
+.hero-tabs { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: 300px; }
+.hero-tabs button { font: 10px var(--mono); letter-spacing: .06em; padding: .3rem .55rem; color: var(--muted); }
+.hero-tabs button[aria-selected="true"] { background: #eee; color: #111; border-color: #eee; }
+
+/* ---- Sidebar search ---- */
+.search-box { margin: 0 0 24px; padding: 0 0 22px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 9px; }
+.search-box label { margin: 0; }
+.search-box input {
+  width: 100%; height: 38px; background: #101010; color: var(--ink);
+  border: 1px solid var(--line2); border-radius: 2px; padding: 8px 10px;
+  font: 13px var(--mono); outline: none;
+}
+.search-box input:focus { border-color: #eee; outline: 1px solid #ddd; outline-offset: 1px; }
+.search-results { border: 1px solid var(--line); background: #0d0d0d; max-height: min(48vh, 360px); overflow-y: auto; }
+.search-results[hidden] { display: none; }
+.search-hit { display: block; padding: 9px 10px; border-bottom: 1px solid #262626; border-left: 2px solid transparent; color: #ededed; text-decoration: none; }
+.search-hit:last-child { border-bottom: 0; }
+.search-hit strong { display: block; font: 600 12px var(--mono); overflow-wrap: anywhere; }
+.search-hit small { display: block; margin-top: 3px; font: 10px var(--mono); color: var(--muted); }
+.search-hit:hover, .search-hit:focus-visible { background: #242424; border-left-color: #fff; color: #fff; }
+.search-empty { margin: 0; padding: 12px; font: 11px var(--mono); color: var(--muted); }
+
+/* ---- Web installer button ---- */
+.install { border: 1px solid var(--line); background: var(--panel); border-radius: 2px; padding: 20px; margin: 16px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.install esp-web-install-button { --esp-tools-button-color: #eee; }
+.install [slot="unsupported"], .install [slot="not-allowed"] { font: 12px var(--mono); color: var(--muted); }
 
 /* ---- Stat strip ---- */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }

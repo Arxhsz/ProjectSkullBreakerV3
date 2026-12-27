@@ -39,14 +39,20 @@
         <span>FW v3.0.0</span>
       </div>
     </div>
-    <div class="signal-stage">
+    <div class="signal-stage" id="hero-stage">
       <div class="stage-label"><span>FIG.01 / INTERFACE</span><span>320 &times; 480</span></div>
       <div class="device-concept">
-        <div class="device-bezel"><img src="ui/modern_home.png" alt="Skull Breaker V3 home screen"></div>
+        <div class="device-bezel"><img id="hero-shot" src="ui/modern_home.png" alt="Skull Breaker V3 screen" width="320" height="480"></div>
         <div class="device-mark">SKULL BREAKER // V3</div>
         <div class="device-grille" aria-hidden="true"></div>
       </div>
-      <div class="stage-label bottom"><span>HOME SCREEN</span><span>ILI9488 SPI</span></div>
+      <div class="hero-caption"><span id="hero-cap">Home / module select</span><a id="hero-open" href="interface.html">Open &rarr;</a></div>
+      <div class="stage-switch">
+        <button type="button" data-hero-prev aria-label="Previous screen">&larr;</button>
+        <button type="button" data-hero-pause aria-pressed="false">Pause</button>
+        <button type="button" data-hero-next aria-label="Next screen">&rarr;</button>
+      </div>
+      <div class="hero-tabs" id="hero-tabs" role="tablist" aria-label="Screens"></div>
     </div>
   </section>
 
