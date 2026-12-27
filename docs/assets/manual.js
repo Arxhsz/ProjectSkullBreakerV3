@@ -69,6 +69,16 @@
 
   // The page body holds only <main>; wrap it in the three-column shell.
   var main = document.querySelector("main");
+  main.classList.add("main"); // the stylesheet targets .main for padding + width
+
+  // Wrap wide tables so they scroll on narrow screens instead of crushing text.
+  main.querySelectorAll("table").forEach(function (tb) {
+    if (tb.parentElement && tb.parentElement.classList.contains("table-scroll")) return;
+    var wrap = document.createElement("div");
+    wrap.className = "table-scroll";
+    tb.parentNode.insertBefore(wrap, tb);
+    wrap.appendChild(tb);
+  });
   var shell = document.createElement("div");
   shell.className = "shell";
   document.body.insertBefore(topbar, document.body.firstChild);
