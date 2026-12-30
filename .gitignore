@@ -13,3 +13,6 @@ Thumbs.db
 src/gen/assets.cpp
 .pio-cl/
 backups/
+
+# AI working notes — kept local, never committed (these once leaked an email)
+.ai/
