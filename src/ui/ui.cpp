@@ -871,12 +871,16 @@ void uiMove(int steps) {
   switch (screen) {
     case Screen::Menu: {
       Level &L = stack[depth];
-      L.sel = constrain(L.sel + steps, 0, L.menu->count - 1);
+      // Wrap around: scrolling past the top rolls to the bottom and vice versa.
+      const int n = L.menu->count;
+      if (n > 0) L.sel = ((L.sel + steps) % n + n) % n;
       break;
     }
-    case Screen::Option:
-      pickSel = constrain(pickSel + steps, 0, opt()->count - 1);
+    case Screen::Option: {
+      const int n = opt()->count;
+      if (n > 0) pickSel = ((pickSel + steps) % n + n) % n;
       break;
+    }
     case Screen::Slider: {
       const SliderSpec *s = (const SliderSpec *)openItem->ref;
       s->set(constrain(s->get() + steps * s->step, s->min, 255));
