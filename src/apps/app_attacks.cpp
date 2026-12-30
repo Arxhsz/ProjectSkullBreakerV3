@@ -29,6 +29,7 @@
 #include "storage.h"
 #include "settings.h"
 #include <esp_wifi.h>
+#include <Preferences.h>
 
 namespace {
 using rd::hex;
@@ -267,13 +268,38 @@ const Spec *spec = nullptr;
 Stage stage = Stage::Overview;
 int vals[4];              // current value per parameter
 
-// Per-attack saved parameter values, kept in RAM so an attack's configured
-// settings survive leaving its screen and coming back within a session. This
-// only changes which values the Config screen starts from — it does not touch
-// any transmit behaviour.
+// Per-attack saved parameter values. Kept in RAM so an attack's configured
+// settings survive leaving its screen and coming back, and mirrored to NVS at
+// commit points (edit confirmed, attack started, app exited) so they also
+// survive a reset, restart or power-off. This only changes which values the
+// Config screen starts from — it does not touch any transmit behaviour.
 const int SPEC_COUNT = (int)(sizeof(SPECS) / sizeof(SPECS[0]));
 int savedVals[SPEC_COUNT][4] = {};
 bool savedInit[SPEC_COUNT] = {};
+
+// NVS mirror of the two arrays above. Stored as whole-array blobs under their
+// own namespace; a stored blob whose size no longer matches (e.g. the attack
+// list changed in a firmware update) is ignored so it can never mismap.
+bool atkCfgLoaded = false;
+void atkCfgLoad() {
+  if (atkCfgLoaded) return;
+  atkCfgLoaded = true;
+  Preferences p;
+  if (!p.begin("atkcfg", true)) return;  // read-only; absent on first boot
+  if (p.getBytesLength("vals") == sizeof(savedVals) &&
+      p.getBytesLength("init") == sizeof(savedInit)) {
+    p.getBytes("vals", savedVals, sizeof(savedVals));
+    p.getBytes("init", savedInit, sizeof(savedInit));
+  }
+  p.end();
+}
+void atkCfgSave() {
+  Preferences p;
+  if (!p.begin("atkcfg", false)) return;
+  p.putBytes("vals", savedVals, sizeof(savedVals));
+  p.putBytes("init", savedInit, sizeof(savedInit));
+  p.end();
+}
 int sel = 0, top = 0;     // list cursor (Pick + Config)
 bool editing = false;     // adjusting the selected parameter
 bool radioUp = false;     // WiFi scan running for the picker
@@ -2091,6 +2117,8 @@ void attackStart() {
   if (radioUp) { wifiRadioOff(); radioUp = false; }
   atkAt = millis();
   atkStep = 0;
+  saveParams();   // persist the config we're starting with, through a power-off
+  atkCfgSave();
   switch (activeIdx) {
     case 0: case 1: case 3: case 7:
       wifiStart();
@@ -2792,7 +2820,10 @@ void atkSelect() {
       if (sel == chanRowIndex()) { editing = false; chanBegin(); break; }
       if (tgtRows() && sel == 0) { pickFromConfig = true; enterPick(); break; }
       int k = sel - tgtRows();
-      if (k < spec->nparams) editing = !editing;
+      if (k < spec->nparams) {
+        editing = !editing;
+        if (!editing) { saveParams(); atkCfgSave(); }  // persist on edit confirm
+      }
       else startRun();
       break;
     }
@@ -2890,7 +2921,8 @@ void atkHold(int which) {
 }
 
 void atkExit() {
-  saveParams();   // keep this attack's settings for next time (RAM only)
+  saveParams();   // keep this attack's settings for next time
+  atkCfgSave();   // and through a reset / power-off
   attackStop();
   if (radioUp) { wifiRadioOff(); radioUp = false; }
   chanSel = nullptr;
@@ -2901,8 +2933,10 @@ void atkExit() {
 void atkEnter(int idx) {
   activeIdx = idx;
   spec = &SPECS[idx];
-  // Restore this attack's saved settings if it has been configured before this
-  // session; otherwise start from the defaults. (RAM only — no transmit change.)
+  atkCfgLoad();   // pull any power-off-persisted settings into RAM once
+  // Restore this attack's saved settings if it has been configured before —
+  // within this session or on a previous power cycle — otherwise start from the
+  // defaults. This only sets the Config screen's starting values, no transmit change.
   bool restore = idx >= 0 && idx < SPEC_COUNT && savedInit[idx];
   for (int k = 0; k < spec->nparams && k < 4; ++k)
     vals[k] = restore ? clampi(savedVals[idx][k], spec->params[k].lo, spec->params[k].hi)
