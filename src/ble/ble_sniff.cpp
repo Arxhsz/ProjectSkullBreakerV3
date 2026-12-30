@@ -355,19 +355,36 @@ void bleSurveyStart(bool showWaterfall) {
 
 void bleSurveyStop() {
   if (!initialized) return;
-  // Stop radio activity but keep the NimBLE host resident. Cycling
-  // nimble_port_init()/nimble_port_deinit() on every BLE app exit tripped a
-  // teardown assert inside esp-nimble (npl_freertos_eventq_remove drains the
-  // event queue under a per-call *local* mutex, so it has no real lock against
-  // the controller and the drain/re-queue races it). A long, busy scan filled
-  // that queue and made the crash reliable:
+  // Release the NimBLE host so its ~70 KB is freed every time we leave a BLE
+  // screen — otherwise it stays resident and the device runs low on RAM after
+  // each BLE transmission.
+  //
+  // Tearing the host down naively is what used to crash the device after a busy
+  // scan:
   //   assert failed: npl_freertos_eventq_remove npl_os_freertos.c:460
-  // The host is cheap to leave running, and both the scanner (bleSurveyStart)
-  // and the advertiser (bleHostStart) already reuse an initialised host — so we
-  // bring it up once and, on leaving a BLE screen, only cancel the scan/adv.
+  // That assert fires inside nimble_port_deinit() only when the host's default
+  // event queue is still *non-empty*: it drains and re-queues the backlog under
+  // a per-call local mutex, so a full queue races the controller. The ordering
+  // below removes the race without touching any transmit path:
+  //   1. Stop both radio activities so the controller queues no new events.
   if (ble_gap_disc_active()) ble_gap_disc_cancel();
   if (ble_gap_adv_active()) ble_gap_adv_stop();
-  Serial.println("ble: radio idle (host kept resident)");
+  //   2. While the host task is still inside nimble_port_run(), let it drain the
+  //      events a busy scan piled up, so the queue is empty before teardown.
+  delay(150);
+  //   3. Stop the host task and wait for it to actually leave nimble_port_run().
+  if (nimble_port_stop() != 0) {
+    Serial.println("ble: port stop failed; host left resident");
+    return;
+  }
+  for (int i = 0; i < 3000 && !hostRunExited.load(); ++i) delay(1);
+  //   4. Let the host task finish deleting itself (nimble_port_freertos_deinit)
+  //      so it can't tear down state concurrently with our port deinit.
+  delay(20);
+  nimble_port_deinit();       // frees the host allocation
+  initialized = false;
+  hostReady.store(false);
+  Serial.println("ble: host released");
 }
 
 bool bleCaptureBegin() {
